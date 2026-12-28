@@ -12,6 +12,22 @@ Testi pronti da incollare in App Store Connect. Regola fissa: **nessun nome di m
 | Lingua principale | Italiano |
 | Categoria | Foto e video |
 | Nome sotto l'icona | Rullino |
+| URL dell'informativa sulla privacy | https://github.com/matteoferrando/rullino/blob/main/PRIVACY.md |
+| URL di supporto | https://github.com/matteoferrando/rullino/issues |
+
+## Risposte ai questionari
+
+- **Privacy dell'app**: «Dati non raccolti». L'app non ha chiamate di rete, account, pubblicità né analisi.
+- **Crittografia**: nessuna crittografia non esente (già dichiarato nell'app).
+- **Classificazione per età**: nessun contenuto sensibile, quindi la fascia più bassa.
+- **Contenuti di terzi**: i nomi di marca sono usati solo per identificare l'attrezzatura imitata (vedi le note per la revisione).
+
+## Da fare a mano
+
+- Schermate per lo Store (iPhone 6,9"): attenzione, nelle immagini i nomi di marca sono più esposti che dentro l'app.
+- Prezzo e disponibilità.
+- Dati di contatto per la revisione (nome, telefono, email): sono tuoi, non stanno in questo file.
+- Riga del copyright.
 
 ## Italiano
 
