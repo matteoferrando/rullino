@@ -1,4 +1,4 @@
-# Rullino
+# Rullino Fotografico
 
 Una fotocamera a pellicola per iPhone. Non si sceglie un filtro: si prepara un corredo — corpo macchina, ottica, pellicola, filtri davanti alla lente — si scatta, si carica, e alla fine si decide come sviluppare.
 
@@ -50,6 +50,6 @@ Le rese sono ricostruzioni tarate a mano, non misure di laboratorio; i tempi di 
 
 ## Marchi e immagini
 
-I nomi di macchine, ottiche, pellicole e prodotti chimici appartengono ai rispettivi proprietari e sono usati solo per indicare che cosa si vuole imitare. Rullino non è affiliata ad alcuno di questi marchi né approvata da loro.
+I nomi di macchine, ottiche, pellicole e prodotti chimici appartengono ai rispettivi proprietari e sono usati solo per indicare che cosa si vuole imitare. Rullino Fotografico non è affiliata ad alcuno di questi marchi né approvata da loro.
 
 Le immagini di prova in `Tools/samples` vengono dalla Kodak Lossless True Color Image Suite (`kodim*.png`, rilasciate da Kodak per uso libero) e dalla raccolta di scikit-image (`astronaut.png`, NASA, pubblico dominio; `coffee.png`, CC0).
