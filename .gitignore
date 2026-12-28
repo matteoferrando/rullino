@@ -1,0 +1,16 @@
+# Prodotti della compilazione
+.build/
+DerivedData/
+*.xcarchive
+.swiftpm/
+
+# Xcode: dati di chi lavora sul progetto
+xcuserdata/
+*.xcuserstate
+.DS_Store
+
+# Uscite di prova degli strumenti
+Tools/out/
+
+# Schermate a piena risoluzione (quelle del README stanno in docs/)
+Anteprime/

@@ -1,0 +1,71 @@
+import Foundation
+
+/// Cornice aggiunta attorno alla fotografia sviluppata.
+enum BorderStyle: String, Codable, CaseIterable, Identifiable {
+    case none, white, film
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .none: return "Nessuna"
+        case .white: return "Bordo bianco"
+        case .film: return "Bordo pellicola"
+        }
+    }
+}
+
+/// Preferenze dell'app, salvate tra un avvio e l'altro.
+struct Settings: Codable, Equatable {
+    /// Copia ogni fotografia sviluppata nel rullino di Foto.
+    var saveToPhotos = false
+    var border: BorderStyle = .none
+    /// Stampa la data sulle fotocamere che hanno il dorso datario.
+    var dateStamp = true
+    /// true = nel mirino si vede già la resa della pellicola; false = mirino ottico, la resa si scopre dopo.
+    var filmPreview = true
+    /// Le fotografie compaiono in galleria solo quando il rullino è finito.
+    var developWhenFinished = false
+    /// Mirini a pozzetto e vetri smerigliati mostrano l'immagine specchiata, come nella realtà.
+    var mirrorFinder = false
+    /// Infiltrazioni di luce sulle fotocamere che ne soffrono.
+    var lightLeaks = true
+    var haptics = true
+    /// Otturatore, leva, motore e ghiere si fanno sentire.
+    var sounds = true
+    /// Sulle fotocamere a leva la pellicola va fatta avanzare a mano dopo ogni scatto.
+    var manualWind = true
+    /// Programma e priorità anche sulle fotocamere che in origine erano solo manuali.
+    var allModes = false
+
+    init() {}
+
+    /// Legge anche le preferenze salvate da una versione precedente: ciò che manca resta al valore di fabbrica.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func flag(_ key: CodingKeys, _ path: WritableKeyPath<Settings, Bool>) {
+            if let v = try? c.decodeIfPresent(Bool.self, forKey: key) { self[keyPath: path] = v }
+        }
+        flag(.saveToPhotos, \.saveToPhotos)
+        flag(.dateStamp, \.dateStamp)
+        flag(.filmPreview, \.filmPreview)
+        flag(.developWhenFinished, \.developWhenFinished)
+        flag(.mirrorFinder, \.mirrorFinder)
+        flag(.lightLeaks, \.lightLeaks)
+        flag(.haptics, \.haptics)
+        flag(.sounds, \.sounds)
+        flag(.manualWind, \.manualWind)
+        flag(.allModes, \.allModes)
+        if let b = try? c.decodeIfPresent(BorderStyle.self, forKey: .border) { border = b }
+    }
+
+    private static let key = "impostazioni.v1"
+
+    static func load() -> Settings {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let s = try? JSONDecoder().decode(Settings.self, from: data) else { return Settings() }
+        return s
+    }
+
+    func save() {
+        if let data = try? JSONEncoder().encode(self) { UserDefaults.standard.set(data, forKey: Self.key) }
+    }
+}
