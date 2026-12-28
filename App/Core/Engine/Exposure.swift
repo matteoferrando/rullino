@@ -29,10 +29,7 @@ public enum Exposure {
         return out
     }
 
-    public static func label(aperture f: Double) -> String {
-        let v = f >= 10 || f == f.rounded() ? String(format: "%.0f", f) : String(format: "%.1f", f)
-        return "f/" + v.replacingOccurrences(of: ".", with: ",")
-    }
+    public static func label(aperture f: Double) -> String { "f/" + ring(aperture: f) }
 
     /// Il mezzo stop più vicino: gli automatismi regolano il diaframma in continuo, ma il mirino mostra valori tondi.
     public static func rounded(aperture f: Double) -> Double {
@@ -42,7 +39,8 @@ public enum Exposure {
 
     /// Solo il numero, come inciso sulla ghiera.
     public static func ring(aperture f: Double) -> String {
-        let v = f >= 10 || f == f.rounded() ? String(format: "%.0f", f) : String(format: "%.1f", f)
+        // sotto f/1 servono due decimali: 0,95 non è 0,9
+        let v = f >= 10 || f == f.rounded() ? String(format: "%.0f", f) : String(format: f < 1 ? "%.2f" : "%.1f", f)
         return v.replacingOccurrences(of: ".", with: ",")
     }
 

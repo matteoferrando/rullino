@@ -43,6 +43,8 @@ struct Shot: Codable, Identifiable, Hashable {
     var height: Int
     var file: String
     var thumb: String
+    /// Già copiata nella libreria Foto del telefono. Manca nelle fotografie più vecchie.
+    var inPhotos: Bool?
 }
 
 /// Archivio su disco di rullini e fotografie.
@@ -68,9 +70,16 @@ final class Library: ObservableObject {
         #endif
         root = folder
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        if let data = try? Data(contentsOf: indexURL), let idx = try? JSONDecoder().decode(Index.self, from: data) {
-            rolls = idx.rolls
-            shots = idx.shots
+        if let data = try? Data(contentsOf: indexURL) {
+            if let idx = try? JSONDecoder().decode(Index.self, from: data) {
+                rolls = idx.rolls
+                shots = idx.shots
+            } else {
+                // l'indice c'è ma non si legge: lo si mette da parte invece di scriverci sopra,
+                // così le fotografie che elenca non vanno perse
+                let aside = root.appendingPathComponent("archivio-illeggibile-\(Int(Date().timeIntervalSince1970)).json")
+                try? FileManager.default.moveItem(at: indexURL, to: aside)
+            }
         }
     }
 
@@ -99,7 +108,8 @@ final class Library: ObservableObject {
     func prune(keeping active: Set<UUID>) {
         let used = Set(shots.map(\.rollID))
         let before = rolls.count
-        rolls.removeAll { !used.contains($0.id) && !active.contains($0.id) }
+        // un rullino con pose scattate resta: le sue fotografie possono essere ancora in sviluppo
+        rolls.removeAll { !used.contains($0.id) && !active.contains($0.id) && $0.exposed == 0 }
         if rolls.count != before { persist() }
     }
 
@@ -108,6 +118,12 @@ final class Library: ObservableObject {
 
     func add(_ shot: Shot) {
         shots.append(shot)
+        persist()
+    }
+
+    func markInPhotos(_ id: UUID) {
+        guard let i = shots.firstIndex(where: { $0.id == id }), shots[i].inPhotos != true else { return }
+        shots[i].inPhotos = true
         persist()
     }
 

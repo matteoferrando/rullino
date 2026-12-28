@@ -52,6 +52,7 @@ extension Camera {
 
     /// La pellicola va fatta avanzare a mano dopo ogni scatto?
     var manualAdvance: Bool {
+        if Self.motorDriven.contains(id) { return false }
         switch type {
         case "instant": return false
         case "compact": return Self.handWound.contains(id)
@@ -60,6 +61,9 @@ extension Camera {
         }
     }
 
+    /// Macchine col motore di trascinamento incorporato che la regola qui sopra non riconosce.
+    private static let motorDriven: Set<String> = ["canon-t90", "contax-g2", "konica-hexar-rf", "hasselblad-xpan-ii",
+                                                   "pentax-645n", "contax-645", "fuji-ga645"]
     /// Le compatte senza motore.
     private static let handWound: Set<String> = ["rollei-35-s", "olympus-xa", "olympus-xa2", "olympus-trip-35", "lomo-lc-a", "minox-35-gt"]
     private static let wheels: Set<String> = ["olympus-xa", "olympus-xa2", "olympus-trip-35", "lomo-lc-a", "olympus-pen-ee-3", "olympus-pen-d3",
@@ -133,6 +137,8 @@ final class AppState: ObservableObject {
             settings.save()
             Feel.shared.sounds = settings.sounds
             Feel.shared.haptics = settings.haptics
+            // tolta la leva di carica, non resta niente da caricare
+            if !settings.manualWind, needsWind { needsWind = false }
         }
     }
     /// Luminosità della scena, EV a ISO 100.
@@ -172,6 +178,8 @@ final class AppState: ObservableObject {
     private var saved: Saved { didSet { persistSaved() } }
     private static let savedKey = "corredo.v1"
     private var bag = Set<AnyCancellable>()
+    /// Rullini le cui pose stanno andando in Foto in questo momento.
+    private var releasing = Set<UUID>()
 
     init() {
         let cat = Catalog.shared
@@ -185,12 +193,13 @@ final class AppState: ObservableObject {
         let ln = s.lensByCamera[cam.id].flatMap { cat.lens($0) }.flatMap { l in cat.lenses(for: cam).contains(l) ? l : nil }
             ?? cat.defaultLens(for: cam) ?? cat.lenses[0]
         var r: Roll
-        if let id = s.rollByCamera[cam.id], let existing = library.roll(id), existing.cameraID == cam.id {
+        if let id = s.rollByCamera[cam.id], let existing = library.roll(id), existing.cameraID == cam.id,
+           Self.stillFits(existing, cam, cat) {
             r = existing
         } else {
             let film = cat.defaultFilm(for: cam)
             let fmt = Formats.get(cam.formats.first ?? "135")
-            r = Roll(filmID: film.id, cameraID: cam.id, formatID: fmt.id, frames: fmt.frames, ei: film.iso)
+            r = Roll(filmID: film.id, cameraID: cam.id, formatID: fmt.id, frames: cat.frames(for: cam, format: fmt), ei: film.iso)
             s.rollByCamera[cam.id] = r.id
         }
         s.cameraID = cam.id
@@ -238,9 +247,17 @@ final class AppState: ObservableObject {
         #else
         showGuide = !UserDefaults.standard.bool(forKey: Self.guideKey)
         #endif
+        // il rullino appena caricato va ricordato subito, anche se non si tocca nessuna ghiera
+        persistSaved()
     }
 
     private static let guideKey = "libretto.visto"
+
+    /// Un rullino lasciato in macchina si ritrova com'era. Se però è ancora vergine e la sua pellicola
+    /// in quella fotocamera non può stare (il catalogo è cambiato), se ne carica uno giusto.
+    private static func stillFits(_ roll: Roll, _ camera: Camera, _ catalog: Catalog) -> Bool {
+        roll.exposed > 0 || catalog.films(for: camera).contains { $0.id == roll.filmID }
+    }
 
     func closeGuide() {
         showGuide = false
@@ -350,6 +367,9 @@ final class AppState: ObservableObject {
     }
 
     #if DEBUG
+    /// Nelle prove: la luce della scena la decide la prova.
+    func debugSet(sceneEV ev: Double) { sceneEV = ev }
+
     func debugRenderFinder() {
         guard let renderer, let img = phone.demoImage else { return }
         var s = makeSetup(reading)
@@ -385,12 +405,12 @@ final class AppState: ObservableObject {
         let ln = saved.lensByCamera[new.id].flatMap { catalog.lens($0) }.flatMap { l in catalog.lenses(for: new).contains(l) ? l : nil }
             ?? catalog.defaultLens(for: new) ?? lens
         lens = ln
-        if let id = saved.rollByCamera[new.id], let existing = library.roll(id) {
+        if let id = saved.rollByCamera[new.id], let existing = library.roll(id), Self.stillFits(existing, new, catalog) {
             roll = existing
         } else {
             let film = catalog.films(for: new).contains(self.film) ? self.film : catalog.defaultFilm(for: new)
             let fmt = Formats.get(new.formats.first ?? "135")
-            let r = Roll(filmID: film.id, cameraID: new.id, formatID: fmt.id, frames: fmt.frames, ei: film.iso)
+            let r = Roll(filmID: film.id, cameraID: new.id, formatID: fmt.id, frames: catalog.frames(for: new, format: fmt), ei: film.iso)
             roll = r
             saved.rollByCamera[new.id] = r.id
             library.upsert(r)
@@ -416,9 +436,10 @@ final class AppState: ObservableObject {
         if old.exposed > 0 {
             old.finishedAt = Date()
             library.upsert(old)
+            releaseToPhotos(roll: old.id)
         }
         let fmt = Formats.get(formatID ?? roll.formatID)
-        var r = Roll(filmID: new.id, cameraID: camera.id, formatID: fmt.id, frames: fmt.frames, ei: new.iso)
+        var r = Roll(filmID: new.id, cameraID: camera.id, formatID: fmt.id, frames: catalog.frames(for: camera, format: fmt), ei: new.iso)
         if new.id == old.filmID {
             // stessa pellicola: si tengono le abitudini di sviluppo
             r.ei = old.ei
@@ -442,7 +463,7 @@ final class AppState: ObservableObject {
         } else {
             let fmt = Formats.get(id)
             roll.formatID = id
-            roll.frames = fmt.frames
+            roll.frames = catalog.frames(for: camera, format: fmt)
             library.upsert(roll)
             syncPhoneLens()
         }
@@ -485,9 +506,13 @@ final class AppState: ObservableObject {
             return
         }
         if needsWind {
-            windNudge += 1
-            Feel.shared.refuse()
-            return
+            if camera.manualAdvance, settings.manualWind {
+                windNudge += 1
+                Feel.shared.refuse()
+                return
+            }
+            // non c'è una leva da tirare: lo scatto non può restare bloccato
+            needsWind = false
         }
         guard phone.status == .running || phone.status == .demo else {
             notice = "La fotocamera non è pronta."
@@ -522,13 +547,16 @@ final class AppState: ObservableObject {
         let quiet = settings.sounds
 
         Task {
+            // se il telefono viene bloccato subito dopo lo scatto, lo sviluppo ha ancora qualche secondo per finire
+            let pass = BackgroundPass("sviluppo")
+            defer { pass.end() }
             do {
                 let photo = try await phone.capture(detail: zoom, quiet: quiet)
                 setup.uprightRotation = Double(photo.extraRotation)
                 let date = Date()
                 let job = DevelopJob(photo: photo, setup: setup, frame: frame, date: date, aperture: reading.aperture,
                                      shutter: reading.shutter, ei: ei, border: border, dateStamp: stamp)
-                let result = try await darkroom.develop(job)
+                let result = try await develop(job)
                 let id = UUID()
                 let folder = Library.folder(for: rollNow.id)
                 try FileManager.default.createDirectory(at: library.url(folder), withIntermediateDirectories: true)
@@ -536,15 +564,14 @@ final class AppState: ObservableObject {
                 let thumb = "\(folder)/\(String(format: "%02d", frame))-\(id.uuidString.prefix(8))-p.jpg"
                 try result.jpeg.write(to: library.url(file), options: .atomic)
                 try result.thumb.write(to: library.url(thumb), options: .atomic)
-                library.add(Shot(id: id, rollID: rollNow.id, frame: frame, date: date, cameraID: setup.camera.id,
-                                 lensID: setup.lens.id, filmID: setup.film.id, formatID: setup.format.id,
-                                 aperture: reading.aperture, shutter: reading.shutter, delta: reading.delta,
-                                 filters: setup.filters.map(\.id), width: result.width, height: result.height,
-                                 file: file, thumb: thumb))
+                let shot = Shot(id: id, rollID: rollNow.id, frame: frame, date: date, cameraID: setup.camera.id,
+                                lensID: setup.lens.id, filmID: setup.film.id, formatID: setup.format.id,
+                                aperture: reading.aperture, shutter: reading.shutter, delta: reading.delta,
+                                filters: setup.filters.map(\.id), width: result.width, height: result.height,
+                                file: file, thumb: thumb)
+                library.add(shot)
                 lastPrint = UIImage(data: result.thumb)
-                if toPhotos, !(settings.developWhenFinished && !roll.isFinished) {
-                    if await !PhotoSaver.save(result.jpeg) { notice = "Non ho il permesso di salvare in Foto." }
-                }
+                if toPhotos { copyToPhotos(shot) }
             } catch {
                 // lo scatto non è riuscito: la posa non va persa
                 if roll.id == rollNow.id, roll.exposed == frame {
@@ -556,5 +583,57 @@ final class AppState: ObservableObject {
             }
             developing -= 1
         }
+    }
+
+    /// Sviluppa una posa. In secondo piano iOS toglie la scheda grafica: se lo sviluppo fallisce,
+    /// si riprova una volta quando l'app è di nuovo davanti.
+    private func develop(_ job: DevelopJob) async throws -> DevelopedPhoto {
+        do {
+            return try await darkroom.develop(job)
+        } catch {
+            while UIApplication.shared.applicationState != .active {
+                try? await Task.sleep(nanoseconds: 300_000_000)
+            }
+            return try await darkroom.develop(job)
+        }
+    }
+
+    // MARK: - Foto del telefono
+
+    /// Copia in Foto la posa appena sviluppata, se le Note lo chiedono.
+    private func copyToPhotos(_ shot: Shot) {
+        guard settings.saveToPhotos else { return }
+        if settings.developWhenFinished {
+            releaseToPhotos(roll: shot.rollID)
+            return
+        }
+        Task {
+            guard let data = try? Data(contentsOf: library.url(shot.file)) else { return }
+            if let problem = await PhotoSaver.save(data) { notice = problem } else { library.markInPhotos(shot.id) }
+        }
+    }
+
+    /// Con «sviluppa a rullino finito» le pose arrivano in Foto tutte insieme, quando il rullino è finito o riavvolto.
+    private func releaseToPhotos(roll id: UUID) {
+        guard settings.saveToPhotos, settings.developWhenFinished, !releasing.contains(id),
+              let r = library.roll(id), r.isFinished || r.finishedAt != nil else { return }
+        releasing.insert(id)
+        Task {
+            defer { releasing.remove(id) }
+            // si rilegge l'elenco a ogni giro: nel frattempo può essere finita di sviluppare un'altra posa
+            while let shot = library.shots(in: id).first(where: { $0.inPhotos != true }) {
+                if let data = try? Data(contentsOf: library.url(shot.file)), let problem = await PhotoSaver.save(data) {
+                    notice = problem
+                    return
+                }
+                library.markInPhotos(shot.id)
+            }
+        }
+    }
+
+    /// Butta via una fotografia e aggiorna il provino che spunta dal dorso.
+    func delete(_ shot: Shot) {
+        library.delete(shot)
+        lastPrint = library.shots.last.flatMap { library.thumbnail($0) }
     }
 }

@@ -253,6 +253,8 @@ struct PhotoViewer: View {
     @State private var current: UUID?
     @State private var confirmDelete = false
     @State private var saved = false
+    /// La fotografia è ingrandita: trascinandola la si esplora, non si cambia pagina.
+    @State private var zoomed = false
     private let rollID: UUID
 
     init(start: Shot) {
@@ -280,11 +282,12 @@ struct PhotoViewer: View {
 
             TabView(selection: $current) {
                 ForEach(shots) { s in
-                    ZoomablePhoto(url: state.library.url(s.file))
+                    ZoomablePhoto(url: state.library.url(s.file)) { zoomed = $0 }
                         .tag(Optional(s.id))
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
+            .scrollDisabled(zoomed)
 
             if let shot {
                 caption(shot)
@@ -293,13 +296,16 @@ struct PhotoViewer: View {
         }
         .background(Ink.sheet.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
+        // gli avvisi (per esempio il permesso di Foto negato) si vedono anche qui
+        .overlay(alignment: .top) { NoticeStrip() }
+        .onChange(of: current) { _, _ in zoomed = false }
         .onChange(of: shots.count) { _, n in if n == 0 { dismiss() } }
         .confirmationDialog("Buttare via questa fotografia?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Elimina", role: .destructive) {
                 guard let shot else { return }
                 let i = shots.firstIndex(of: shot) ?? 0
                 let next = shots.count > 1 ? shots[i == shots.count - 1 ? i - 1 : i + 1].id : nil
-                state.library.delete(shot)
+                state.delete(shot)
                 current = next
             }
             Button("Annulla", role: .cancel) {}
@@ -350,12 +356,13 @@ struct PhotoViewer: View {
                 let url = state.library.url(shot.file)
                 Task {
                     guard let data = try? Data(contentsOf: url) else { return }
-                    if await PhotoSaver.save(data) {
+                    if let problem = await PhotoSaver.save(data) {
+                        withAnimation { state.notice = problem }
+                    } else {
+                        state.library.markInPhotos(shot.id)
                         saved = true
                         try? await Task.sleep(nanoseconds: 1_600_000_000)
                         saved = false
-                    } else {
-                        state.notice = "Non ho il permesso di salvare in Foto."
                     }
                 }
             } label: {
@@ -386,6 +393,8 @@ struct PhotoViewer: View {
 /// Fotografia che si ingrandisce con due dita o con un doppio tocco.
 private struct ZoomablePhoto: View {
     let url: URL
+    /// Avvisa quando la fotografia entra o esce dall'ingrandimento.
+    var onZoom: (Bool) -> Void = { _ in }
     @State private var image: UIImage?
     @State private var scale: CGFloat = 1
     @State private var base: CGFloat = 1
@@ -437,6 +446,14 @@ private struct ZoomablePhoto: View {
         .task(id: url) {
             let u = url
             image = await Task.detached(priority: .userInitiated) { UIImage(contentsOfFile: u.path) }.value
+        }
+        .onChange(of: scale > 1.01) { _, big in onZoom(big) }
+        .onDisappear {
+            // cambiata pagina, la fotografia torna intera
+            if scale > 1.01 {
+                reset()
+                onZoom(false)
+            }
         }
     }
 

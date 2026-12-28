@@ -6,7 +6,9 @@ import UIKit
 /// le salva come PNG in quella cartella e si chiude. Serve a controllare l'aspetto senza un telefono.
 @MainActor
 enum Snapshots {
+    /// Vero anche durante la prova automatica (RULLINO_SELFTEST): niente rumori, niente libretto, dati puliti.
     nonisolated static let active = ProcessInfo.processInfo.environment["RULLINO_SNAPSHOTS"] != nil
+        || ProcessInfo.processInfo.environment["RULLINO_SELFTEST"] != nil
 
     static func run(_ state: AppState) async {
         guard let path = ProcessInfo.processInfo.environment["RULLINO_SNAPSHOTS"] else { return }

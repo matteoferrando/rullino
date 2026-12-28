@@ -182,16 +182,38 @@ actor Darkroom {
 
 /// Copia una fotografia nella libreria Foto del telefono.
 enum PhotoSaver {
-    static func save(_ data: Data) async -> Bool {
+    /// Restituisce nil se la copia è riuscita, altrimenti che cosa dire a chi fotografa.
+    static func save(_ data: Data) async -> String? {
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
-        guard status == .authorized || status == .limited else { return false }
+        guard status == .authorized || status == .limited else {
+            return "Non ho il permesso di salvare in Foto.\nSi dà da Impostazioni › Rullino › Foto."
+        }
         do {
             try await PHPhotoLibrary.shared().performChanges {
                 PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
             }
-            return true
+            return nil
         } catch {
-            return false
+            return "Non sono riuscito a salvare in Foto."
         }
+    }
+}
+
+/// Qualche secondo di lavoro concesso da iOS dopo che l'app è finita in secondo piano.
+@MainActor
+final class BackgroundPass {
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    init(_ name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
+            // il tempo è scaduto: va restituito, altrimenti iOS chiude l'app
+            Task { @MainActor in self?.end() }
+        }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }

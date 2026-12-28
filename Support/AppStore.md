@@ -87,3 +87,12 @@ Camera, lens, film and chemistry names are trademarks of their respective owners
 Rullino Fotografico is a film photography simulator. It needs the camera to take photographs and, only when the user asks, permission to add the developed photographs to the photo library. It has no account, no network calls, no purchases and no tracking.
 
 The app lists historical cameras, lenses and films by their real names. The names are used nominatively, only to identify which equipment each simulation imitates. The app contains no manufacturer logos, artwork or product photographs: every camera is drawn with generic controls and the brand is shown as plain text in the app's own typeface. A trademark notice is always available in the app under Corredo > Note > Marchi, and is repeated in the description. The app is not affiliated with, endorsed or sponsored by any of those manufacturers, and no brand name is used in the app name, subtitle or keywords.
+
+## Build caricate
+
+Il numero di build si passa al comando di archivio (`CURRENT_PROJECT_VERSION=N`), senza toccare il progetto.
+
+| Build | Che cosa cambia |
+|---|---|
+| 1.0 (1) | Prima build su TestFlight. |
+| 1.0 (2) | Leva di carica e rotella rifatte (seguono il dito, basta un tocco), scatto che non può più restare bloccato, copia in Foto completa, rullino ricordato al riavvio, usa e getta con la loro pellicola e 27 pose, datario spento di fabbrica. |

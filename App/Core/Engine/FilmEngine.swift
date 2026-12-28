@@ -18,6 +18,10 @@ public enum EngineError: Error, CustomStringConvertible {
     }
 }
 
+extension EngineError: LocalizedError {
+    public var errorDescription: String? { description }
+}
+
 /// Motore di resa: prende un fotogramma (video o foto) e una `Recipe` e produce
 /// l'immagine come la registrerebbe la pellicola.
 ///

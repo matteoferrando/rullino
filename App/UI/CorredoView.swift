@@ -210,6 +210,7 @@ private struct CamerasPage: View {
                 }
                 .padding(.bottom, 30)
             }
+            .scrollDismissesKeyboard(.immediately)
             .onAppear { proxy.scrollTo(state.camera.id, anchor: .center) }
         }
     }
@@ -306,6 +307,7 @@ private struct LensesPage: View {
                 }
                 .padding(.bottom, 30)
             }
+            .scrollDismissesKeyboard(.immediately)
             .onAppear { proxy.scrollTo(state.lens.id, anchor: .center) }
         }
     }
@@ -406,6 +408,8 @@ private struct FilmsPage: View {
     @EnvironmentObject private var state: AppState
     @State private var query = ""
     @State private var pending: FilmStock?
+    /// Il dorso scelto a rullino iniziato: prima di riavvolgere si chiede conferma.
+    @State private var pendingFormat: String?
 
     var body: some View {
         let all = state.catalog.films(for: state.camera)
@@ -431,6 +435,7 @@ private struct FilmsPage: View {
                 }
                 .padding(.bottom, 30)
             }
+            .scrollDismissesKeyboard(.immediately)
             .onAppear { proxy.scrollTo(state.film.id, anchor: .center) }
         }
         .confirmationDialog("Riavvolgere il rullino?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
@@ -453,9 +458,14 @@ private struct FilmsPage: View {
                         .font(.typed(12)).foregroundStyle(Ink.printSoft)
                 }
             }
+            if state.catalog.isSealed(state.camera) {
+                Text("Un'usa e getta esce dalla fabbrica già carica e sigillata: la pellicola è questa, e le pose sono \(state.roll.frames).")
+                    .font(.typed(12)).foregroundStyle(Ink.print).lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if state.roll.exposed > 0 {
                 Button { state.load(film: state.film) } label: {
-                    Text("RIAVVOLGI E CARICANE UN'ALTRA UGUALE")
+                    Text(state.catalog.isSealed(state.camera) ? "PRENDINE UN'ALTRA UGUALE" : "RIAVVOLGI E CARICANE UN'ALTRA UGUALE")
                         .font(.futura(10, bold: true)).tracking(1.2)
                         .foregroundStyle(Ink.print)
                         .padding(.horizontal, 9).padding(.vertical, 6)
@@ -469,7 +479,9 @@ private struct FilmsPage: View {
                     ForEach(state.camera.formats, id: \.self) { id in
                         let f = Formats.get(id)
                         let on = id == state.roll.formatID
-                        Button { state.select(format: id) } label: {
+                        Button {
+                            if state.roll.exposed > 0, id != state.roll.formatID { pendingFormat = id } else { state.select(format: id) }
+                        } label: {
                             Text(f.name)
                                 .font(.futura(12, bold: true))
                                 .foregroundStyle(on ? Ink.paper : Ink.print)
@@ -479,6 +491,14 @@ private struct FilmsPage: View {
                         }
                         .buttonStyle(.plain)
                     }
+                }
+                // cambiare dorso a rullino iniziato vuol dire riavvolgerlo: si chiede prima
+                .confirmationDialog("Cambiare dorso?", isPresented: Binding(get: { pendingFormat != nil }, set: { if !$0 { pendingFormat = nil } }),
+                                    titleVisibility: .visible, presenting: pendingFormat) { id in
+                    Button("Riavvolgi e passa al \(Formats.get(id).name)") { state.select(format: id) }
+                    Button("Annulla", role: .cancel) {}
+                } message: { _ in
+                    Text("Hai scattato \(state.roll.exposed) pose su \(state.roll.frames). Le fotografie restano nei provini, le pose rimaste vanno perse.")
                 }
             }
         }
@@ -643,7 +663,7 @@ private struct DarkroomPage: View {
                 }
                 .padding(.horizontal, 18).padding(.vertical, 14)
 
-                SectionBar(title: "1 · Esposizione", note: "ghiera ASA")
+                SectionBar(title: "1 · Esposizione", note: film.category == .instant ? "chiaro / scuro" : "ghiera ASA")
                 asaBlock(film)
 
                 if options.isEmpty {
@@ -715,25 +735,39 @@ private struct DarkroomPage: View {
     private func asaBlock(_ film: FilmStock) -> some View {
         let ei = state.roll.ei
         let list = Self.asa
-        let idx = list.enumerated().min { abs(log2(Double($0.element) / Double(ei))) < abs(log2(Double($1.element) / Double(ei))) }?.offset ?? 0
         let diff = log2(Double(ei) / Double(max(film.iso, 1)))
-        let note: String
+        // che cosa comporta dipende dalla pellicola: un negativo perdona, una diapositiva no, un'istantanea non si sviluppa
+        let family = Developers.nativeFamily(of: film)
+        var note: String
         if abs(diff) < 0.15 {
             note = "Sensibilità nominale: quella stampata sulla scatola."
+        } else if family == nil {
+            let why = film.category == .instant ? "un'istantanea si sviluppa da sola" : "il suo trattamento non si può allungare"
+            note = diff > 0
+                ? "Esposta \(stops(diff)) in meno del dovuto: esce più scura e più densa. Non si recupera: \(why)."
+                : "Esposta \(stops(-diff)) in più: esce più chiara e slavata, e le luci si bruciano presto."
+        } else if family == .e6 {
+            note = diff > 0
+                ? "Esposta \(stops(diff)) in meno del dovuto. La diapositiva perdona poco: mezzo stop si vede già. Si recupera allungando il primo sviluppo, con più contrasto e più grana."
+                : "Esposta \(stops(-diff)) in più. Su una diapositiva le luci bruciate non tornano: accorciare lo sviluppo aiuta poco."
         } else if diff > 0 {
             note = "Esposta \(stops(diff)) in meno del dovuto. Per recuperare si allunga lo sviluppo (tiraggio): più contrasto, più grana, ombre vuote."
         } else {
             note = "Esposta \(stops(-diff)) in più. Con un negativo si guadagnano ombre piene e colori pastello; accorciando lo sviluppo cala il contrasto."
         }
+        if state.camera.fixedExposure != nil {
+            note += "\n\nLa \(state.camera.model) non ha regolazioni: scatta sempre con lo stesso tempo e lo stesso diaframma, qualunque numero tu metta qui. Cambiarlo serve solo a decidere lo sviluppo."
+        }
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 14) {
-                step("−") { if idx > 0 { state.updateRoll { $0.ei = list[idx - 1] } } }
+                // dal valore di adesso al primo dell'elenco più basso (o più alto): vale anche per le sensibilità fuori elenco
+                step("−") { if let v = list.last(where: { $0 < ei }) { state.updateRoll { $0.ei = v } } }
                 VStack(spacing: -2) {
-                    Text("\(ei)" + "\u{00A0}").font(.poster(34)).foregroundStyle(Ink.print)
+                    Text("\(ei)" + "\u{00A0}").font(.poster(34)).foregroundStyle(Ink.print).lineLimit(1).minimumScaleFactor(0.6)
                     Text("ASA / ISO").font(.futura(9, bold: true)).tracking(1.4).foregroundStyle(Ink.printSoft)
                 }
                 .frame(width: 96)
-                step("+") { if idx < list.count - 1 { state.updateRoll { $0.ei = list[idx + 1] } } }
+                step("+") { if let v = list.first(where: { $0 > ei }) { state.updateRoll { $0.ei = v } } }
                 Spacer()
                 if abs(diff) >= 0.15 {
                     Button { state.updateRoll { $0.ei = film.iso } } label: {
@@ -890,7 +924,7 @@ private struct SettingsPage: View {
                 toggle("Mirino specchiato", "Pozzetti e vetri smerigliati mostrano l'immagine ribaltata, come dal vero.", \.mirrorFinder)
 
                 SectionBar(title: "Meccanica")
-                toggle("Leva di carica", "Sulle fotocamere senza motore la pellicola va fatta avanzare a mano dopo ogni scatto.", \.manualWind)
+                toggle("Leva di carica", "Sulle fotocamere senza motore la pellicola va fatta avanzare a mano dopo ogni scatto: trascina la leva, oppure toccala e basta.", \.manualWind)
                 toggle("Automatismi su ogni macchina", "Programma, priorità dei tempi e di diaframma anche sulle fotocamere nate solo manuali. Spento, ogni macchina ha soltanto i modi che aveva davvero.", \.allModes)
                 toggle("Infiltrazioni di luce", "Le fotocamere dalla tenuta incerta ogni tanto bruciano un bordo del fotogramma.", \.lightLeaks)
                 toggle("Rumori della meccanica", "Otturatore, specchio, leva di carica, motore e ghiere si fanno sentire, ogni macchina con la sua voce. Con l'iPhone in silenzioso tacciono.", \.sounds)

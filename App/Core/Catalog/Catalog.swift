@@ -69,14 +69,32 @@ public final class Catalog: @unchecked Sendable {
         return list.min { abs(log($0.focal / diag)) < abs(log($1.focal / diag)) }
     }
 
+    /// Le usa e getta escono dalla fabbrica già cariche: ognuna con la sua pellicola.
+    private static let preloaded: [String: String] = [
+        "kodak-funsaver": "max800", "fujifilm-quicksnap": "superia400",
+        "ilford-hp5-single-use": "hp5", "lomography-simple-use": "lomo400",
+    ]
+    /// Quelle sigillate non si ricaricano (la Simple Use di Lomography sì) e danno 27 pose.
+    private static let sealed: Set<String> = ["kodak-funsaver", "fujifilm-quicksnap", "ilford-hp5-single-use"]
+
+    /// La fotocamera è sigillata: la pellicola è quella con cui è nata.
+    public func isSealed(_ camera: Camera) -> Bool { Self.sealed.contains(camera.id) }
+
     /// Pellicole caricabili in una fotocamera.
     public func films(for camera: Camera) -> [FilmStock] {
-        Films.all.filter { $0.types.contains(camera.filmType) }
+        if isSealed(camera), let id = Self.preloaded[camera.id], let film = Films.get(id) { return [film] }
+        return Films.all.filter { $0.types.contains(camera.filmType) }
     }
 
     public func defaultFilm(for camera: Camera) -> FilmStock {
         let list = films(for: camera)
+        if let id = Self.preloaded[camera.id], let film = list.first(where: { $0.id == id }) { return film }
         return list.first { $0.id == "portra400" } ?? list.first ?? Films.all[0]
+    }
+
+    /// Quante pose dà un caricatore in questa fotocamera.
+    public func frames(for camera: Camera, format: FilmFormat) -> Int {
+        isSealed(camera) ? 27 : format.frames
     }
 
     static let fallbackCamera = Camera(

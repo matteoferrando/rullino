@@ -8,7 +8,7 @@ struct RullinoApp: App {
     init() {
         #if DEBUG
         // le prove partono sempre da zero
-        if ProcessInfo.processInfo.environment["RULLINO_SNAPSHOTS"] != nil, let id = Bundle.main.bundleIdentifier {
+        if Snapshots.active, let id = Bundle.main.bundleIdentifier {
             UserDefaults.standard.removePersistentDomain(forName: id)
         }
         #endif
@@ -23,6 +23,7 @@ struct RullinoApp: App {
                 .onAppear { state.phone.start() }
                 #if DEBUG
                 .task { await Snapshots.run(state) }
+                .task { await Selftest.run(state) }
                 #endif
                 .onChange(of: phase) { _, new in
                     switch new {

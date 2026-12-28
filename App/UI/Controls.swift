@@ -157,7 +157,10 @@ struct ShutterButton: View {
     var hardware: Skin.Hardware = .chrome
     var locked: Bool
     let fire: () -> Void
-    @State private var pressed = false
+    /// Il dito è sul pulsante. Torna falso da solo anche se il sistema interrompe il gesto.
+    @GestureState private var pressed = false
+    /// Da dove è partito il tocco che ha già scattato: ogni tocco scatta una volta sola.
+    @State private var firedFrom: CGPoint?
 
     private var metal: [Color] {
         switch hardware {
@@ -224,14 +227,16 @@ struct ShutterButton: View {
         .contentShape(Circle())
         .gesture(
             DragGesture(minimumDistance: 0)
-                .onChanged { _ in
-                    if !pressed {
-                        pressed = true
+                .updating($pressed) { _, on, _ in on = true }
+                .onChanged { g in
+                    if firedFrom != g.startLocation {
+                        firedFrom = g.startLocation
                         fire()
                     }
                 }
-                .onEnded { _ in pressed = false }
+                .onEnded { _ in firedFrom = nil }
         )
+        .onChange(of: pressed) { _, on in if !on { firedFrom = nil } }
         .animation(.easeOut(duration: 0.08), value: pressed)
         .accessibilityLabel("Scatto")
         .accessibilityAddTraits(.isButton)
@@ -241,7 +246,8 @@ struct ShutterButton: View {
 
 // MARK: - Leva di carica
 
-/// Leva di carica: si trascina verso sinistra finché non scatta, poi torna da sola.
+/// Leva di carica: segue il dito in qualunque verso; un tocco o un colpetto bastano a farle finire la corsa.
+/// Poi torna da sola.
 struct WindLever: View {
     var hardware: Skin.Hardware = .chrome
     var armed: Bool          // true = la pellicola deve avanzare
@@ -251,7 +257,34 @@ struct WindLever: View {
     @State private var angle: Double = 0
     @State private var lastTick = 0
     @State private var shake = false
+    /// La leva sta finendo la corsa da sola.
+    @State private var stroking = false
+    /// Da dove è partito il gesto che ha già fatto avanzare la pellicola: il resto di quel trascinamento non conta.
+    @State private var spentFrom: CGPoint?
+    /// C'è un dito sulla leva. Torna falso da solo anche se il sistema interrompe il gesto.
+    @GestureState private var held = false
     private let travel: Double = 112
+
+    /// La leva finisce la corsa da sola, dente dopo dente, e la pellicola avanza.
+    private func stroke(from start: Double) {
+        guard !stroking else { return }
+        stroking = true
+        let time = 0.06 + 0.24 * max(0, travel - start) / travel
+        let first = Int(start / 16) + 1, last = Int(travel / 16)
+        if first <= last {
+            for n in first...last {
+                let when = time * Double(n - first + 1) / Double(last - first + 2)
+                DispatchQueue.main.asyncAfter(deadline: .now() + when) { Feel.shared.ratchet() }
+            }
+        }
+        withAnimation(.easeOut(duration: time)) { angle = travel }
+        DispatchQueue.main.asyncAfter(deadline: .now() + time + 0.04) {
+            wind()
+            lastTick = 0
+            stroking = false
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.6)) { angle = 0 }
+        }
+    }
 
     private var metal: [Color] {
         hardware == .black ? [Color(white: 0.36), Color(white: 0.18), Color(white: 0.07)]
@@ -300,25 +333,47 @@ struct WindLever: View {
                 .frame(width: 6, height: 6)
                 .offset(x: -1, y: 4)
         }
+        // il bersaglio è più largo del disegno, ma non verso il pulsante di scatto
+        .padding(EdgeInsets(top: 10, leading: 0, bottom: 10, trailing: 12))
         .contentShape(Rectangle())
         .gesture(
-            DragGesture(minimumDistance: 2)
+            DragGesture(minimumDistance: 0)
+                .updating($held) { _, on, _ in on = true }
                 .onChanged { g in
-                    guard armed else { return }
-                    let a = min(travel, max(0, Double(-g.translation.width) * 1.6 + Double(g.translation.height) * 0.5))
+                    guard !stroking, spentFrom != g.startLocation else { return }
+                    // conta quanto si è mosso il dito, in qualunque verso: la leva lo segue
+                    let reach = Double(hypot(g.translation.width, g.translation.height))
+                    guard armed else {
+                        // già carica: cede appena e si ferma, come una leva bloccata
+                        angle = min(9, reach * 0.3)
+                        return
+                    }
+                    let a = min(travel, reach * 1.7)
                     angle = a
                     let tick = Int(a / 16)
-                    if tick != lastTick {
-                        lastTick = tick
-                        Feel.shared.ratchet()
+                    if tick > lastTick { Feel.shared.ratchet() }
+                    lastTick = tick
+                    if a >= travel {
+                        spentFrom = g.startLocation
+                        stroke(from: a)
                     }
                 }
-                .onEnded { _ in
-                    if armed, angle > travel * 0.8 { wind() }
-                    lastTick = 0
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.58)) { angle = 0 }
+                .onEnded { g in
+                    // basta toccarla o darle un colpetto: la leva finisce il giro da sola
+                    if armed, !stroking, spentFrom != g.startLocation { stroke(from: angle) }
+                    spentFrom = nil
                 }
         )
+        .padding(EdgeInsets(top: -10, leading: 0, bottom: -10, trailing: -12))
+        .onChange(of: held) { _, on in
+            // dito alzato o gesto interrotto: la leva non resta mai a metà corsa
+            guard !on else { return }
+            spentFrom = nil
+            if !stroking {
+                lastTick = 0
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.58)) { angle = 0 }
+            }
+        }
         .onChange(of: nudge) { _, _ in
             withAnimation(.easeInOut(duration: 0.07).repeatCount(5, autoreverses: true)) { shake = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { shake = false }
@@ -343,7 +398,37 @@ struct ThumbWheel: View {
     @State private var phase: CGFloat = 0
     @State private var lastTick = 0
     @State private var shake = false
+    /// La rotella sta finendo il giro da sola.
+    @State private var spinning = false
+    /// Da dove è partito il gesto che ha già fatto avanzare la pellicola.
+    @State private var spentFrom: CGPoint?
+    /// C'è un dito sulla rotella. Torna falso da solo anche se il sistema interrompe il gesto.
+    @GestureState private var held = false
     private let travel: CGFloat = 84
+
+    /// La rotella finisce il giro da sola, un dente alla volta, e la pellicola avanza.
+    private func spin(from start: CGFloat) {
+        guard !spinning else { return }
+        spinning = true
+        let time = 0.08 + 0.26 * Double(max(0, travel - start) / travel)
+        let first = Int(start / 9) + 1, last = Int(travel / 9)
+        if first <= last {
+            for n in first...last {
+                let when = time * Double(n - first + 1) / Double(last - first + 2)
+                DispatchQueue.main.asyncAfter(deadline: .now() + when) {
+                    turn = min(travel, CGFloat(n) * 9)
+                    Feel.shared.wheelTick()
+                }
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + time + 0.04) {
+            phase += travel
+            turn = 0
+            lastTick = 0
+            spinning = false
+            wind()
+        }
+    }
 
     var body: some View {
         VStack(spacing: 5) {
@@ -378,29 +463,39 @@ struct ThumbWheel: View {
             }
         }
         .frame(width: 86, height: 66)
+        .padding(EdgeInsets(top: 10, leading: 0, bottom: 10, trailing: 12))
         .contentShape(Rectangle())
         .gesture(
-            DragGesture(minimumDistance: 2)
+            DragGesture(minimumDistance: 0)
+                .updating($held) { _, on, _ in on = true }
                 .onChanged { g in
-                    guard armed else { return }
-                    turn = min(travel, max(0, -g.translation.width))
+                    guard armed, !spinning, spentFrom != g.startLocation else { return }
+                    // la rotella gira per quanto si muove il pollice, da qualunque parte
+                    turn = min(travel, hypot(g.translation.width, g.translation.height))
                     let tick = Int(turn / 9)
-                    if tick != lastTick {
-                        lastTick = tick
-                        Feel.shared.wheelTick()
+                    if tick > lastTick { Feel.shared.wheelTick() }
+                    lastTick = tick
+                    if turn >= travel {
+                        spentFrom = g.startLocation
+                        spin(from: turn)
                     }
                 }
-                .onEnded { _ in
-                    if armed, turn > travel * 0.8 {
-                        phase += turn
-                        turn = 0
-                        wind()
-                    } else {
-                        withAnimation(.easeOut(duration: 0.2)) { turn = 0 }
-                    }
-                    lastTick = 0
+                .onEnded { g in
+                    // basta toccarla o darle un colpetto: finisce il giro da sola
+                    if armed, !spinning, spentFrom != g.startLocation { spin(from: turn) }
+                    spentFrom = nil
                 }
         )
+        .padding(EdgeInsets(top: -10, leading: 0, bottom: -10, trailing: -12))
+        .onChange(of: held) { _, on in
+            // dito alzato o gesto interrotto: la rotella non resta mai a metà giro
+            guard !on else { return }
+            spentFrom = nil
+            if !spinning {
+                lastTick = 0
+                withAnimation(.easeOut(duration: 0.2)) { turn = 0 }
+            }
+        }
         .onChange(of: nudge) { _, _ in
             withAnimation(.easeInOut(duration: 0.07).repeatCount(5, autoreverses: true)) { shake = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { shake = false }
@@ -529,7 +624,8 @@ struct ModeDial: View {
 
     /// Un quarto di giro per modo: le lettere stanno larghe, quella scelta è grande e dritta sotto l'indice.
     private let step: Double = 90
-    @State private var dragStart: Int?
+    /// Il modo da cui è partito il trascinamento in corso, con il punto in cui è cominciato.
+    @State private var dragStart: (from: CGPoint, index: Int)?
 
     private var index: Int { modes.firstIndex(of: selection) ?? 0 }
     private var metal: [Color] {
@@ -581,14 +677,17 @@ struct ModeDial: View {
         .padding(.top, 4)
         .contentShape(Rectangle())
         .onTapGesture {
+            guard modes.count > 1 else { return }
             select(modes[(index + 1) % modes.count])
             Feel.shared.modeClick()
         }
         .gesture(
             DragGesture(minimumDistance: 6)
                 .onChanged { g in
-                    let start = dragStart ?? index
-                    dragStart = start
+                    guard modes.count > 1 else { return }
+                    // un gesto interrotto non lascia in giro il punto di partenza di quello prima
+                    if dragStart?.from != g.startLocation { dragStart = (g.startLocation, index) }
+                    let start = dragStart?.index ?? index
                     let target = max(0, min(modes.count - 1, start - Int((g.translation.width / 26).rounded())))
                     if target != index {
                         select(modes[target])

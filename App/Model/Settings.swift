@@ -19,7 +19,7 @@ struct Settings: Codable, Equatable {
     var saveToPhotos = false
     var border: BorderStyle = .none
     /// Stampa la data sulle fotocamere che hanno il dorso datario.
-    var dateStamp = true
+    var dateStamp = false
     /// true = nel mirino si vede già la resa della pellicola; false = mirino ottico, la resa si scopre dopo.
     var filmPreview = true
     /// Le fotografie compaiono in galleria solo quando il rullino è finito.

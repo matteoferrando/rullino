@@ -44,6 +44,8 @@ swift run rullino-render --in foto.jpg --out provino.png --films id,id
 
 La build di prova per Mac (Catalyst, configurazione Debug) sa fotografare da sola le proprie schermate: basta avviarla con `RULLINO_SNAPSHOTS=<cartella>` e `RULLINO_DEMO_IMAGE=<immagine>`.
 
+La stessa build sa anche provarsi da sola: avviata con `RULLINO_SELFTEST=<file>` e `RULLINO_DEMO_IMAGE=<immagine>` passa in rassegna tutto il catalogo (ogni fotocamera con ogni sua ottica, ogni pellicola con i suoi sviluppi, ogni filtro, ogni modo di esposizione), scatta una fotografia vera con ogni macchina, finisce un rullino e scrive nel file che cosa non torna.
+
 ## Quello che non è
 
 Le rese sono ricostruzioni tarate a mano, non misure di laboratorio; i tempi di sviluppo sono indicativi. La profondità di campo resta quella del telefono, i tempi lenti non danno il mosso, non c'è il flash. Anche i rumori sono ricostruiti, non registrati dalle macchine vere.

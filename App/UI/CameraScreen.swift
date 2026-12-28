@@ -39,11 +39,21 @@ struct CameraScreen: View {
             ProviniView().environmentObject(state)
         }
         .confirmationDialog("Rullino finito", isPresented: $state.rollFinishedPrompt, titleVisibility: .visible) {
-            Button("Carica un'altra \(state.film.name)") { state.load(film: state.film) }
-            Button("Scegli un'altra pellicola") { state.openBag = .film }
+            if state.catalog.isSealed(state.camera) {
+                // un'usa e getta non si ricarica: se ne prende un'altra
+                Button("Prendine un'altra uguale") { state.load(film: state.film) }
+            } else {
+                Button("Carica un'altra \(state.film.name)") { state.load(film: state.film) }
+                Button("Scegli un'altra pellicola") {
+                    // il foglio si apre quando il riquadro ha finito di chiudersi
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { state.openBag = .film }
+                }
+            }
             Button("Non ora", role: .cancel) {}
         } message: {
-            Text("Hai scattato tutte le \(state.roll.frames) pose. Riavvolgi e carica una pellicola nuova.")
+            Text(state.catalog.isSealed(state.camera)
+                 ? "Hai scattato tutte le \(state.roll.frames) pose. Un'usa e getta finisce qui: va a sviluppare tutta intera."
+                 : "Hai scattato tutte le \(state.roll.frames) pose. Riavvolgi e carica una pellicola nuova.")
         }
         .overlay(alignment: .top) { NoticeStrip() }
         .overlayPreferenceValue(GuideKey.self) { anchors in
@@ -77,7 +87,7 @@ private struct BagSheet: ViewModifier {
 }
 
 /// Avviso battuto a macchina su una striscia di carta.
-private struct NoticeStrip: View {
+struct NoticeStrip: View {
     @EnvironmentObject private var state: AppState
 
     var body: some View {
@@ -896,6 +906,8 @@ private struct SheetHolder: View {
     let change: () -> Void
     @State private var pull: CGFloat = 0
     @State private var shake = false
+    /// C'è un dito sullo châssis. Torna falso da solo anche se il sistema interrompe il gesto.
+    @GestureState private var held = false
 
     var body: some View {
         VStack(spacing: 5) {
@@ -923,13 +935,18 @@ private struct SheetHolder: View {
         .contentShape(Rectangle())
         .gesture(
             DragGesture(minimumDistance: 2)
-                .onChanged { g in if armed { pull = min(26, max(0, -g.translation.height)) } }
+                .updating($held) { _, on, _ in on = true }
+                // il volet segue il dito in qualunque verso
+                .onChanged { g in if armed { pull = min(26, hypot(g.translation.width, g.translation.height)) } }
                 .onEnded { _ in
-                    if armed, pull > 16 { change() }
+                    if armed, pull > 12 { change() }
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { pull = 0 }
                 }
         )
         .onTapGesture { if armed { change() } }
+        .onChange(of: held) { _, on in
+            if !on, pull != 0 { withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { pull = 0 } }
+        }
         .onChange(of: nudge) { _, _ in
             withAnimation(.easeInOut(duration: 0.07).repeatCount(5, autoreverses: true)) { shake = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { shake = false }
