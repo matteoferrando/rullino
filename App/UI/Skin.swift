@@ -22,7 +22,7 @@ struct Skin {
     var accent: Color
     /// Scritte sul dorso.
     var deckInk: Color
-    /// Fascia decorativa sotto la calotta (l'arcobaleno delle Polaroid).
+    /// Fascia decorativa sotto la calotta delle istantanee.
     var stripe: [Color] = []
     /// Marca punzonata su una targhetta di ottone.
     var plaque = false
@@ -52,7 +52,8 @@ extension Color {
 extension Skin {
     private static func c(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r, green: g, blue: b) }
 
-    static let rainbow = [c(0.89, 0.20, 0.17), c(0.95, 0.55, 0.13), c(0.98, 0.80, 0.16), c(0.25, 0.65, 0.33), c(0.13, 0.52, 0.80)]
+    /// Due filetti caldi, da plastica anni '70: di proposito non l'arcobaleno, che è un segno distintivo di un produttore.
+    static let band = [c(0.93, 0.45, 0.12), c(0.96, 0.78, 0.30)]
 
     /// Cromo satinato e similpelle nera: la reflex degli anni '70.
     static let chrome = Skin(plate: .chrome(tint: .white), deck: .leather(Ink.body), ink: Ink.steel,
@@ -78,13 +79,13 @@ extension Skin {
     static let wood = Skin(plate: .wood, deck: .wood, hardware: .brass, ink: c(0.16, 0.11, 0.05), inkEdge: c(1, 0.93, 0.7).opacity(0.55),
                            accent: c(0.16, 0.11, 0.05), deckInk: c(0.96, 0.90, 0.78), plaque: true)
 
-    /// Plastica chiara con l'arcobaleno.
+    /// Plastica chiara con la fascia colorata.
     static let instantCream = Skin(plate: .plastic(c(0.93, 0.91, 0.86)), deck: .plastic(c(0.90, 0.88, 0.83)), hardware: .red,
                                    ink: c(0.13, 0.12, 0.11), inkEdge: .clear, accent: c(0.13, 0.12, 0.11), deckInk: c(0.13, 0.12, 0.11),
-                                   stripe: rainbow)
+                                   stripe: band)
 
     static let instantBlack = Skin(plate: .plastic(Color(white: 0.085)), deck: .plastic(Color(white: 0.07)), hardware: .red,
-                                   ink: Ink.enamel, inkEdge: .clear, accent: Ink.enamel, deckInk: Ink.enamel, stripe: rainbow)
+                                   ink: Ink.enamel, inkEdge: .clear, accent: Ink.enamel, deckInk: Ink.enamel, stripe: band)
 
     static func cardboard(_ ground: Color, ink: Color, accent: Color) -> Skin {
         Skin(plate: .paper(ground), deck: .paper(ground), hardware: .black, ink: ink, inkEdge: .clear, accent: accent, deckInk: ink)

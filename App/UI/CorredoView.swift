@@ -931,7 +931,12 @@ private struct SettingsPage: View {
                 .padding(.horizontal, 18).padding(.vertical, 14)
 
                 SectionBar(title: "Onestà")
-                Text("Rullino imita la resa di pellicole, ottiche e bagni con modelli messi a punto a occhio, non con misure di laboratorio: è un omaggio, non una perizia. La profondità di campo resta quella del telefono e i tempi lenti non danno ancora il mosso. Anche i rumori sono ricostruiti, non registrati dalle macchine vere.\n\nI nomi di fotocamere, ottiche e pellicole appartengono ai rispettivi produttori, che con quest'app non hanno niente a che fare.")
+                Text("Rullino imita la resa di pellicole, ottiche e bagni con modelli messi a punto a occhio, non con misure di laboratorio: è un omaggio, non una perizia. La profondità di campo resta quella del telefono e i tempi lenti non danno ancora il mosso. Anche i rumori sono ricostruiti, non registrati dalle macchine vere.")
+                    .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(3)
+                    .padding(18)
+
+                SectionBar(title: "Marchi")
+                Text("I nomi di fotocamere, ottiche, pellicole, filtri e prodotti chimici sono marchi dei rispettivi proprietari. Qui servono soltanto a dire quale attrezzatura l'app prova a imitare.\n\nRullino Fotografico è un progetto indipendente: non è affiliato a quei produttori, non è approvato né sponsorizzato da loro e non ne usa i loghi.")
                     .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(3)
                     .padding(18)
                 Text("\(state.catalog.cameras.count) fotocamere · \(state.catalog.lenses.count) ottiche · \(Films.all.count) pellicole · \(Filters.all.count) filtri · \(Developers.all.count) bagni")
