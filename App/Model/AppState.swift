@@ -88,6 +88,10 @@ final class AppState: ObservableObject {
             lockedPrompt = tr("Rullino finito: hai scattato tutte le %@ pose. Per caricarne un altro apri Rullino.", "\(roll.frames)")
         }
     }
+    /// Il campione aperto sul foglio di prova, se c'è.
+    @Published var openSample: SampleSubject?
+    /// Nelle prove: il foglio di prova si apre già sul termine di confronto.
+    var debugCompare = false
     /// Sezione del corredo aperta, se c'è.
     @Published var openBag: BagTab? {
         didSet {

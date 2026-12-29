@@ -62,6 +62,8 @@ actor Darkroom {
     private var engine: FilmEngine?
     /// Il negativo che sta sul banco di ristampa, già pronto per i provini.
     private var bench: (id: UUID, texture: MTLTexture)?
+    /// Le tavole di prova già pronte per i campioni del catalogo, per formato e misura.
+    private var cards: [String: MTLTexture] = [:]
     /// Lato lungo della fotografia finita, in pixel.
     static let outputLong = 3840.0
 
@@ -228,6 +230,42 @@ actor Darkroom {
 
     /// Il banco di ristampa si sgombera.
     func clearBench() { bench = nil }
+
+    // MARK: - Campioni del catalogo
+
+    /// Un campione: la tavola di prova fotografata col corredo dato e sviluppata come una fotografia vera.
+    /// La tavola riempie il fotogramma, qualunque sia la focale: quello che cambia è la resa, non l'inquadratura.
+    func sample(_ spec: SampleSpec) throws -> CGImage {
+        let engine = try self.engine ?? FilmEngine()
+        self.engine = engine
+        let fmt = spec.setup.format
+        let aspect = fmt.w / fmt.h
+        // tutta la tavola si disegna alla misura della stampa; per un particolare ingrandito, molto più fitta
+        let height = spec.window.map { min(2000, Int(3600 / aspect), max(320, Int(Double(spec.long) / Double($0.w) * 1.25))) }
+            ?? max(8, Int((Double(spec.long) / aspect).rounded()))
+        let name = "\(fmt.id)-\(height)"
+        let source: MTLTexture
+        if let ready = cards[name] {
+            source = ready
+        } else {
+            guard let card = TestCard.image(aspect: aspect, height: height), let t = engine.texture(from: card) else { throw EngineError.texture }
+            if cards.count >= 4 { cards.removeAll() }
+            cards[name] = t
+            source = t
+        }
+        let info = SourceInfo(width: source.width, height: source.height, equivFocal: 26)
+        var recipe = RecipeBuilder.build(spec.setup, source: info, portrait: false, cropOverride: [0.5, 0.5, 0.5, 0.5])
+        var w = spec.long, h = max(8, Int((Double(spec.long) / aspect).rounded()))
+        if let window = spec.window {
+            recipe.window = window
+            let pw = Double(window.z) * aspect, ph = Double(window.w)
+            if pw >= ph { h = max(8, Int((Double(spec.long) * ph / pw).rounded())) } else { w = max(8, Int((Double(spec.long) * pw / ph).rounded())); h = spec.long }
+        }
+        return try engine.develop(texture: source, recipe: recipe, width: w, height: h)
+    }
+
+    /// Chiuso il foglio di prova, le tavole grandi non servono più.
+    func clearSamples() { cards = cards.filter { $0.value.height <= 900 } }
 
     // MARK: - Negativi
 

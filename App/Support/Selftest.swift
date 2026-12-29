@@ -1357,6 +1357,10 @@ enum Selftest {
         print("— banco di ristampa")
         await bench(state, check: check, expose: expose)
 
+        // 5l · il catalogo illustrato: le sagome delle macchine, la tavola di prova, i campioni di resa
+        print("— campioni di resa")
+        await samples(state, check: check)
+
         // 6 · l'archivio regge il riavvio, e una fotografia si può buttare
         print("— archivio")
         let again = Library()

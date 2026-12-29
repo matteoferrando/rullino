@@ -51,6 +51,7 @@ struct CorredoView: View {
         .environment(\.colorScheme, .light)
         .presentationDragIndicator(.hidden)
         .presentationCornerRadius(4)
+        .paperSheet(item: $state.openSample) { SampleSheet(subject: $0) }
     }
 }
 
@@ -381,8 +382,7 @@ private struct LensesPage: View {
         let focalText = l.isZoom ? "\(Exposure.ring(aperture: l.focalShort))–\(Exposure.ring(aperture: l.focalEnd))" : Exposure.ring(aperture: l.focal)
         let variable = l.maxApertureEnd > l.maxApertureShort * 1.02
         let apertureText = variable ? "\(Exposure.ring(aperture: l.maxApertureShort))–\(Exposure.ring(aperture: l.maxApertureEnd))" : Exposure.ring(aperture: l.maxApertureShort)
-        return Button { state.select(lens: l) } label: {
-            VStack(alignment: .leading, spacing: 5) {
+        return VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("\(focalText)mm" + "\u{00A0}")
                         .font(.poster(27)).foregroundStyle(Ink.print)
@@ -414,9 +414,14 @@ private struct LensesPage: View {
                     dots("VIGNETTA", l.vignette / 2.5)
                 }
                 .padding(.vertical, 2)
-                Text(verbatim: Names.shownBlurb(l.blurb))
-                    .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
-                    .fixedSize(horizontal: false, vertical: true)
+                // il campione a tutta apertura, e accanto quello che se ne dice
+                HStack(alignment: .top, spacing: 11) {
+                    SampleButton(spec: SampleSpec(setup: state.sampleSetup(lens: l, aperture: l.maxAperture)), width: 68) { state.sample(lens: l) }
+                        .padding(.top, 2)
+                    Text(verbatim: Names.shownBlurb(l.blurb))
+                        .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 18)
@@ -426,11 +431,13 @@ private struct LensesPage: View {
                 if on { Stamp(text: "MONTATA").padding(.trailing, 66).padding(.top, 14) }
             }
             .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+            .onTapGesture { state.select(lens: l) }
         .renamable("l", l.id)
         .id(l.id)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { state.select(lens: l) }
+        .accessibilityAction(named: Text("Guarda il campione")) { state.openSample = state.sample(lens: l) }
     }
 
     /// A quale zoom del telefono corrisponde l'ottica sul formato in uso: è lo zoom che l'app chiede davvero alla fotocamera.
@@ -576,14 +583,18 @@ private struct FilmsPage: View {
 
     private func row(_ f: FilmStock) -> some View {
         let on = f.id == state.film.id
-        return Button {
+        let pick = {
             guard !on else { return }
             if state.roll.exposed > 0 { pending = f } else { state.load(film: f) }
-        } label: {
-            HStack(alignment: .top, spacing: 13) {
-                FilmLabel(film: f, width: 76)
-                    .rotationEffect(.degrees(on ? -3 : 0))
-                    .shadow(color: .black.opacity(0.18), radius: 1.5, y: 1)
+        }
+        return HStack(alignment: .top, spacing: 13) {
+                VStack(spacing: 8) {
+                    FilmLabel(film: f, width: 76)
+                        .rotationEffect(.degrees(on ? -3 : 0))
+                        .shadow(color: .black.opacity(0.18), radius: 1.5, y: 1)
+                    SampleButton(spec: SampleSpec(setup: state.sampleSetup(film: f)), width: 76) { state.sample(film: f) }
+                    if on { Stamp(text: "CARICATA").fixedSize().frame(width: 76).padding(.top, 2) }
+                }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: Names.film(f) + "\u{00A0}")
                         .font(.poster(20)).foregroundStyle(Ink.print)
@@ -603,15 +614,14 @@ private struct FilmsPage: View {
             .padding(.horizontal, 18)
             .padding(.vertical, 12)
             .background(on ? Ink.paperShade.opacity(0.7) : .clear)
-            .overlay(alignment: .bottomLeading) {
-                if on { Stamp(text: "CARICATA").padding(.leading, 20).padding(.bottom, 12) }
-            }
             .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+            .onTapGesture(perform: pick)
         .renamable("f", f.id)
         .id(f.id)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction(.default, pick)
+        .accessibilityAction(named: Text("Guarda il campione")) { state.openSample = state.sample(film: f) }
     }
 }
 
@@ -675,9 +685,11 @@ private struct FiltersPage: View {
 
     private func row(_ f: LensFilter) -> some View {
         let on = state.filterIDs.contains(f.id)
-        return Button { state.toggle(filter: f.id) } label: {
-            HStack(alignment: .top, spacing: 13) {
-                FilterGlass(filters: [f], size: 42)
+        return HStack(alignment: .top, spacing: 13) {
+                VStack(spacing: 8) {
+                    FilterGlass(filters: [f], size: 42)
+                    SampleButton(spec: SampleSpec(setup: state.sampleSetup(filters: [f])), width: 66) { state.sample(filter: f) }
+                }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(f.name).font(.futura(15, bold: true)).foregroundStyle(Ink.print)
                     Text(f.stops > 0.05 ? "toglie \(stops(f.stops))" : "non toglie luce")
@@ -695,9 +707,11 @@ private struct FiltersPage: View {
                 if on { Stamp(text: "MONTATO").padding(.trailing, 20).padding(.top, 10) }
             }
             .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
+            .onTapGesture { state.toggle(filter: f.id) }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { state.toggle(filter: f.id) }
+        .accessibilityAction(named: Text("Guarda il campione")) { state.openSample = state.sample(filter: f) }
     }
 }
 
@@ -721,6 +735,8 @@ private struct DarkroomPage: View {
         let developer = state.developer
         let options = Developers.options(for: film)
         let monochrome = film.look.kind == .bw || developer?.family == .bw
+        VStack(spacing: 0) {
+        proof
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -804,6 +820,38 @@ private struct DarkroomPage: View {
                     .padding(.horizontal, 18).padding(.bottom, 30)
             }
         }
+        }
+    }
+
+    /// Il provino della scheda: resta in vista mentre si sceglie, e cambia a ogni scelta.
+    private var proof: some View {
+        let standard = state.sheetIsStandard
+        let a = state.format.aspect
+        let width: CGFloat = a < 1.2 ? 56 : 84
+        // accanto alla tavola intera, il particolare: è lì che si vedono grana e contrasto
+        let house = TestCard.window(.house, aspect: a)
+        func pair(_ setup: ShotSetup, _ title: String, marked: Bool, subject: @escaping () -> SampleSubject) -> some View {
+            VStack(spacing: 4) {
+                HStack(alignment: .center, spacing: 4) {
+                    SampleButton(spec: SampleSpec(setup: setup), width: width, subject: subject)
+                    SampleSwatch(spec: SampleSpec(setup: setup, long: 168, window: house), width: 56)
+                }
+                Text(title).font(.futura(8, bold: true)).tracking(1.2).foregroundStyle(marked ? Ink.spot : Ink.printSoft)
+                    .lineLimit(1)
+            }
+            .fixedSize()
+        }
+        return HStack(alignment: .bottom, spacing: 14) {
+            pair(state.sampleSetup(), "DI NORMA", marked: false) { state.sample(film: state.film) }
+            pair(state.sheetSetup, "QUESTA SCHEDA", marked: !standard) { state.sampleOfSheet() }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 18).padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Ink.paperShade.opacity(0.75))
+        .overlay(alignment: .bottom) { Rectangle().fill(Ink.print.opacity(0.55)).frame(height: 1) }
+        .accessibilityElement(children: .combine)
+        .accessibilityAction(named: Text("Guarda il campione")) { state.openSample = state.sampleOfSheet() }
     }
 
     private func asaBlock(_ film: FilmStock) -> some View {

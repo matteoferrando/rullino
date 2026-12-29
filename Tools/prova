@@ -49,6 +49,7 @@ giro)
             SIZE) export RULLINO_SNAPSHOT_SIZE="$v" ;;
             INSETS) export RULLINO_SNAPSHOT_INSETS="$v" ;;
             DEPTH) export RULLINO_DEMO_DEPTH="$v" ;;
+            RAW) export RULLINO_RAW="$v" ;;
             LOCKED) export RULLINO_LOCKED="$D/blocco" ;;
             *) export "RULLINO_$k=$v" ;;
         esac

@@ -96,6 +96,52 @@ enum Snapshots {
         let only = ProcessInfo.processInfo.environment["RULLINO_SNAPSHOT_ONLY"]
         func wanted(_ key: String) -> Bool { only == nil || only!.split(separator: ",").contains(Substring(key)) }
 
+        // la tavola di prova dei campioni, com'è prima di passare dal motore
+        if only == "tavola" {
+            for (name, aspect) in [("3x2", 1.5), ("quadrata", 1.0), ("617", 2.83)] {
+                if let card = TestCard.image(aspect: aspect) {
+                    try? UIImage(cgImage: card).pngData()?.write(to: folder.appendingPathComponent("41-tavola-\(name).png"))
+                    print("scritta 41-tavola-\(name)", card.width, "x", card.height)
+                }
+            }
+            exit(0)
+        }
+
+        // la tavola di tutte le sagome del catalogo, per guardarle una accanto all'altra
+        if only == "sagome" {
+            let all = state.catalog.cameras.sorted { ($0.type, $0.year, $0.id) < ($1.type, $1.year, $1.id) }
+            let columns = 6, perPage = 42
+            var page = 0
+            for start in stride(from: 0, to: all.count, by: perPage) {
+                page += 1
+                let list = Array(all[start..<min(start + perPage, all.count)])
+                let rows = (list.count + columns - 1) / columns
+                let sheet = VStack(alignment: .leading, spacing: 8) {
+                    ForEach(0..<rows, id: \.self) { r in
+                        HStack(alignment: .top, spacing: 6) {
+                            ForEach(0..<columns, id: \.self) { c in
+                                let i = r * columns + c
+                                VStack(spacing: 2) {
+                                    if i < list.count {
+                                        CameraGlyph(camera: list[i], scale: 1.5)
+                                        Text(verbatim: list[i].id).font(.system(size: 8)).foregroundStyle(Ink.print).lineLimit(1)
+                                    }
+                                }
+                                .frame(width: 132)
+                            }
+                        }
+                    }
+                }
+                .padding(12)
+                .background(Ink.paper)
+                let renderer = ImageRenderer(content: sheet)
+                renderer.scale = 2
+                try? renderer.uiImage?.pngData()?.write(to: folder.appendingPathComponent("40-sagome-\(page).png"))
+                print("scritta 40-sagome-\(page)")
+            }
+            exit(0)
+        }
+
         // 0 · la macchina com'è sulla schermata di blocco (l'app è partita con RULLINO_LOCKED)
         if state.isLocked {
             await shot("70-blocco-macchina")
@@ -134,6 +180,74 @@ enum Snapshots {
             state.debugNoteAnchor = "diagnostica"
             await bag(.settings, "08-note-diagnostica")
             state.debugNoteAnchor = nil
+        }
+
+        // 2b · i campioni di resa: le pagine del catalogo coi riquadri, i fogli di prova, e le stampe com'escono dal motore
+        if wanted("campioni") {
+            func page(_ tab: BagTab, _ name: String, sample: SampleSubject? = nil, compare: Bool = false) async {
+                state.openBag = tab
+                await pause(2.6)
+                if let sample {
+                    state.debugCompare = compare
+                    state.openSample = sample
+                    await pause(compare ? 5.2 : 3.6)
+                }
+                await shot(name)
+                if sample != nil {
+                    state.openSample = nil
+                    state.debugCompare = false
+                    await pause(0.9)
+                }
+                state.openBag = nil
+                await pause(0.9)
+            }
+            await page(.film, "42-campioni-pellicole")
+            await page(.lens, "43-campioni-ottiche")
+            await page(.filters, "44-campioni-filtri")
+            await page(.film, "46-foglio-pellicola", sample: state.sample(film: state.film))
+            await page(.lens, "47-foglio-ottica", sample: state.sample(lens: state.lens))
+            if let star = Filters.get("star6") {
+                await page(.filters, "48-foglio-filtro", sample: state.sample(filter: star))
+                await page(.filters, "48b-foglio-filtro-confronto", sample: state.sample(filter: star), compare: true)
+            }
+            await page(.film, "46b-foglio-pellicola-confronto", sample: state.sample(film: state.film), compare: true)
+            let nominal = state.film.iso
+            state.updateRoll { $0.ei = nominal * 4; $0.development.n = 2 }
+            await page(.darkroom, "45-campioni-sviluppo")
+            await page(.darkroom, "49-foglio-sviluppo", sample: state.sampleOfSheet())
+            state.updateRoll { $0.ei = nominal; $0.development = Development() }
+
+            // le stampe grezze: tre pellicole per famiglia, intere e nel particolare
+            if env["RULLINO_RAW"] != nil {
+                func write(_ image: CGImage?, _ name: String) {
+                    guard let image else { print("campione mancato:", name); return }
+                    try? UIImage(cgImage: image).pngData()?.write(to: folder.appendingPathComponent(name + ".png"))
+                }
+                let films = state.catalog.films(for: state.camera)
+                let a = state.format.w / state.format.h
+                var n = 0
+                for category in FilmStock.Category.allCases {
+                    for f in films.filter({ $0.category == category }).prefix(3) {
+                        n += 1
+                        let setup = state.sampleSetup(film: f)
+                        write(try? await state.darkroom.sample(SampleSpec(setup: setup, long: 720)), String(format: "50-resa-%02d-%@", n, f.id))
+                        write(try? await state.darkroom.sample(SampleSpec(setup: setup, long: 480, window: TestCard.window(.house, aspect: a))),
+                              String(format: "51-particolare-%02d-%@", n, f.id))
+                        write(try? await state.darkroom.sample(SampleSpec(setup: setup, long: 480, window: TestCard.window(.lights, aspect: a))),
+                              String(format: "52-luci-%02d-%@", n, f.id))
+                    }
+                }
+                for id in ["pl", "o21", "r25", "gnd", "mist1", "star6", "calza", "sepia"] {
+                    guard let f = Filters.get(id) else { continue }
+                    write(try? await state.darkroom.sample(SampleSpec(setup: state.sampleSetup(filters: [f]), long: 720)), "53-filtro-\(id)")
+                }
+                for l in state.lensOptions.prefix(8) {
+                    let setup = state.sampleSetup(lens: l, aperture: l.maxAperture)
+                    write(try? await state.darkroom.sample(SampleSpec(setup: setup, long: 720)), "54-ottica-\(l.id)")
+                    write(try? await state.darkroom.sample(SampleSpec(setup: setup, long: 480, window: TestCard.window(.corner, aspect: a))), "55-angolo-\(l.id)")
+                }
+            }
+            await state.darkroom.clearSamples()
         }
 
         // 3 · bianco e nero tirato, con filtro

@@ -16,6 +16,7 @@ Il sito: [rullino.matteoferrando.com](https://rullino.matteoferrando.com).
 ## Che cosa c'è dentro
 
 - **Il corredo**: 161 macchine (reflex, telemetro, compatte, compatte zoom, mezzo formato, biottiche, medio e grande formato, istantanee, usa e getta, giocattolo), 355 ottiche su 39 innesti (28 sono zoom), 96 pellicole, 36 filtri da avvitare, 18 rivelatori.
+- **Il catalogo illustrato**: ogni macchina ha la sua sagoma, disegnata a partire dai dati (tipo, anno, mirino, esposimetro, flash, ottica), e ogni pellicola, ottica e filtro ha il suo campione: una tavola di prova disegnata, sempre la stessa, fotografata col corredo che hai in mano e sviluppata dallo stesso motore delle fotografie. Toccando il campione si apre il foglio di prova, con due particolari ingranditi (colori e grana, alte luci; centro e angolo per le ottiche), e tenendo premuto lo si confronta con la tavola com'è, col filtro tolto o con l'ottica chiusa. Nella camera oscura il provino della scheda resta in vista accanto a quello del trattamento di norma, e cambia a ogni scelta.
 - **L'esposizione di ogni macchina**: manuale, priorità di diaframma, priorità di tempi o programma, secondo quello che la macchina vera sapeva fare. Esposimetro ad ago, a LED o a cristalli liquidi.
 - **I corredi**: otto già pronti per cominciare (reportage, strada, vacanze, ritratto, paesaggio, istantanea, notte, festa) e quelli che ti salvi tu, con macchina, ottica, pellicola, filtri e sviluppo.
 - **Il negativo**: ogni posa resta in archivio com'è uscita dall'ottica. Il rullino si può sviluppare tutto insieme alla fine, scegliendo allora il bagno, e una fotografia si può ristampare con un'altra carta, un altro viraggio, più chiara o più scura.
@@ -53,8 +54,10 @@ App nativa: SwiftUI per l'interfaccia, AVFoundation per la ripresa, Metal per il
 | `App/Core/Sound` | I rumori della meccanica, sintetizzati |
 | `App/Camera` | Fotocamera del telefono e mirino |
 | `App/Model` | Stato dell'app, archivio dei rullini e dei negativi, camera oscura, corredi, copia su iCloud |
+| `App/Model/TavolaDiProva.swift`, `App/Model/Campioni.swift` | La tavola di prova disegnata e i campioni di resa che il motore ne stampa per il catalogo |
 | `App/Model/Latitudine.swift` | La luce oltre il bianco: lettura dello scatto, controllo, negativo a dieci bit |
 | `App/UI` | Schermata di ripresa (in piedi in `CameraScreen.swift`, coricata in `CameraWide.swift`, i pezzi comuni in `CameraParts.swift`), corredo, provini |
+| `App/UI/Sagome.swift` | Le sagome delle macchine: una forma a parametri ricavata dai dati del catalogo |
 | `App/Support` | Lingua (`en.json`), nomi, laboratorio, schermata di blocco, diario e rapporto di diagnostica, autotest, schermate |
 | `Tests/RullinoCoreTests` | I test del motore, del catalogo, dello zoom, del fuoco, dei tempi e delle ghiere sul tasto (`swift test`) |
 | `Estensioni/Scatto` | L'estensione che porta la macchina sulla schermata di blocco (riusa il codice di `App/`) |
@@ -86,7 +89,7 @@ La copia su iCloud chiede il contenitore `iCloud.app.rullino.pellicola`: compila
 
 ## Quello che non è
 
-Le rese sono ricostruzioni tarate a mano, non misure di laboratorio; i tempi di sviluppo sono indicativi. Lo sfocato dello sfondo è ricostruito: dalle distanze misurate dove c'è il LiDAR (che oltre i cinque metri circa non arriva), riconoscendo il soggetto altrove, e ogni tanto sbaglia un bordo. Il mosso c'è solo dal secondo in su e in posa B. Il flash è sempre quello del telefono, anche quando sulla macchina figura un lampeggiatore a slitta, e solo sulle macchine che avevano un flash o un contatto per montarne uno. Sulla schermata di blocco c'è soltanto la macchina: corredo, provini e cambio del rullino restano nell'app. Sfocato misurato e schermata di blocco sono provati con dati finti sul Mac, non ancora su un telefono. Il «negativo» è la posa com'è uscita dall'ottica, prima dello sviluppo: non un file grezzo del sensore. Anche i rumori sono ricostruiti, non registrati dalle macchine vere.
+Le rese sono ricostruzioni tarate a mano, non misure di laboratorio; i tempi di sviluppo sono indicativi. Lo sfocato dello sfondo è ricostruito: dalle distanze misurate dove c'è il LiDAR (che oltre i cinque metri circa non arriva), riconoscendo il soggetto altrove, e ogni tanto sbaglia un bordo. Il mosso c'è solo dal secondo in su e in posa B. Il flash è sempre quello del telefono, anche quando sulla macchina figura un lampeggiatore a slitta, e solo sulle macchine che avevano un flash o un contatto per montarne uno. Sulla schermata di blocco c'è soltanto la macchina: corredo, provini e cambio del rullino restano nell'app. Sfocato misurato e schermata di blocco sono provati con dati finti sul Mac, non ancora su un telefono. Il «negativo» è la posa com'è uscita dall'ottica, prima dello sviluppo: non un file grezzo del sensore. Anche i rumori sono ricostruiti, non registrati dalle macchine vere. I campioni del catalogo sono una tavola disegnata passata dal motore: servono a confrontare una resa con l'altra, non a prevedere una fotografia.
 
 ## Marchi e immagini
 
