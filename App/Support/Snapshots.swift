@@ -200,6 +200,92 @@ enum Snapshots {
             await pause(0.4)
         }
 
+        // 7b · le funzioni nuove: corredi, accessori, pose latenti, laboratorio
+        if wanted("nuovi") {
+            pick("nikon-fm2")
+            state.showKits = true
+            await pause(1.2)
+            await shot("50-primo-avvio-corredi")
+            state.showKits = false
+            await pause(0.8)
+            if let kit = Kits.builtin.first { state.take(kit) }
+            state.saveKit(named: "Domenica al mare")
+            await bag(.camera, "51-macchine-con-corredi")
+            state.openBag = .camera
+            await pause(1.0)
+            state.debugKitsRequest += 1
+            await pause(1.2)
+            await shot("51-corredi")
+            state.openBag = nil
+            await pause(1.0)
+
+            pick("olympus-mju-ii")
+            state.flashOn = true
+            state.selfTimer = true
+            await pause(2.8)
+            await shot("52-flash-autoscatto")
+            state.flashOn = false
+            state.selfTimer = false
+
+            pick("nikon-fm2")
+            state.select(mode: .manual)
+            state.doubleExposure = true
+            state.shoot()
+            for _ in 0..<80 { await pause(0.1); if state.developing == 0 { break } }
+            await shot("53-doppia-in-attesa")
+            state.wind()
+            state.shoot()
+            for _ in 0..<80 { await pause(0.1); if state.developing == 0 { break } }
+            state.wind()
+            state.shutter = Exposure.bulb
+            state.shutterDown()
+            await pause(1.2)
+            await shot("54-posa-b-aperta")
+            state.shutterUp()
+            for _ in 0..<80 { await pause(0.1); if state.developing == 0 { break } }
+            state.wind()
+            state.shutter = 1.0 / 125
+
+            // pose latenti e rullino finito da sviluppare
+            state.settings.developWhenFinished = true
+            if let f = Films.get("hp5") { state.load(film: f) }
+            for _ in 0..<4 {
+                state.shoot()
+                for _ in 0..<80 { await pause(0.1); if state.developing == 0 { break } }
+                state.wind()
+            }
+            await shot("55-pose-latenti")
+            state.updateRoll { $0.exposed = $0.frames }
+            await bag(.darkroom, "56-sviluppa-il-rullino")
+            state.settings.lab = true
+            state.settings.labWait = .morning
+            state.debugNoteAnchor = "sviluppo"
+            await bag(.settings, "57-note-laboratorio")
+            state.debugNoteAnchor = "archivio"
+            await bag(.settings, "57-note-archivio")
+            state.debugNoteAnchor = nil
+            state.showProvini = true
+            await pause(1.4)
+            await shot("58-provini-latenti")
+            state.developRoll(state.roll.id)
+            for _ in 0..<200 { await pause(0.1); if state.rollProgress.isEmpty { break } }
+            await pause(0.6)
+            await shot("59-provini-al-laboratorio")
+            state.showProvini = false
+            await pause(0.8)
+            state.settings.lab = false
+            state.settings.developWhenFinished = false
+            state.settings.plainNames = true
+            await pause(0.4)
+            await shot("60-nomi-descrittivi")
+            await bag(.camera, "61-corredo-nomi-descrittivi")
+            await bag(.film, "62-pellicole-nomi-descrittivi")
+            await bag(.lens, "63-ottiche-nomi-descrittivi")
+            await bag(.darkroom, "64-sviluppo-nomi-descrittivi")
+            if ProcessInfo.processInfo.environment["RULLINO_NEUTRAL"] == nil { state.settings.plainNames = false }
+            await pause(0.3)
+        }
+
         // 8 · provini e visore
         if wanted("provini") {
             state.showProvini = true
@@ -208,6 +294,21 @@ enum Snapshots {
             state.debugViewerRequest += 1
             await pause(1.4)
             await shot("17-visore")
+            state.debugReprintRequest += 1
+            await pause(1.2)
+            await shot("18-ristampa")
+        }
+        // 9 · la scheda da condividere, disegnata fuori schermo come quando la si manda
+        if wanted("provini") || wanted("nuovi"), let last = state.visibleShots.last, let photo = state.library.image(last) {
+            let card = ShotCard(photo: photo, frame: last.frame, lines: PhotoViewer.lines(for: last, state: state))
+            let renderer = ImageRenderer(content: card)
+            renderer.scale = 2
+            try? renderer.uiImage?.pngData()?.write(to: folder.appendingPathComponent("19-scheda-da-condividere.png"))
+            print("scritta 19-scheda-da-condividere")
+        }
+        if Lingua.english {
+            // quello che è passato dalla tavola ed è rimasto com'era: lì dentro si cercano le frasi ancora in italiano
+            try? Lingua.missing.sorted().joined(separator: "\n").write(to: folder.appendingPathComponent("non-tradotti.txt"), atomically: true, encoding: .utf8)
         }
         exit(0)
     }

@@ -13,6 +13,40 @@ enum BorderStyle: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// Quanto tiene un rullino il laboratorio prima di restituire le fotografie.
+enum LabWait: String, Codable, CaseIterable, Identifiable {
+    case minutes, hour, morning
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .minutes: return "10 minuti"
+        case .hour: return "1 ora"
+        case .morning: return "Domattina"
+        }
+    }
+
+    /// Come lo dice il laboratorio al banco.
+    func promise() -> String {
+        switch self {
+        case .minutes: return tr("fra dieci minuti")
+        case .hour: return tr("fra un'ora")
+        case .morning: return tr("domattina alle 9")
+        }
+    }
+
+    /// Quando si ritira un rullino consegnato adesso.
+    func ready(from now: Date = Date()) -> Date {
+        switch self {
+        case .minutes: return now.addingTimeInterval(600)
+        case .hour: return now.addingTimeInterval(3600)
+        case .morning:
+            let cal = Calendar.current
+            let tomorrow = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now)) ?? now.addingTimeInterval(86_400)
+            return cal.date(bySettingHour: 9, minute: 0, second: 0, of: tomorrow) ?? tomorrow
+        }
+    }
+}
+
 /// Preferenze dell'app, salvate tra un avvio e l'altro.
 struct Settings: Codable, Equatable {
     /// Copia ogni fotografia sviluppata nel rullino di Foto.
@@ -35,6 +69,17 @@ struct Settings: Codable, Equatable {
     var manualWind = true
     /// Programma e priorità anche sulle fotocamere che in origine erano solo manuali.
     var allModes = false
+    /// Il rullino finito va al laboratorio e le fotografie tornano dopo un'attesa.
+    var lab = false
+    var labWait: LabWait = .hour
+    /// I negativi restano in archivio: le fotografie si possono ristampare.
+    var keepNegatives = true
+    /// Lo sfondo si sfoca secondo il diaframma, la focale e il formato.
+    var lensBlur = true
+    /// Le fotografie sviluppate vengono copiate nella cartella iCloud dell'app.
+    var cloudBackup = true
+    /// Il corredo si mostra senza marche: tipo, anno e dati tecnici.
+    var plainNames = false
 
     init() {}
 
@@ -54,6 +99,12 @@ struct Settings: Codable, Equatable {
         flag(.sounds, \.sounds)
         flag(.manualWind, \.manualWind)
         flag(.allModes, \.allModes)
+        flag(.lab, \.lab)
+        flag(.keepNegatives, \.keepNegatives)
+        flag(.lensBlur, \.lensBlur)
+        flag(.cloudBackup, \.cloudBackup)
+        flag(.plainNames, \.plainNames)
+        if let w = try? c.decodeIfPresent(LabWait.self, forKey: .labWait) { labWait = w }
         if let b = try? c.decodeIfPresent(BorderStyle.self, forKey: .border) { border = b }
     }
 

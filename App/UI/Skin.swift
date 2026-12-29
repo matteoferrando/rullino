@@ -132,10 +132,11 @@ extension Skin {
             s.deck = .leather(c(0.30, 0.17, 0.09))
             return s
         case "instax-wide-300", "lomo-instant-automat": return .plastic
-        case "kodak-funsaver": return .cardboard(c(0.97, 0.77, 0.12), ink: c(0.12, 0.10, 0.10), accent: c(0.80, 0.12, 0.10))
-        case "fujifilm-quicksnap": return .cardboard(c(0.05, 0.50, 0.30), ink: .white, accent: c(0.98, 0.85, 0.20))
+        // il cartone delle usa e getta: colori dell'app, uno per macchina, non quelli delle confezioni vere
+        case "kodak-funsaver": return .cardboard(c(0.90, 0.66, 0.22), ink: c(0.12, 0.10, 0.10), accent: c(0.66, 0.19, 0.11))
+        case "fujifilm-quicksnap": return .cardboard(c(0.07, 0.38, 0.40), ink: .white, accent: c(0.95, 0.80, 0.42))
         case "ilford-hp5-single-use": return .cardboard(c(0.93, 0.92, 0.89), ink: c(0.08, 0.08, 0.08), accent: c(0.08, 0.08, 0.08))
-        case "lomography-simple-use": return .cardboard(c(0.84, 0.12, 0.42), ink: .white, accent: c(0.98, 0.84, 0.16))
+        case "lomography-simple-use": return .cardboard(c(0.72, 0.14, 0.38), ink: .white, accent: c(0.95, 0.80, 0.42))
         case "diana-f-plus", "diana-baby-110":
             var s = Skin.toy
             s.plate = .plastic(c(0.18, 0.60, 0.64))

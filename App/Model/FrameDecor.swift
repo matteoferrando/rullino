@@ -3,7 +3,7 @@ import UIKit
 /// Tutto ciò che sta attorno o sopra l'immagine: datario, bordo della pellicola, cornici istantanee.
 enum FrameDecor {
 
-    static func decorate(_ image: CGImage, job: DevelopJob) -> CGImage {
+    static func decorate(_ image: CGImage, job: PrintJob) -> CGImage {
         let s = job.setup
         var out = image
         let instant = s.film.category == .instant
@@ -11,7 +11,7 @@ enum FrameDecor {
             out = dateStamp(out, date: job.date)
         }
         if instant {
-            return instantCard(out, format: s.format, rotation: job.photo.extraRotation)
+            return instantCard(out, format: s.format, rotation: job.geometry.rotation)
         }
         switch job.border {
         case .none: return out
@@ -127,7 +127,7 @@ enum FrameDecor {
             let fontSize = is135 ? 1.45 * mm : band * 0.48
             let font = UIFont(name: "DINCondensed-Bold", size: fontSize) ?? .boldSystemFont(ofSize: fontSize)
             let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: ink, .kern: fontSize * 0.08]
-            let name = "\(film.brand) \(film.name)".uppercased()
+            let name = Names.film(film).uppercased()
             let top = is135 ? 0.28 * mm : (band - fontSize) / 2 - fontSize * 0.08
             let bottom = size.height - (is135 ? 0.28 * mm : (band - fontSize) / 2) - fontSize * 0.92
             (name as NSString).draw(at: CGPoint(x: side + w * 0.08, y: top), withAttributes: attrs)
@@ -145,7 +145,7 @@ enum FrameDecor {
         let w = CGFloat(image.width), h = CGFloat(image.height)
         let short = min(w, h)
         // margini in frazione del lato corto dell'immagine: (sottile, largo)
-        let (thin, thick): (CGFloat, CGFloat)
+        var (thin, thick): (CGFloat, CGFloat)
         switch format.id {
         case "polaroid": (thin, thick) = (0.062, 0.275)
         case "instax-mini": (thin, thick) = (0.105, 0.36)
@@ -153,6 +153,8 @@ enum FrameDecor {
         case "instax-wide": (thin, thick) = (0.085, 0.27)
         default: (thin, thick) = (0.07, 0.07)       // pellicole a strappo: bordo uniforme
         }
+        // nell'edizione senza marche il cartoncino ha proporzioni sue, uguali per tutti i formati
+        if Names.forced, thick > thin { (thin, thick) = (0.08, 0.19) }
         // da che parte finisce il bordo largo una volta raddrizzata l'immagine
         let r = ((rotation % 360) + 360) % 360
         let edge: UIRectEdge

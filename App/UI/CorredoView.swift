@@ -174,9 +174,12 @@ private func matches(_ query: String, _ fields: String...) -> Bool {
 
 private func stops(_ v: Double) -> String {
     let t = (v * 3).rounded() / 3
-    if abs(t - t.rounded()) < 0.05 { return "\(Int(t.rounded())) stop" }
-    let whole = Int(t), frac = t - Double(whole)
-    return (whole > 0 ? "\(whole) e " : "") + (frac < 0.5 ? "1/3" : "2/3") + " di stop"
+    if abs(t - t.rounded()) < 0.05 {
+        let n = Int(t.rounded())
+        return n == 1 ? tr("1 stop") : tr("%@ stop", "\(n)")
+    }
+    let whole = Int(t), frac = t - Double(whole), part = frac < 0.5 ? "1/3" : "2/3"
+    return whole > 0 ? tr("%@ e %@ di stop", "\(whole)", part) : tr("%@ di stop", part)
 }
 
 // MARK: - Fotocamere
@@ -184,18 +187,20 @@ private func stops(_ v: Double) -> String {
 private struct CamerasPage: View {
     @EnvironmentObject private var state: AppState
     @State private var query = ""
+    @State private var showKits = false
 
     var body: some View {
         let groups: [(String, [Camera])] = Camera.typeOrder.compactMap { type in
             let list = state.catalog.cameras
-                .filter { $0.type == type && matches(query, $0.brand, $0.model, $0.typeTitle, "\($0.year)") }
-                .sorted { ($0.brand, $0.year) < ($1.brand, $1.year) }
+                .filter { $0.type == type && matches(query, Names.cameraBrand($0), Names.cameraModel($0), $0.typeTitle, "\($0.year)") }
+                .sorted { (Names.plain ? "" : $0.brand, $0.year, $0.id) < (Names.plain ? "" : $1.brand, $1.year, $1.id) }
             return list.isEmpty ? nil : (list[0].typeTitle, list)
         }
         ScrollViewReader { proxy in
+            kitsStrip
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                    SearchLine(prompt: "marca, modello, anno…", text: $query)
+                    SearchLine(prompt: Names.plain ? "tipo, anno…" : "marca, modello, anno…", text: $query)
                     ForEach(groups, id: \.0) { title, list in
                         Section {
                             ForEach(list) { cam in
@@ -215,6 +220,43 @@ private struct CamerasPage: View {
         }
     }
 
+    /// I corredi stanno in cima, sempre in vista: da qui si apre il loro foglio.
+    private var kitsStrip: some View {
+        Button { showKits = true } label: {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("CORREDI").font(.futura(12, bold: true)).tracking(2).foregroundStyle(Ink.spot)
+                    Text(state.kits.isEmpty ? tr("%@ già pronti: macchina, ottica e pellicola scelte insieme", "\(Kits.builtin.count)")
+                         : state.kits.count == 1 ? tr("%@ già pronti · 1 tuo", "\(Kits.builtin.count)")
+                         : tr("%@ già pronti · %@ tuoi", "\(Kits.builtin.count)", "\(state.kits.count)"))
+                        .font(.typed(12)).foregroundStyle(Ink.print)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Text("APRI")
+                    .font(.futura(11, bold: true)).tracking(1.4).foregroundStyle(Ink.print)
+                    .padding(.horizontal, 12).padding(.vertical, 7)
+                    .overlay(Rectangle().strokeBorder(Ink.print, lineWidth: 1.4))
+                    .fixedSize()
+            }
+            .padding(.horizontal, 18).padding(.vertical, 9)
+            .background(Ink.paperShade.opacity(0.75))
+            .overlay(alignment: .bottom) { Rectangle().fill(Ink.print.opacity(0.3)).frame(height: 1) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .paperSheet(isPresented: $showKits) {
+            KitsSheet(taken: {
+                showKits = false
+                state.openBag = nil
+            })
+            .environmentObject(state)
+        }
+        #if DEBUG
+        .onChange(of: state.debugKitsRequest) { _, _ in showKits = true }
+        #endif
+    }
+
     private var empty: some View {
         Text("Nessuna fotocamera con questo nome nel catalogo.")
             .font(.typed(14)).foregroundStyle(Ink.printSoft).padding(18)
@@ -227,11 +269,11 @@ private struct CamerasPage: View {
                 HStack(alignment: .top, spacing: 10) {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(cam.brand.uppercased())
+                            Text(verbatim: Names.cameraBrand(cam).uppercased())
                                 .font(.futura(11, bold: true)).tracking(1.6).foregroundStyle(Ink.spot)
                             Text(String(cam.year)).font(.typed(12)).foregroundStyle(Ink.printSoft)
                         }
-                        Text(cam.model + "\u{00A0}")
+                        Text(verbatim: Names.cameraModel(cam) + "\u{00A0}")
                             .font(.poster(25)).foregroundStyle(Ink.print)
                             .fixedSize(horizontal: false, vertical: true)
                         Text(spec(cam))
@@ -241,7 +283,7 @@ private struct CamerasPage: View {
                     Spacer(minLength: 0)
                     CameraGlyph(camera: cam).padding(.top, 2)
                 }
-                Text(cam.blurb)
+                Text(Names.blurb(cam.blurb))
                     .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 1)
@@ -256,6 +298,7 @@ private struct CamerasPage: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .renamable("c", cam.id)
         .id(cam.id)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -263,9 +306,9 @@ private struct CamerasPage: View {
     private func spec(_ cam: Camera) -> String {
         var parts = [cam.formats.map { Formats.get($0).size }.joined(separator: " / ")]
         if let m = cam.mount {
-            parts.append("innesto \(state.catalog.mountName(m))")
+            parts.append(tr("innesto %@", Names.mount(m)))
         } else if let l = cam.lens.flatMap({ state.catalog.lens($0) }) {
-            parts.append(l.name)
+            parts.append(Names.lens(l))
         }
         if let fx = cam.fixedExposure {
             parts.append("esposizione fissa \(Exposure.label(shutter: fx.shutter)) \(Exposure.label(aperture: fx.aperture))")
@@ -274,7 +317,7 @@ private struct CamerasPage: View {
             let canon = cam.brand == "Canon" || cam.brand == "Pentax"
             let names = ["P": "P", "A": canon ? "Av" : "A", "S": canon ? "Tv" : "S", "M": "M"]
             let modes = ["P", "A", "S", "M"].filter { cam.modes.contains($0) }.compactMap { names[$0] }
-            parts.append(modes == ["M"] ? "solo manuale" : (modes == ["P"] ? "tutta automatica" : "modi " + modes.joined(separator: " ")))
+            parts.append(modes == ["M"] ? "solo manuale" : (modes == ["P"] ? "tutta automatica" : tr("modi %@", modes.joined(separator: " "))))
         }
         parts.append(cam.hasMeter ? "esposimetro" : "senza esposimetro")
         return parts.joined(separator: " · ")
@@ -314,9 +357,9 @@ private struct LensesPage: View {
 
     private var intro: String {
         if let m = state.camera.mount {
-            return "Ottiche con innesto \(state.catalog.mountName(m)) per la \(state.camera.name)."
+            return tr("Ottiche con innesto %@ per la %@.", Names.mount(m), Names.camera(state.camera))
         }
-        return "La \(state.camera.name) ha l'ottica fissa: non si smonta."
+        return tr("La %@ ha l'ottica fissa: non si smonta.", Names.camera(state.camera))
     }
 
     private func groups(_ lenses: [Lens]) -> [(String, [Lens])] {
@@ -344,10 +387,11 @@ private struct LensesPage: View {
                 }
                 HStack(alignment: .center, spacing: 10) {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(l.name)
+                        Text(verbatim: Names.lens(l))
                             .font(.futura(13, bold: true)).foregroundStyle(Ink.print)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text("equivale a \(equiv)mm · \(l.blades > 0 ? "\(l.blades) lamelle" : "diaframma fisso") · \(coating(l.coating))")
+                        Text(verbatim: [tr("equivale a %@mm", "\(equiv)"), l.blades > 0 ? tr("%@ lamelle", "\(l.blades)") : tr("diaframma fisso"),
+                                        Lingua.translate(coating(l.coating))].joined(separator: " · "))
                             .font(.futura(11)).foregroundStyle(Ink.printSoft)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -360,7 +404,7 @@ private struct LensesPage: View {
                     dots("VIGNETTA", l.vignette / 2.5)
                 }
                 .padding(.vertical, 2)
-                Text(l.blurb)
+                Text(Names.blurb(l.blurb))
                     .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -374,6 +418,7 @@ private struct LensesPage: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .renamable("l", l.id)
         .id(l.id)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -398,7 +443,7 @@ private struct LensesPage: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label.lowercased()) \(n) su 5")
+        .accessibilityLabel(tr("%@ %@ su 5", Lingua.translate(label).lowercased(), "\(n)"))
     }
 }
 
@@ -414,14 +459,14 @@ private struct FilmsPage: View {
     var body: some View {
         let all = state.catalog.films(for: state.camera)
         let groups: [(FilmStock.Category, [FilmStock])] = FilmStock.Category.allCases.compactMap { cat in
-            let list = all.filter { $0.category == cat && matches(query, $0.brand, $0.name, "\($0.iso)", cat.title, $0.process) }
+            let list = all.filter { $0.category == cat && matches(query, Names.filmBrand($0), Names.filmName($0), "\($0.iso)", cat.title, $0.process) }
             return list.isEmpty ? nil : (cat, list)
         }
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                     loaded
-                    SearchLine(prompt: "nome, marca, sensibilità…", text: $query)
+                    SearchLine(prompt: Names.plain ? "tipo, sensibilità…" : "nome, marca, sensibilità…", text: $query)
                     ForEach(groups, id: \.0) { cat, list in
                         Section {
                             ForEach(list) { f in
@@ -440,7 +485,7 @@ private struct FilmsPage: View {
         }
         .confirmationDialog("Riavvolgere il rullino?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
                             titleVisibility: .visible, presenting: pending) { f in
-            Button("Riavvolgi e carica \(f.name)") { state.load(film: f) }
+            Button(tr("Riavvolgi e carica %@", Names.filmName(f))) { state.load(film: f) }
             Button("Annulla", role: .cancel) {}
         } message: { _ in
             Text("Hai scattato \(state.roll.exposed) pose su \(state.roll.frames). Le fotografie restano nei provini, le pose rimaste vanno perse.")
@@ -453,8 +498,8 @@ private struct FilmsPage: View {
                 FilmLabel(film: state.film, ei: state.roll.ei, width: 88)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("IN MACCHINA").font(.futura(10, bold: true)).tracking(1.6).foregroundStyle(Ink.spot)
-                    Text(state.film.fullName).font(.futura(14, bold: true)).foregroundStyle(Ink.print)
-                    Text("\(state.roll.exposed) pose scattate su \(state.roll.frames) · \(FilmTypes.names[state.camera.filmType] ?? state.camera.filmType)")
+                    Text(verbatim: Names.film(state.film)).font(.futura(14, bold: true)).foregroundStyle(Ink.print)
+                    Text("\(state.roll.exposed) pose scattate su \(state.roll.frames) · \(Names.filmType(state.camera.filmType))")
                         .font(.typed(12)).foregroundStyle(Ink.printSoft)
                 }
             }
@@ -482,7 +527,7 @@ private struct FilmsPage: View {
                         Button {
                             if state.roll.exposed > 0, id != state.roll.formatID { pendingFormat = id } else { state.select(format: id) }
                         } label: {
-                            Text(f.name)
+                            Text(Names.format(f))
                                 .font(.futura(12, bold: true))
                                 .foregroundStyle(on ? Ink.paper : Ink.print)
                                 .padding(.horizontal, 9).padding(.vertical, 5)
@@ -495,7 +540,7 @@ private struct FilmsPage: View {
                 // cambiare dorso a rullino iniziato vuol dire riavvolgerlo: si chiede prima
                 .confirmationDialog("Cambiare dorso?", isPresented: Binding(get: { pendingFormat != nil }, set: { if !$0 { pendingFormat = nil } }),
                                     titleVisibility: .visible, presenting: pendingFormat) { id in
-                    Button("Riavvolgi e passa al \(Formats.get(id).name)") { state.select(format: id) }
+                    Button("Riavvolgi e passa al \(Names.format(Formats.get(id)))") { state.select(format: id) }
                     Button("Annulla", role: .cancel) {}
                 } message: { _ in
                     Text("Hai scattato \(state.roll.exposed) pose su \(state.roll.frames). Le fotografie restano nei provini, le pose rimaste vanno perse.")
@@ -517,16 +562,16 @@ private struct FilmsPage: View {
                     .rotationEffect(.degrees(on ? -3 : 0))
                     .shadow(color: .black.opacity(0.18), radius: 1.5, y: 1)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(f.fullName + "\u{00A0}")
+                    Text(verbatim: Names.film(f) + "\u{00A0}")
                         .font(.poster(20)).foregroundStyle(Ink.print)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("ISO \(f.iso) · \(f.process) · \(f.types.compactMap { FilmTypes.names[$0] }.joined(separator: ", "))")
+                    Text("ISO \(f.iso) · \(f.process) · \(f.types.map { Names.filmType($0) }.joined(separator: ", "))")
                         .font(.futura(11)).foregroundStyle(Ink.printSoft)
                         .fixedSize(horizontal: false, vertical: true)
                     if f.discontinued {
                         Text("FUORI PRODUZIONE").font(.futura(9, bold: true)).tracking(1.4).foregroundStyle(Ink.spot)
                     }
-                    Text(f.blurb)
+                    Text(Names.blurb(f.blurb))
                         .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -541,6 +586,7 @@ private struct FilmsPage: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .renamable("f", f.id)
         .id(f.id)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -656,12 +702,17 @@ private struct DarkroomPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("SCHEDA DI SVILUPPO" + "\u{00A0}").font(.poster(24)).foregroundStyle(Ink.print)
-                    Text("\(film.fullName) nella \(state.camera.name) — \(state.roll.exposed) pose scattate")
+                    Text(tr("%@ nella %@ — %@ pose scattate", Names.film(film), Names.camera(state.camera), "\(state.roll.exposed)"))
                         .font(.typed(12)).foregroundStyle(Ink.printSoft)
-                    Text("Le scelte valgono per gli scatti che farai da qui in avanti.")
+                    Text(state.deferred ? "Le scelte valgono per tutto il rullino: lo sviluppi alla fine, tutto insieme."
+                                        : "Le scelte valgono per gli scatti che farai da qui in avanti.")
                         .font(.typed(12)).foregroundStyle(Ink.printSoft)
                 }
                 .padding(.horizontal, 18).padding(.vertical, 14)
+
+                if state.latentCount > 0, state.roll.isFinished || state.rollProgress[state.roll.id] != nil {
+                    developNow
+                }
 
                 SectionBar(title: "1 · Esposizione", note: film.category == .instant ? "chiaro / scuro" : "ghiera ASA")
                 asaBlock(film)
@@ -674,7 +725,7 @@ private struct DarkroomPage: View {
                         .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
                         .padding(18)
                 } else {
-                    SectionBar(title: "2 · Bagno", note: developer.map { "\($0.name) \($0.dilution)" } ?? "")
+                    SectionBar(title: "2 · Bagno", note: developer.map { "\(Names.developer($0)) \($0.dilution)" } ?? "")
                     ForEach(options) { d in
                         developerRow(d, film: film, selected: d.id == developer?.id)
                         Hairline()
@@ -756,7 +807,7 @@ private struct DarkroomPage: View {
             note = "Esposta \(stops(-diff)) in più. Con un negativo si guadagnano ombre piene e colori pastello; accorciando lo sviluppo cala il contrasto."
         }
         if state.camera.fixedExposure != nil {
-            note += "\n\nLa \(state.camera.model) non ha regolazioni: scatta sempre con lo stesso tempo e lo stesso diaframma, qualunque numero tu metta qui. Cambiarlo serve solo a decidere lo sviluppo."
+            note += "\n\nLa \(Names.cameraModel(state.camera)) non ha regolazioni: scatta sempre con lo stesso tempo e lo stesso diaframma, qualunque numero tu metta qui. Cambiarlo serve solo a decidere lo sviluppo."
         }
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 14) {
@@ -803,16 +854,16 @@ private struct DarkroomPage: View {
                 Tick(on: selected, round: true).padding(.top, 3)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(d.name).font(.futura(15, bold: true)).foregroundStyle(Ink.print)
+                        Text(verbatim: Names.developer(d)).font(.futura(15, bold: true)).foregroundStyle(Ink.print)
                         Text(d.dilution).font(.futura(11)).foregroundStyle(Ink.printSoft)
                         Spacer(minLength: 0)
-                        Text(d.maker).font(.typed(10)).foregroundStyle(Ink.printSoft).lineLimit(1)
+                        Text(Names.developerMaker(d)).font(.typed(10)).foregroundStyle(Ink.printSoft).lineLimit(1)
                     }
                     if !native, !outcome.isEmpty {
                         Text(outcome).font(.typed(12, bold: true)).foregroundStyle(Ink.spot).lineSpacing(2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    Text(d.blurb).font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
+                    Text(Names.blurb(d.blurb)).font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -866,6 +917,27 @@ private struct DarkroomPage: View {
         }
     }
 
+    /// Il rullino è finito e aspetta: lo si sviluppa con le scelte di questa scheda.
+    private var developNow: some View {
+        let progress = state.rollProgress[state.roll.id]
+        return VStack(alignment: .leading, spacing: 8) {
+            Button { state.developRoll(state.roll.id) } label: {
+                Text(progress.map { tr("IN SVILUPPO · %@%%", "\(Int(($0 * 100).rounded()))") } ?? tr("SVILUPPA IL RULLINO"))
+                    .font(.futura(13, bold: true)).tracking(2).foregroundStyle(Ink.paper)
+                    .frame(maxWidth: .infinity).padding(.vertical, 13)
+                    .background(progress == nil ? Ink.spot : Ink.printSoft)
+            }
+            .buttonStyle(.plain)
+            .disabled(progress != nil)
+            Text(state.settings.lab
+                 ? tr("Il rullino è finito: %@ pose aspettano. Scegli qui sotto come svilupparlo, poi portalo al laboratorio: lo riconsegna %@.", "\(state.latentCount)", state.settings.labWait.promise())
+                 : tr("Il rullino è finito: %@ pose aspettano. Scegli qui sotto come svilupparlo, poi premi.", "\(state.latentCount)"))
+                .font(.typed(12)).foregroundStyle(Ink.print).lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 18).padding(.bottom, 14)
+    }
+
     private func gradeBlock(_ dev: Development) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 0) {
@@ -914,8 +986,13 @@ private struct DarkroomPage: View {
 
 private struct SettingsPage: View {
     @EnvironmentObject private var state: AppState
+    @State private var confirmDiscard = false
+    @State private var importing = false
+    @State private var exporting = false
+    @State private var restoring = false
 
     var body: some View {
+      ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 SectionBar(title: "Mirino")
@@ -926,12 +1003,19 @@ private struct SettingsPage: View {
                 SectionBar(title: "Meccanica")
                 toggle("Leva di carica", "Sulle fotocamere senza motore la pellicola va fatta avanzare a mano dopo ogni scatto: trascina la leva, oppure toccala e basta.", \.manualWind)
                 toggle("Automatismi su ogni macchina", "Programma, priorità dei tempi e di diaframma anche sulle fotocamere nate solo manuali. Spento, ogni macchina ha soltanto i modi che aveva davvero.", \.allModes)
+                toggle("Sfocato dell'ottica", "Lo sfondo si sfoca quanto lo sfocherebbe quell'ottica a quel diaframma su quel formato: molto con un luminoso tutto aperto, niente a f/11. Il telefono deve riconoscere il soggetto, e non sempre ci azzecca.", \.lensBlur)
                 toggle("Infiltrazioni di luce", "Le fotocamere dalla tenuta incerta ogni tanto bruciano un bordo del fotogramma.", \.lightLeaks)
                 toggle("Rumori della meccanica", "Otturatore, specchio, leva di carica, motore e ghiere si fanno sentire, ogni macchina con la sua voce. Con l'iPhone in silenzioso tacciono.", \.sounds)
                 toggle("Vibrazioni", "Un colpetto sotto le dita a ogni scatto e a ogni tacca delle ghiere.", \.haptics)
 
-                SectionBar(title: "Sviluppo e stampa")
-                toggle("Sviluppa solo a rullino finito", "Le fotografie non si vedono finché non hai scattato l'ultima posa. Come una volta.", \.developWhenFinished)
+                SectionBar(title: "Sviluppo").id("sviluppo")
+                toggle("Sviluppa solo a rullino finito", "Le pose restano latenti sulla pellicola e si sviluppano tutte insieme alla fine, col bagno che scegli allora. Spento, ogni fotografia è pronta appena scattata.", \.developWhenFinished)
+                toggle("Attesa del laboratorio", "Il rullino finito va al laboratorio e le fotografie tornano dopo un po', con un avviso. Spento, le hai subito.", \.lab)
+                if state.settings.lab { labWait }
+                toggle("Conserva i negativi", "Ogni posa resta in archivio com'è uscita dall'ottica: così una fotografia si può ristampare con un'altra carta, un altro viraggio, più chiara o più scura.", \.keepNegatives)
+                negatives
+
+                SectionBar(title: "Stampa")
                 toggle("Datario", "Stampa la data in cifre arancioni sulle fotocamere che hanno il dorso datario.", \.dateStamp)
                 ForEach(BorderStyle.allCases) { b in
                     Button { state.settings.border = b } label: {
@@ -950,22 +1034,39 @@ private struct SettingsPage: View {
                     .buttonStyle(.plain)
                     Hairline()
                 }
+
+                SectionBar(title: "Archivio").id("archivio")
+                toggle("Copia su iCloud", "Fotografie, negativi e archivio vengono copiati nella cartella dell'app sul tuo iCloud Drive. È una copia in più: dal telefono non toglie niente, e resta soltanto tua.", \.cloudBackup)
+                cloud
                 toggle("Copia in Foto", "Ogni fotografia sviluppata finisce anche nella libreria del telefono.", \.saveToPhotos)
+
+                SectionBar(title: "Nomi")
+                if Names.forced {
+                    Text("In questa versione il corredo è descritto per quello che è: tipo di macchina, anno, focale, sensibilità. Tieni premuto su una scheda per darle il nome che vuoi, oppure importa un file di nomi.")
+                        .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(18)
+                } else {
+                    toggle("Nomi descrittivi", "Il corredo si mostra senza marche: tipo di macchina, anno, focale, sensibilità. Tenendo premuto su una scheda le dai il nome che vuoi.", \.plainNames)
+                }
+                if Names.plain { names }
 
                 Button {
                     state.openBag = nil
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { state.showGuide = true }
                 } label: {
-                    Text("RILEGGI IL LIBRETTO D'ISTRUZIONI")
-                        .font(.futura(12, bold: true)).tracking(1.6).foregroundStyle(Ink.print)
-                        .padding(.horizontal, 14).padding(.vertical, 9)
-                        .overlay(Rectangle().strokeBorder(Ink.print, lineWidth: 1.5))
+                    outlined("RILEGGI IL LIBRETTO D'ISTRUZIONI")
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, 18).padding(.vertical, 14)
 
                 SectionBar(title: "Onestà")
-                Text("Rullino imita la resa di pellicole, ottiche e bagni con modelli messi a punto a occhio, non con misure di laboratorio: è un omaggio, non una perizia. La profondità di campo resta quella del telefono e i tempi lenti non danno ancora il mosso. Anche i rumori sono ricostruiti, non registrati dalle macchine vere.")
+                Text("Rullino imita la resa di pellicole, ottiche e bagni con modelli messi a punto a occhio, non con misure di laboratorio: è un omaggio, non una perizia. Lo sfocato è ricostruito riconoscendo il soggetto, non misurando le distanze. Il mosso c'è soltanto dal secondo in su e in posa B. Anche i rumori sono ricostruiti, non registrati dalle macchine vere.")
+                    .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(3)
+                    .padding(18)
+
+                SectionBar(title: "Gratis")
+                Text("Rullino Fotografico è gratuita, tutta e per sempre: niente acquisti, niente abbonamenti, niente pubblicità, niente raccolta di dati.")
                     .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(3)
                     .padding(18)
 
@@ -978,6 +1079,104 @@ private struct SettingsPage: View {
                     .padding(.horizontal, 18).padding(.bottom, 30)
             }
         }
+        #if DEBUG
+        .onAppear { if let a = state.debugNoteAnchor { proxy.scrollTo(a, anchor: .top) } }
+        #endif
+      }
+        .confirmationDialog("Buttare i negativi già stampati?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+            Button("Butta i negativi", role: .destructive) { state.library.discardDevelopedNegatives() }
+            Button("Annulla", role: .cancel) {}
+        } message: {
+            Text("Le fotografie restano. Non potrai più ristamparle con un'altra carta o un altro viraggio.")
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+            guard let url = try? result.get() else { return }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let n = (try? Data(contentsOf: url)).map { Names.importing($0) } ?? 0
+            state.namesChanged()
+            state.notice = n > 0 ? tr("%@ nomi importati.", "\(n)") : tr("In quel file non ho trovato nomi da importare.")
+        }
+        .fileExporter(isPresented: $exporting, document: NamesFile(data: Names.exporting()), contentType: .json, defaultFilename: "nomi-rullino") { _ in }
+    }
+
+    private func outlined(_ text: String) -> some View {
+        Text(text)
+            .font(.futura(11, bold: true)).tracking(1.4).foregroundStyle(Ink.print)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .overlay(Rectangle().strokeBorder(Ink.print, lineWidth: 1.4))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Quanto tiene il rullino il laboratorio.
+    private var labWait: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 0) {
+                ForEach(LabWait.allCases) { w in
+                    let on = state.settings.labWait == w
+                    Button { state.settings.labWait = w } label: {
+                        Text(w.title)
+                            .font(.futura(12, bold: true))
+                            .foregroundStyle(on ? Ink.paper : Ink.print)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 34)
+                            .background(on ? Ink.print : .clear)
+                            .overlay(Rectangle().strokeBorder(Ink.print, lineWidth: 0.7))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            Text("Le istantanee non passano dal laboratorio: si sviluppano in mano.")
+                .font(.typed(12)).foregroundStyle(Ink.printSoft)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 18).padding(.top, 4).padding(.bottom, 12)
+        .overlay(alignment: .bottom) { Hairline() }
+    }
+
+    /// Lo spazio che occupano i negativi già stampati, e come liberarlo.
+    @ViewBuilder private var negatives: some View {
+        let bytes = state.library.developedNegativeBytes
+        if bytes > 0 {
+            HStack(alignment: .center, spacing: 12) {
+                Text(tr("I negativi già stampati occupano %@.", ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)))
+                    .font(.typed(12)).foregroundStyle(Ink.printSoft)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Button { confirmDiscard = true } label: { outlined("LIBERA SPAZIO") }
+                    .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 18).padding(.vertical, 10)
+            Hairline()
+        }
+    }
+
+    /// Come sta la copia su iCloud.
+    @ViewBuilder private var cloud: some View {
+        if state.settings.cloudBackup {
+            CloudStatus(backup: state.backup, restoring: $restoring)
+            Hairline()
+        }
+    }
+
+    private var names: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Button { importing = true } label: { outlined("IMPORTA NOMI") }.buttonStyle(.plain)
+                Button { exporting = true } label: { outlined("ESPORTA") }.buttonStyle(.plain)
+                if !Names.custom.isEmpty {
+                    Button {
+                        Names.clearCustom()
+                        state.namesChanged()
+                    } label: { outlined("AZZERA") }.buttonStyle(.plain)
+                }
+            }
+            Text("Un file di nomi è un elenco che puoi scrivere o farti passare: l'app lo legge e chiama ogni pezzo come c'è scritto lì.")
+                .font(.typed(12)).foregroundStyle(Ink.printSoft).lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 18).padding(.vertical, 12)
     }
 
     private func borderNote(_ b: BorderStyle) -> String {
@@ -1007,6 +1206,51 @@ private struct SettingsPage: View {
             .buttonStyle(.plain)
             .accessibilityAddTraits(on ? .isSelected : [])
             Hairline()
+        }
+    }
+}
+
+/// Lo stato della copia su iCloud, e il ripristino.
+private struct CloudStatus: View {
+    @EnvironmentObject private var state: AppState
+    @ObservedObject var backup: CloudBackup
+    @Binding var restoring: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(line)
+                .font(.typed(12)).foregroundStyle(backup.status == .unavailable ? Ink.spot : Ink.printSoft).lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+            if backup.waiting > 0 {
+                Button {
+                    restoring = true
+                    Task {
+                        let n = await backup.restore()
+                        restoring = false
+                        state.notice = n > 0 ? tr("%@ fotografie tornate dal backup.", "\(n)") : tr("Nel backup non c'era niente che qui mancasse.")
+                    }
+                } label: {
+                    Text(restoring ? tr("LE STO RIPORTANDO…") : tr("RIPORTA QUI %@ FOTOGRAFIE", "\(backup.waiting)"))
+                        .font(.futura(11, bold: true)).tracking(1.4).foregroundStyle(Ink.paper)
+                        .padding(.horizontal, 12).padding(.vertical, 9)
+                        .background(restoring ? Ink.printSoft : Ink.spot)
+                }
+                .buttonStyle(.plain)
+                .disabled(restoring)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 18).padding(.vertical, 10)
+    }
+
+    private var line: String {
+        switch backup.status {
+        case .off: return ""
+        case .unavailable: return tr("iCloud non è disponibile: controlla in Impostazioni di aver fatto l'accesso e che iCloud Drive sia acceso. Finché non lo è, le fotografie restano solo sul telefono.")
+        case .idle: return tr("Copia su iCloud accesa.")
+        case .working: return tr("Sto copiando su iCloud…")
+        case .done(let date): return tr("Ultima copia: %@.", date.formatted(date: .abbreviated, time: .shortened))
+        case .failed(let why): return tr("L'ultima copia non è riuscita: %@", why)
         }
     }
 }

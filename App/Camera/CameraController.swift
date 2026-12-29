@@ -1,3 +1,4 @@
+import Accelerate
 import AVFoundation
 import CoreGraphics
 import ImageIO
@@ -66,6 +67,16 @@ final class CameraController: NSObject, ObservableObject {
     private var frameCount = 0
     private var configured = false
     private var wantedTan: Double?
+
+    /// Una posa lunga in corso: i fotogrammi del mirino si sommano uno sull'altro, come la luce sulla pellicola.
+    private final class LongExposure {
+        var sum: [Float] = []
+        var scratch: [Float] = []
+        var width = 0, height = 0, rowBytes = 0
+        var frames = 0
+    }
+    /// Si tocca solo dalla coda video.
+    private var long: LongExposure?
 
     // MARK: - Avvio
 
@@ -281,8 +292,94 @@ final class CameraController: NSObject, ObservableObject {
 
     // MARK: - Scatto
 
+    /// Il telefono ha un flash da far scattare.
+    var hasFlash: Bool { demoImage != nil || active?.device.hasFlash == true }
+
+    // MARK: Posa lunga
+
+    /// L'otturatore si apre e resta aperto: da qui i fotogrammi si sommano. L'esposizione del telefono resta ferma,
+    /// così le luci che si muovono lasciano la scia invece di essere corrette.
+    func beginLongExposure() {
+        guard demoImage == nil else { return }
+        sessionQueue.async {
+            if let d = self.active?.device, (try? d.lockForConfiguration()) != nil {
+                if d.isExposureModeSupported(.locked) { d.exposureMode = .locked }
+                d.unlockForConfiguration()
+            }
+        }
+        videoQueue.async { self.long = LongExposure() }
+    }
+
+    /// L'otturatore si chiude: la media dei fotogrammi raccolti è lo scatto.
+    func endLongExposure() async throws -> CapturedPhoto {
+        if let demo = demoImage {
+            return CapturedPhoto(data: nil, image: demo, extraRotation: 0, tanHalfLong: 17.31 / 26)
+        }
+        let image: CGImage? = await withCheckedContinuation { cont in
+            videoQueue.async {
+                let l = self.long
+                self.long = nil
+                cont.resume(returning: l.flatMap(Self.image(from:)))
+            }
+        }
+        let extra = (Int((rotation?.videoRotationAngleForHorizonLevelCapture ?? 90).rounded()) - 90 + 360) % 360
+        let tan = active?.tan ?? tanHalfLong
+        sessionQueue.async {
+            if let d = self.active?.device, (try? d.lockForConfiguration()) != nil {
+                if d.isExposureModeSupported(.continuousAutoExposure) { d.exposureMode = .continuousAutoExposure }
+                d.unlockForConfiguration()
+            }
+        }
+        guard let image else { throw CameraError.noData }
+        return CapturedPhoto(data: nil, image: image, extraRotation: extra, tanHalfLong: tan)
+    }
+
+    /// Aggiunge un fotogramma alla posa lunga. La luce si somma in lineare: qui con la curva approssimata v².
+    private func accumulate(_ pb: CVPixelBuffer, into l: LongExposure) {
+        CVPixelBufferLockBaseAddress(pb, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
+        guard let base = CVPixelBufferGetBaseAddress(pb) else { return }
+        let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb), row = CVPixelBufferGetBytesPerRow(pb)
+        let count = row * h
+        if l.sum.isEmpty {
+            l.width = w; l.height = h; l.rowBytes = row
+            l.sum = [Float](repeating: 0, count: count)
+            l.scratch = [Float](repeating: 0, count: count)
+        }
+        guard l.width == w, l.height == h, l.rowBytes == row else { return }
+        let bytes = base.assumingMemoryBound(to: UInt8.self)
+        let n = vDSP_Length(count)
+        l.scratch.withUnsafeMutableBufferPointer { s in
+            l.sum.withUnsafeMutableBufferPointer { sum in
+                vDSP_vfltu8(bytes, 1, s.baseAddress!, 1, n)
+                vDSP_vsq(s.baseAddress!, 1, s.baseAddress!, 1, n)
+                vDSP_vadd(s.baseAddress!, 1, sum.baseAddress!, 1, sum.baseAddress!, 1, n)
+            }
+        }
+        l.frames += 1
+    }
+
+    private static func image(from l: LongExposure) -> CGImage? {
+        guard l.frames > 0, !l.sum.isEmpty else { return nil }
+        let count = l.sum.count
+        var mean = [Float](repeating: 0, count: count)
+        var k = 1 / Float(l.frames)
+        var n = Int32(count)
+        vDSP_vsmul(l.sum, 1, &k, &mean, 1, vDSP_Length(count))
+        vvsqrtf(&mean, mean, &n)
+        var lo: Float = 0, hi: Float = 255
+        vDSP_vclip(mean, 1, &lo, &hi, &mean, 1, vDSP_Length(count))
+        var bytes = [UInt8](repeating: 0, count: count)
+        vDSP_vfixru8(mean, 1, &bytes, 1, vDSP_Length(count))
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB), let provider = CGDataProvider(data: Data(bytes) as CFData) else { return nil }
+        let info = CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue)
+        return CGImage(width: l.width, height: l.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: l.rowBytes, space: space,
+                       bitmapInfo: info, provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    }
+
     /// - Parameter detail: quante volte il fotogramma verrà ingrandito dal ritaglio; oltre 1,4 si chiede la massima risoluzione.
-    func capture(detail: Double, quiet: Bool = false) async throws -> CapturedPhoto {
+    /// - Parameter flash: fa scattare il lampo del telefono, dove c'è.
+    func capture(detail: Double, quiet: Bool = false, flash: Bool = false) async throws -> CapturedPhoto {
         if let demo = demoImage {
             return CapturedPhoto(data: nil, image: demo, extraRotation: 0, tanHalfLong: 17.31 / 26)
         }
@@ -299,7 +396,7 @@ final class CameraController: NSObject, ObservableObject {
                     settings = AVCapturePhotoSettings()
                 }
                 settings.photoQualityPrioritization = .balanced
-                settings.flashMode = .off
+                settings.flashMode = flash && self.photoOutput.supportedFlashModes.contains(.on) ? .on : .off
                 // il «clic» di sistema si può togliere solo dove iOS lo consente (non in Giappone o in Corea)
                 if quiet, #available(iOS 18.0, macCatalyst 18.0, *), self.photoOutput.isShutterSoundSuppressionSupported {
                     settings.isShutterSoundSuppressionEnabled = true
@@ -329,6 +426,7 @@ final class CameraController: NSObject, ObservableObject {
 extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard let pb = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        if let long { accumulate(pb, into: long) }
         onFrame?(pb)
         frameCount += 1
         if frameCount % 6 == 0, let d = active?.device {

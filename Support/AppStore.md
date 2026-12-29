@@ -9,7 +9,8 @@ Testi pronti da incollare in App Store Connect. Regola fissa: **nessun nome di m
 | Nome | Rullino Fotografico |
 | Bundle ID | app.rullino.pellicola |
 | SKU | rullino |
-| Lingua principale | Italiano |
+| Lingua principale | Italiano (seconda lingua: inglese) |
+| Prezzo | Gratis, in tutti i paesi. Nessun acquisto in-app, nessun abbonamento, nessuna pubblicità: per sempre |
 | Categoria | Foto e video |
 | Nome sotto l'icona | Rullino |
 | URL dell'informativa sulla privacy | https://github.com/matteoferrando/rullino/blob/main/PRIVACY.md |
@@ -17,15 +18,17 @@ Testi pronti da incollare in App Store Connect. Regola fissa: **nessun nome di m
 
 ## Risposte ai questionari
 
-- **Privacy dell'app**: «Dati non raccolti». L'app non ha chiamate di rete, account, pubblicità né analisi.
+- **Privacy dell'app**: «Dati non raccolti». L'app non ha server, account, pubblicità né analisi. La copia su iCloud va nel contenitore privato dell'utente, che lo sviluppatore non può leggere: per Apple non è «raccolta».
 - **Crittografia**: nessuna crittografia non esente (già dichiarato nell'app).
 - **Classificazione per età**: nessun contenuto sensibile, quindi la fascia più bassa.
-- **Contenuti di terzi**: i nomi di marca sono usati solo per identificare l'attrezzatura imitata (vedi le note per la revisione).
+- **Contenuti di terzi**: sì, riferimenti a prodotti di terzi, usati solo come testo per identificare l'attrezzatura imitata (vedi le note per la revisione).
+- **Acquisti in-app**: nessuno.
 
 ## Da fare a mano
 
-- Schermate per lo Store (iPhone 6,9"): attenzione, nelle immagini i nomi di marca sono più esposti che dentro l'app.
-- Prezzo e disponibilità.
+- Schermate per lo Store (iPhone 6,9"), in italiano e in inglese: **senza marche**. Prima di farle accendi Corredo › Note › Nomi › «Nomi descrittivi», poi rispegnilo.
+- Prezzo e disponibilità: Gratis, tutti i paesi.
+- iCloud: il contenitore `iCloud.app.rullino.pellicola` lo crea Xcode da solo alla prima archiviazione con firma automatica.
 - Dati di contatto per la revisione (nome, telefono, email): sono tuoi, non stanno in questo file.
 - Riga del copyright.
 
@@ -41,22 +44,34 @@ Non è un filtro: è un corredo.
 
 Scegli il corpo macchina, monta l'ottica, carica la pellicola, avvita un filtro davanti alla lente. Poi scatta, carica, e a rullino finito decidi come svilupparlo.
 
+GRATIS, PER SEMPRE
+Nessun acquisto, nessun abbonamento, nessuna pubblicità, nessun account.
+
 IL CORREDO
 Più di 150 macchine tra reflex, telemetro, compatte, mezzo formato, biottiche, medio e grande formato, istantanee e usa e getta. Più di 300 ottiche, quasi 100 pellicole a colori, in bianco e nero e per diapositive.
 
 L'ESPOSIZIONE
 Ogni macchina ha i modi che aveva davvero: tutta manuale, priorità di diaframma, priorità di tempi, programma. Esposimetro ad ago, a LED o a cristalli liquidi.
 
-LA CAMERA OSCURA
-Rivelatori diversi, sviluppo tirato o trattenuto, sviluppo incrociato, viraggi. Se vuoi, le fotografie si vedono solo a rullino finito, come una volta.
+I CORREDI
+Otto corredi già pronti per cominciare, dal reportage in bianco e nero all'istantanea, e quelli che ti salvi tu.
+
+IL NEGATIVO E LA CAMERA OSCURA
+Ogni posa resta in archivio come negativo. Sviluppi il rullino tutto insieme alla fine: rivelatori diversi, sviluppo tirato o trattenuto, sviluppo incrociato. Poi ristampi quando vuoi, con un'altra carta, un altro viraggio, più chiaro o più scuro.
+
+IL LABORATORIO
+Se vuoi l'attesa vera, il rullino torna dopo dieci minuti, un'ora o la mattina dopo. Se non la vuoi, la spegni e le fotografie le hai subito.
+
+LO SCATTO
+Flash, autoscatto, doppia esposizione, posa B. Lo sfondo si sfoca quanto lo sfocherebbe quell'ottica a quel diaframma.
 
 LA MECCANICA
 Leva di carica, contapose, rumore dell'otturatore e del motore, vibrazioni sotto le dita.
 
 I PROVINI
-Ogni rullino resta in archivio come foglio di provini a contatto.
+Ogni rullino resta in archivio come foglio di provini a contatto, da condividere intero o una fotografia alla volta, anche con i dati di scatto.
 
-Nessun account, nessuna pubblicità: le fotografie restano sul telefono.
+Le fotografie restano sul telefono e, se lo vuoi, in copia sul tuo iCloud.
 
 Le rese sono ricostruzioni fatte a occhio, un omaggio alla fotografia chimica e non una misura di laboratorio.
 
@@ -74,9 +89,24 @@ Not a filter: a camera bag.
 
 Pick a camera body, mount a lens, load a roll, screw a filter on the front. Shoot, wind on, and when the roll is finished decide how to develop it.
 
-More than 150 cameras, more than 300 lenses and almost 100 colour, black-and-white and slide films. Each camera has the exposure modes it really had. A darkroom with different developers, push and pull, cross-processing and toning. Wind lever, frame counter, shutter sounds. Every roll is kept as a contact sheet.
+FREE, FOREVER
+No purchases, no subscriptions, no ads, no account.
 
-No account, no ads: your photographs stay on your phone.
+THE GEAR
+More than 150 cameras, more than 300 lenses and almost 100 colour, black-and-white and slide films. Each camera has the exposure modes it really had. Eight ready-made kits to start from, and the ones you save yourself.
+
+THE NEGATIVE AND THE DARKROOM
+Every frame is kept as a negative. Develop the whole roll at the end: different developers, push and pull, cross-processing. Then reprint whenever you like, on another paper grade, with another toning, lighter or darker.
+
+THE LAB
+If you want the real wait, the roll comes back after ten minutes, an hour or the next morning. If you don't, switch it off and get your photographs right away.
+
+THE SHOT
+Flash, self-timer, double exposure, bulb. The background blurs as much as that lens would blur it at that aperture.
+
+Wind lever, frame counter, shutter sounds. Every roll is kept as a contact sheet you can share, whole or one photograph at a time, with its shooting data.
+
+Your photographs stay on your phone and, if you like, in a copy on your own iCloud.
 
 The looks are hand-tuned reconstructions, a tribute to chemical photography rather than a laboratory measurement.
 
@@ -84,9 +114,15 @@ Camera, lens, film and chemistry names are trademarks of their respective owners
 
 ## Note per la revisione (App Review)
 
-Rullino Fotografico is a film photography simulator. It needs the camera to take photographs and, only when the user asks, permission to add the developed photographs to the photo library. It has no account, no network calls, no purchases and no tracking.
+Rullino Fotografico is a film photography simulator. It is free, with no purchases, subscriptions, ads, account or tracking.
 
-The app lists historical cameras, lenses and films by their real names. The names are used nominatively, only to identify which equipment each simulation imitates. The app contains no manufacturer logos, artwork or product photographs: every camera is drawn with generic controls and the brand is shown as plain text in the app's own typeface. A trademark notice is always available in the app under Corredo > Note > Marchi, and is repeated in the description. The app is not affiliated with, endorsed or sponsored by any of those manufacturers, and no brand name is used in the app name, subtitle or keywords.
+Permissions. Camera: to take photographs. Photo library (add only): only when the user asks to save a developed photograph. Notifications: only if the user turns on the optional "lab wait", to say that a roll is ready; they are local notifications. iCloud: the app copies the user's photographs to its own folder in the user's iCloud Drive as a backup; it can be switched off in Gear > Notes > Archive. The app has no server of its own.
+
+How to try it. On first launch choose any ready-made kit, tap the red button to shoot and drag the wind lever (or tap it) to advance. Tap the contact-sheet icon at the bottom left to see the photographs. In Gear > Notes > Develop you can switch off "Develop only when the roll is finished" and "Lab wait" to see every photograph at once.
+
+Names of equipment. The app lists historical cameras, lenses and films by their real names. The names are plain text, used only to identify which equipment each simulation refers to. The app contains no manufacturer logos, artwork, packaging colours or product photographs: every camera is drawn with generic controls, and film labels use the app's own palette by film type. A trademark notice is always available in the app under Gear > Notes > Trademarks and is repeated in the description. The app is not affiliated with, endorsed or sponsored by any of those manufacturers, and no brand name is used in the app name, subtitle, keywords or screenshots.
+
+The app can also show all its gear without any brand (Gear > Notes > Names > "Descriptive names"), and users can give their own names to the pieces of their gear by pressing and holding a card; the app supplies no list of names. If any specific name is a concern, please tell us which one and we will remove it.
 
 ## Build caricate
 
@@ -96,3 +132,4 @@ Il numero di build si passa al comando di archivio (`CURRENT_PROJECT_VERSION=N`)
 |---|---|
 | 1.0 (1) | Prima build su TestFlight. |
 | 1.0 (2) | Leva di carica e rotella rifatte (seguono il dito, basta un tocco), scatto che non può più restare bloccato, copia in Foto completa, rullino ricordato al riavvio, usa e getta con la loro pellicola e 27 pose, datario spento di fabbrica. |
+| 1.0 (3) | Negativi conservati, sviluppo a rullino finito, ristampa, attesa del laboratorio (si spegne), flash, autoscatto, doppia esposizione, posa B, tasti del volume, sfocato dell'ottica, corredi pronti e personali, condivisione di provini e schede, copia su iCloud (copia in Foto spenta di fabbrica), inglese, nomi descrittivi e nomi a scelta, etichette con i colori dell'app. |

@@ -4,9 +4,16 @@ import Photos
 import UIKit
 import UniformTypeIdentifiers
 
-/// Tutto quello che serve per sviluppare uno scatto.
-struct DevelopJob {
-    var photo: CapturedPhoto
+/// Uno scatto appena impressionato: la zona utile del fotogramma del telefono e la sua geometria.
+struct Exposed {
+    var image: CGImage
+    var geometry: NegativeGeometry
+}
+
+/// Tutto quello che serve per sviluppare e stampare un negativo.
+struct PrintJob {
+    var image: CGImage
+    var geometry: NegativeGeometry
     var setup: ShotSetup
     var frame: Int
     var date: Date
@@ -15,6 +22,7 @@ struct DevelopJob {
     var ei: Int
     var border: BorderStyle
     var dateStamp: Bool
+    var flash = false
 }
 
 struct DevelopedPhoto {
@@ -25,29 +33,29 @@ struct DevelopedPhoto {
 }
 
 enum DarkroomError: LocalizedError {
-    case unreadable, encode
+    case unreadable, encode, lostNegative
     var errorDescription: String? {
         switch self {
         case .unreadable: return "Non riesco a leggere lo scatto."
         case .encode: return "Non riesco a salvare la fotografia."
+        case .lostNegative: return "Il negativo di questa posa non si trova più."
         }
     }
 }
 
-/// La camera oscura: prende lo scatto del telefono e lo restituisce come lo avrebbe reso la pellicola.
+/// La camera oscura. Lavora in due tempi, come quella vera: prima lo scatto diventa un negativo
+/// (la luce passata dall'ottica), poi il negativo viene sviluppato e stampato.
 actor Darkroom {
     private var engine: FilmEngine?
     /// Lato lungo della fotografia finita, in pixel.
     static let outputLong = 3840.0
 
-    func develop(_ job: DevelopJob) throws -> DevelopedPhoto {
-        let engine = try self.engine ?? FilmEngine()
-        self.engine = engine
-
+    /// Dallo scatto del telefono al negativo: si tiene solo il campo dell'ottica scelta, alla definizione che serve.
+    func expose(_ photo: CapturedPhoto, focal: Double, format fmt: FilmFormat) throws -> Exposed {
         // 1 · dimensioni dello scatto raddrizzato
         var source: CGImageSource?
         var srcW = 0, srcH = 0
-        if let data = job.photo.data {
+        if let data = photo.data {
             guard let s = CGImageSourceCreateWithData(data as CFData, nil),
                   let props = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any],
                   let w = props[kCGImagePropertyPixelWidth] as? Int, let h = props[kCGImagePropertyPixelHeight] as? Int
@@ -55,16 +63,15 @@ actor Darkroom {
             let orientation = props[kCGImagePropertyOrientation] as? Int ?? 1
             (srcW, srcH) = orientation >= 5 ? (h, w) : (w, h)
             source = s
-        } else if let img = job.photo.image {
+        } else if let img = photo.image {
             srcW = img.width; srcH = img.height
         } else {
             throw DarkroomError.unreadable
         }
 
         // 2 · quanta parte dello scatto corrisponde al campo dell'ottica scelta
-        let fmt = job.setup.format
-        let info = SourceInfo(width: srcW, height: srcH, tanHalfLong: job.photo.tanHalfLong)
-        let c = RecipeBuilder.crop(focal: job.setup.lens.focal, format: fmt, portrait: true, source: info).crop
+        let info = SourceInfo(width: srcW, height: srcH, tanHalfLong: photo.tanHalfLong)
+        let c = RecipeBuilder.crop(focal: focal, format: fmt, portrait: true, source: info).crop
         let cropLong = max(Double(c.z) * 2 * Double(srcW), Double(c.w) * 2 * Double(srcH))
         let outLong = min(Self.outputLong, max(1600, cropLong)).rounded()
         let outH = Int(outLong)
@@ -84,7 +91,7 @@ actor Darkroom {
             guard let t = CGImageSourceCreateThumbnailAtIndex(source, 0, opts as CFDictionary) else { throw DarkroomError.unreadable }
             image = t
         } else {
-            image = job.photo.image!
+            image = photo.image!
         }
 
         // 4 · si tiene solo la zona utile, con un margine per sfocature e aberrazioni
@@ -95,22 +102,128 @@ actor Darkroom {
         let rect = CGRect(x: (x0 * iw).rounded(.down), y: (y0 * ih).rounded(.down),
                           width: ((x1 - x0) * iw).rounded(.up), height: ((y1 - y0) * ih).rounded(.up))
         let region = image.cropping(to: rect) ?? image
-        let over = SIMD4<Float>(Float((cx - x0) / (x1 - x0)), Float((cy - y0) / (y1 - y0)),
-                                Float(hx / (x1 - x0)), Float(hy / (y1 - y0)))
+        let over: [Float] = [Float((cx - x0) / (x1 - x0)), Float((cy - y0) / (y1 - y0)),
+                             Float(hx / (x1 - x0)), Float(hy / (y1 - y0))]
+        return Exposed(image: region, geometry: NegativeGeometry(srcW: srcW, srcH: srcH, tanHalfLong: photo.tanHalfLong, over: over,
+                                                                 outW: outW, outH: outH, rotation: photo.extraRotation))
+    }
+
+    /// Dal negativo alla fotografia: bagno, stampa, cornice.
+    func develop(_ job: PrintJob) throws -> DevelopedPhoto {
+        let engine = try self.engine ?? FilmEngine()
+        self.engine = engine
+        let g = job.geometry
+        let info = SourceInfo(width: g.srcW, height: g.srcH, tanHalfLong: g.tanHalfLong)
+        let over = g.over.count == 4 ? SIMD4<Float>(g.over[0], g.over[1], g.over[2], g.over[3]) : SIMD4<Float>(0.5, 0.5, 0.5, 0.5)
         let recipe = RecipeBuilder.build(job.setup, source: info, portrait: true, cropOverride: over)
+        let developed = try engine.develop(job.image, recipe: recipe, width: g.outW, height: g.outH)
 
-        // 5 · sviluppo
-        let developed = try engine.develop(region, recipe: recipe, width: outW, height: outH)
-
-        // 6 · raddrizzamento, datario, cornice
-        let upright = Self.rotate(developed, clockwise: job.photo.extraRotation)
+        // raddrizzamento, datario, cornice
+        let upright = Self.rotate(developed, clockwise: g.rotation)
         let finished = FrameDecor.decorate(upright, job: job)
 
-        // 7 · file
         guard let jpeg = Self.encode(finished, job: job) else { throw DarkroomError.encode }
         // la miniatura dei provini è senza cornice: la striscia la disegna il foglio dei provini
         let thumb = Self.thumbnail(job.setup.film.category == .instant ? finished : upright, maxPixel: 480)
         return DevelopedPhoto(jpeg: jpeg, thumb: thumb ?? jpeg, width: finished.width, height: finished.height)
+    }
+
+    // MARK: - Negativi
+
+    /// Il negativo da tenere in archivio: HEIC dove si può, altrimenti JPEG.
+    static func negativeData(_ image: CGImage) -> Data? {
+        for (type, quality) in [(UTType.heic, 0.9), (UTType.jpeg, 0.95)] {
+            let data = NSMutableData()
+            guard let dest = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil) else { continue }
+            CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
+            if CGImageDestinationFinalize(dest), data.length > 0 { return data as Data }
+        }
+        return nil
+    }
+
+    static func loadNegative(_ url: URL) -> CGImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+    }
+
+    private static func pixels(_ image: CGImage, width w: Int, height h: Int) -> [UInt8]? {
+        var buffer = [UInt8](repeating: 0, count: w * h * 4)
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let ok = buffer.withUnsafeMutableBytes { raw -> Bool in
+            guard let ctx = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+            ctx.interpolationQuality = .high
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        return ok ? buffer : nil
+    }
+
+    private static func image(from buffer: [UInt8], width w: Int, height h: Int) -> CGImage? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space,
+                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue), let dst = ctx.data else { return nil }
+        buffer.withUnsafeBytes { src in
+            // il contesto può avere righe più lunghe di quelle chieste
+            let stride = ctx.bytesPerRow
+            for y in 0..<h { memcpy(dst + y * stride, src.baseAddress! + y * w * 4, w * 4) }
+        }
+        return ctx.makeImage()
+    }
+
+    /// Due esposizioni sullo stesso fotogramma: la luce si somma, quindi si lavora in luce lineare.
+    /// - Parameter weight: quanta parte della luce totale viene dalla seconda esposizione (0…1).
+    static func blend(_ first: CGImage, _ second: CGImage, weight: Double) -> CGImage? {
+        let w = first.width, h = first.height
+        guard var a = pixels(first, width: w, height: h), let b = pixels(second, width: w, height: h) else { return nil }
+        let lin: [Float] = (0..<256).map { i in
+            let v = Float(i) / 255
+            return v <= 0.04045 ? v / 12.92 : powf((v + 0.055) / 1.055, 2.4)
+        }
+        let steps = 4095
+        let back: [UInt8] = (0...steps).map { i in
+            let v = Float(i) / Float(steps)
+            let e = v <= 0.0031308 ? v * 12.92 : 1.055 * powf(v, 1 / 2.4) - 0.055
+            return UInt8(max(0, min(255, (e * 255).rounded())))
+        }
+        let kb = Float(min(max(weight, 0), 1)), ka = 1 - kb
+        a.withUnsafeMutableBufferPointer { pa in
+            b.withUnsafeBufferPointer { pb in
+                lin.withUnsafeBufferPointer { l in
+                    back.withUnsafeBufferPointer { o in
+                        var i = 0
+                        let n = w * h * 4
+                        while i < n {
+                            pa[i] = o[Int(min(1, l[Int(pa[i])] * ka + l[Int(pb[i])] * kb) * Float(steps))]
+                            pa[i + 1] = o[Int(min(1, l[Int(pa[i + 1])] * ka + l[Int(pb[i + 1])] * kb) * Float(steps))]
+                            pa[i + 2] = o[Int(min(1, l[Int(pa[i + 2])] * ka + l[Int(pb[i + 2])] * kb) * Float(steps))]
+                            i += 4
+                        }
+                    }
+                }
+            }
+        }
+        return image(from: a, width: w, height: h)
+    }
+
+    /// Dove non c'è un flash vero (simulatore): il lampo diretto, forte al centro e spento ai bordi.
+    static func fakeFlash(_ image: CGImage) -> CGImage {
+        let w = image.width, h = image.height
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return image }
+        let rect = CGRect(x: 0, y: 0, width: w, height: h)
+        ctx.draw(image, in: rect)
+        let centre = CGPoint(x: Double(w) / 2, y: Double(h) * 0.52), reach = CGFloat(max(w, h)) * 0.72
+        if let fall = CGGradient(colorsSpace: space, colors: [CGColor(gray: 0, alpha: 0), CGColor(gray: 0, alpha: 0.18), CGColor(gray: 0, alpha: 0.72)] as CFArray,
+                                 locations: [0, 0.45, 1]) {
+            ctx.drawRadialGradient(fall, startCenter: centre, startRadius: 0, endCenter: centre, endRadius: reach, options: .drawsAfterEndLocation)
+        }
+        ctx.setBlendMode(.softLight)
+        if let lift = CGGradient(colorsSpace: space, colors: [CGColor(gray: 1, alpha: 0.55), CGColor(gray: 1, alpha: 0)] as CFArray, locations: [0, 1]) {
+            ctx.drawRadialGradient(lift, startCenter: centre, startRadius: 0, endCenter: centre, endRadius: reach * 0.6, options: [])
+        }
+        return ctx.makeImage() ?? image
     }
 
     static func rotate(_ image: CGImage, clockwise degrees: Int) -> CGImage {
@@ -127,20 +240,20 @@ actor Darkroom {
         return ctx.makeImage() ?? image
     }
 
-    private static func encode(_ image: CGImage, job: DevelopJob) -> Data? {
+    private static func encode(_ image: CGImage, job: PrintJob) -> Data? {
         let data = NSMutableData()
         guard let dest = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
         let s = job.setup
         let stamp = DateFormatter()
         stamp.dateFormat = "yyyy:MM:dd HH:mm:ss"
-        var notes = [s.film.fullName, "EI \(job.ei)"]
+        var notes = [Names.film(s.film), "EI \(job.ei)"]
         if let dev = Developers.resolve(s.development, film: s.film) {
-            notes.append("\(dev.name) \(dev.dilution) \(Developers.label(n: s.development.n))")
+            notes.append("\(Names.developer(dev)) \(dev.dilution) \(Developers.label(n: s.development.n))")
         }
         if !s.filters.isEmpty { notes.append(s.filters.map(\.name).joined(separator: " + ")) }
-        let exif: [CFString: Any] = [
-            kCGImagePropertyExifLensModel: s.lens.name,
-            kCGImagePropertyExifLensMake: s.lens.brand,
+        var exif: [CFString: Any] = [
+            kCGImagePropertyExifLensModel: Names.lens(s.lens),
+            kCGImagePropertyExifLensMake: Names.lensBrand(s.lens),
             kCGImagePropertyExifFocalLength: s.lens.focal,
             kCGImagePropertyExifFocalLenIn35mmFilm: Int(s.format.equivFocal(s.lens.focal).rounded()),
             kCGImagePropertyExifFNumber: job.aperture,
@@ -148,13 +261,17 @@ actor Darkroom {
             kCGImagePropertyExifISOSpeedRatings: [job.ei],
             kCGImagePropertyExifDateTimeOriginal: stamp.string(from: job.date),
             kCGImagePropertyExifUserComment: notes.joined(separator: " · "),
+            kCGImagePropertyExifFlash: job.flash ? 1 : 0,
         ]
-        let tiff: [CFString: Any] = [
-            kCGImagePropertyTIFFMake: s.camera.brand,
-            kCGImagePropertyTIFFModel: s.camera.model,
+        var tiff: [CFString: Any] = [
+            kCGImagePropertyTIFFMake: Names.cameraBrand(s.camera),
+            kCGImagePropertyTIFFModel: Names.cameraModel(s.camera),
             kCGImagePropertyTIFFSoftware: "Rullino",
             kCGImagePropertyTIFFImageDescription: notes.joined(separator: " · "),
         ]
+        // coi nomi descrittivi la marca non c'è: il campo resta fuori invece che vuoto
+        if Names.lensBrand(s.lens).isEmpty { exif[kCGImagePropertyExifLensMake] = nil }
+        if Names.cameraBrand(s.camera).isEmpty { tiff[kCGImagePropertyTIFFMake] = nil }
         let props: [CFString: Any] = [
             kCGImageDestinationLossyCompressionQuality: 0.93,
             kCGImagePropertyExifDictionary: exif,

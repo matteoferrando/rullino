@@ -26,6 +26,8 @@ public struct ShotSetup: Sendable {
     public var mirrorFinder: Bool = false
     /// Rotazione oraria, in gradi, che raddrizzerà l'immagine finale: dice ai filtri digradanti dov'è il cielo.
     public var uprightRotation: Double = 0
+    /// Correzione data in stampa, in stop: + = stampa più chiara. Non tocca il negativo.
+    public var printStops: Double = 0
     public var seed: UInt64 = 1
 
     public init(camera: Camera, lens: Lens, film: FilmStock, format: FilmFormat, aperture: Double) {
@@ -365,7 +367,7 @@ public enum RecipeBuilder {
         let real = s.exposureDelta - s.eiStops - s.expired * 0.8 + speed
         let developed = real + 0.8 * Double(s.development.n)
         r.gain = filterRGB * warmth * Float(pow(2, real))
-        r.norm = Float(real - (1 - Double(L.norm)) * developed)
+        r.norm = Float(real - (1 - Double(L.norm)) * developed - s.printStops)
 
         // ── Diffusione, velatura, alone ──
         let glow = Float(lens.softOpen * open) * 0.22

@@ -36,6 +36,11 @@ final class SoundBox: @unchecked Sendable {
         }
     }
 
+    /// Fa tacere tutto quello che sta suonando.
+    func stop() {
+        queue.async { for player in self.players where player.isPlaying { player.stop() } }
+    }
+
     private func build() {
         guard !built, let format else { return }
         built = true
@@ -101,6 +106,20 @@ final class Feel {
     func warmUp() {
         if canHear { box.warmUp() }
         if canTouch { pick.prepare(); heavy.prepare() }
+    }
+
+    /// Un rumore qualunque della macchina, senza vibrazione.
+    func play(_ sound: MechSound, after delay: Double = 0) {
+        if canHear { box.play(sound, after: delay) }
+    }
+
+    /// Zitti tutti (l'autoscatto fermato a metà).
+    func hush() { box.stop() }
+
+    /// Un interruttore a slitta: flash, autoscatto, doppia esposizione.
+    func slide() {
+        if canTouch { rigid.impactOccurred(intensity: 0.45) }
+        if canHear { box.play(.detent) }
     }
 
     /// Una tacca di una ghiera dell'ottica.

@@ -32,6 +32,12 @@ struct CameraScreen: View {
             }
         }
         .background(Ink.body.ignoresSafeArea())
+        .background {
+            // i tasti del volume e il Controllo Fotocamera scattano solo con la macchina in mano, non dentro il corredo
+            if state.openBag == nil, !state.showProvini, !state.showGuide, !state.showKits {
+                HardwareShutter(down: { state.shutterDown() }, up: { state.shutterUp() }).frame(width: 1, height: 1).accessibilityHidden(true)
+            }
+        }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .modifier(BagSheet())
@@ -43,19 +49,25 @@ struct CameraScreen: View {
                 // un'usa e getta non si ricarica: se ne prende un'altra
                 Button("Prendine un'altra uguale") { state.load(film: state.film) }
             } else {
-                Button("Carica un'altra \(state.film.name)") { state.load(film: state.film) }
+                Button(tr("Carica un'altra %@", Names.filmName(state.film))) { state.load(film: state.film) }
                 Button("Scegli un'altra pellicola") {
                     // il foglio si apre quando il riquadro ha finito di chiudersi
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { state.openBag = .film }
                 }
             }
+            if state.latentCount > 0 {
+                Button("Sviluppa e basta") { state.developRoll(state.roll.id) }
+                Button("Cambia lo sviluppo, prima") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { state.openBag = .darkroom }
+                }
+            }
             Button("Non ora", role: .cancel) {}
         } message: {
-            Text(state.catalog.isSealed(state.camera)
-                 ? "Hai scattato tutte le \(state.roll.frames) pose. Un'usa e getta finisce qui: va a sviluppare tutta intera."
-                 : "Hai scattato tutte le \(state.roll.frames) pose. Riavvolgi e carica una pellicola nuova.")
+            Text(finishedMessage)
         }
+        .paperSheet(isPresented: $state.showKits) { KitsSheet(welcome: true).environmentObject(state) }
         .overlay(alignment: .top) { NoticeStrip() }
+        .overlay(alignment: .top) { ExposureClock() }
         .overlayPreferenceValue(GuideKey.self) { anchors in
             if state.showGuide {
                 GeometryReader { geo in
@@ -65,6 +77,107 @@ struct CameraScreen: View {
             }
         }
         .animation(.easeOut(duration: 0.25), value: state.showGuide)
+    }
+}
+
+extension CameraScreen {
+    /// Che cosa succede adesso al rullino finito.
+    fileprivate var finishedMessage: String {
+        let all = tr("Hai scattato tutte le %@ pose.", "\(state.roll.frames)")
+        if state.catalog.isSealed(state.camera) {
+            return all + " " + tr("Un'usa e getta finisce qui: va a sviluppare tutta intera.")
+        }
+        guard state.latentCount > 0 else { return all + " " + tr("Riavvolgi e carica una pellicola nuova.") }
+        var text = all + " " + tr("Quando carichi una pellicola nuova, questo rullino va a sviluppare.")
+        if state.settings.lab { text += " " + tr("Il laboratorio lo riconsegna: %@.", state.settings.labWait.promise()) }
+        return text
+    }
+}
+
+/// L'otturatore è aperto: quanti secondi sono passati.
+private struct ExposureClock: View {
+    @EnvironmentObject private var state: AppState
+
+    var body: some View {
+        Group {
+            if state.shutterOpen, let since = state.openedAt {
+                TimelineView(.periodic(from: since, by: 0.1)) { context in
+                    let t = max(0, context.date.timeIntervalSince(since))
+                    HStack(spacing: 8) {
+                        Circle().fill(Ink.led).frame(width: 7, height: 7).shadow(color: Ink.led, radius: 4)
+                        Text(tr("Otturatore aperto · %@ s", String(format: "%.1f", t).replacingOccurrences(of: ".", with: ",")))
+                            .font(.typed(13, bold: true))
+                            .foregroundStyle(Ink.print)
+                            .monospacedDigit()
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Ink.paper)
+                    .rotationEffect(.degrees(1))
+                    .shadow(color: .black.opacity(0.5), radius: 5, y: 3)
+                    .padding(.top, 108)
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.15), value: state.shutterOpen)
+        .allowsHitTesting(false)
+    }
+}
+
+/// Gli interruttori sulla spalla della macchina: flash, autoscatto, doppia esposizione.
+/// Ci sono solo quelli che la macchina in mano ha davvero.
+private struct AccessoryRow: View {
+    @EnvironmentObject private var state: AppState
+
+    var body: some View {
+        let cam = state.camera
+        let flash = cam.flash, timer = cam.hasSelfTimer, double = cam.allowsDouble
+        if flash || timer || double {
+            HStack(spacing: 0) {
+                if flash {
+                    SlideSwitch(label: "FLASH", on: state.flashOn,
+                                lamp: !state.flashOn ? .off : state.flashReady ? .ready : .charging) { state.flashOn.toggle() }
+                }
+                if flash && (timer || double) { Spacer(minLength: 4) }
+                if timer {
+                    SlideSwitch(label: "AUTOSCATTO", on: state.selfTimer || state.countdown != nil,
+                                digits: state.countdown.map { "\($0)" }) {
+                        if state.countdown != nil { state.cancelTimer() } else { state.selfTimer.toggle() }
+                    }
+                }
+                if timer && double { Spacer(minLength: 4) }
+                if double {
+                    SlideSwitch(label: state.doublePending ? "DOPPIA · 2ª" : "DOPPIA", on: state.doubleExposure) {
+                        if !state.doubleExposure, !state.doublePending { state.notice = tr("Doppia esposizione: i prossimi due scatti finiscono sullo stesso fotogramma.\nChiudi di uno stop ciascuno, o verrà troppo chiara.") }
+                        state.doubleExposure.toggle()
+                    }
+                }
+                if !(flash && (timer || double)) && !(timer && double) { Spacer(minLength: 0) }
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 30)
+            .padding(.top, 5)
+        }
+    }
+}
+
+extension View {
+    /// Un foglio che sale dal basso. Nelle prove sul Mac va a tutto schermo, altrimenti non si lascia fotografare.
+    @ViewBuilder func paperSheet<V: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> V) -> some View {
+        #if DEBUG
+        if Snapshots.active { fullScreenCover(isPresented: isPresented, content: content) } else { sheet(isPresented: isPresented, content: content) }
+        #else
+        sheet(isPresented: isPresented, content: content)
+        #endif
+    }
+
+    @ViewBuilder func paperSheet<Item: Identifiable, V: View>(item: Binding<Item?>, @ViewBuilder content: @escaping (Item) -> V) -> some View {
+        #if DEBUG
+        if Snapshots.active { fullScreenCover(item: item, content: content) } else { sheet(item: item, content: content) }
+        #else
+        sheet(item: item, content: content)
+        #endif
     }
 }
 
@@ -128,7 +241,7 @@ private struct TopPlate: View {
             HStack(alignment: .center, spacing: 8) {
                 Button(action: openBag) { nameplate }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Fotocamera: \(state.camera.name). Cambia")
+                    .accessibilityLabel(tr("Fotocamera: %@. Cambia", Names.camera(state.camera)))
                     .guideSpot(.camera)
                 Spacer(minLength: 4)
                 modeControl.guideSpot(.mode)
@@ -155,14 +268,14 @@ private struct TopPlate: View {
     /// Marca e modello, incisi e riempiti di smalto.
     @ViewBuilder private var nameplate: some View {
         let lines = VStack(alignment: .leading, spacing: 2) {
-            Text(state.camera.brand.uppercased())
+            Text(verbatim: Names.cameraBrand(state.camera).uppercased())
                 .font(.futura(19, bold: true))
                 .tracking(2.4)
                 .lineLimit(1)
                 .minimumScaleFactor(0.55)
                 .engraved(skin.ink, edge: skin.inkEdge)
             HStack(spacing: 5) {
-                Din(state.camera.model.uppercased(), size: 17, color: skin.accent, tracking: 1.2, shrink: true)
+                Din(Names.cameraModel(state.camera).uppercased(), size: 17, color: skin.accent, tracking: 1.2, shrink: true)
                     .shadow(color: skin.inkEdge, radius: 0, x: 0, y: 0.8)
                 Triangle().fill(skin.ink.opacity(0.65)).frame(width: 7, height: 5).rotationEffect(.degrees(180))
             }
@@ -219,9 +332,9 @@ private struct TopPlate: View {
 
     private static func note(for mode: ExposureMode, camera: Camera) -> String {
         switch mode {
-        case .manual: return "La \(camera.model) è soltanto manuale.\nGli automatismi su ogni macchina si accendono in Corredo › Note."
+        case .manual: return tr("La %@ è soltanto manuale.\nGli automatismi su ogni macchina si accendono in Corredo › Note.", Names.cameraModel(camera))
         case .fixed: return "Un solo tempo e un solo diaframma:\nqui contano la luce e la pellicola."
-        default: return "La \(camera.model) fa tutto da sola.\nGli altri modi si accendono in Corredo › Note."
+        default: return tr("La %@ fa tutto da sola.\nGli altri modi si accendono in Corredo › Note.", Names.cameraModel(camera))
         }
     }
 
@@ -314,6 +427,7 @@ private struct FinderHousing: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            AccessoryRow()
             GeometryReader { geo in
                 let size = fitted(in: CGSize(width: geo.size.width - 14, height: geo.size.height - 16))
                 let glass = RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -594,7 +708,7 @@ private struct LensBarrel: View {
 
             Button(action: openLens) {
                 HStack(spacing: 6) {
-                    Din(state.lens.name.uppercased(), size: 17, color: finish.numerals, tracking: 1.1, shrink: true)
+                    Din(Names.lens(state.lens).uppercased(), size: 17, color: finish.numerals, tracking: 1.1, shrink: true)
                     if state.camera.hasInterchangeableLenses {
                         Triangle().fill(finish.numerals.opacity(0.6)).frame(width: 7, height: 5).rotationEffect(.degrees(180))
                     }
@@ -604,7 +718,7 @@ private struct LensBarrel: View {
             }
             .buttonStyle(.plain)
             .guideSpot(.lens)
-            .accessibilityLabel(state.camera.hasInterchangeableLenses ? "Ottica: \(state.lens.name). Cambia" : "Ottica fissa: \(state.lens.name)")
+            .accessibilityLabel(state.camera.hasInterchangeableLenses ? tr("Ottica: %@. Cambia", Names.lens(state.lens)) : tr("Ottica fissa: %@", Names.lens(state.lens)))
 
             Din("≈\(equiv)", size: 14, color: finish.warning, tracking: 0.4)
                 .frame(width: 38, alignment: .trailing)
@@ -743,7 +857,7 @@ private struct BodyDeck: View {
             VStack(spacing: 6) {
                 Button(action: openFilm) { MemoHolder(film: state.film, ei: state.roll.ei) }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Pellicola: \(state.film.fullName), \(state.roll.ei) ISO. Cambia")
+                    .accessibilityLabel(tr("Pellicola: %@, %@ ISO. Cambia", Names.film(state.film), "\(state.roll.ei)"))
                     .guideSpot(.film)
                 Button(action: openDarkroom) {
                     VStack(spacing: 3) {
@@ -759,7 +873,8 @@ private struct BodyDeck: View {
 
             Spacer(minLength: 6)
 
-            ShutterButton(hardware: skin.hardware, locked: state.needsWind || state.roll.isFinished) { state.shoot() }
+            ShutterButton(hardware: skin.hardware, locked: state.needsWind || state.roll.isFinished, held: state.shutterOpen,
+                          down: { state.shutterDown() }, up: { state.shutterUp() })
                 .guideSpot(.shutter)
 
             Spacer(minLength: 4)
@@ -822,7 +937,8 @@ private struct BodyDeck: View {
     private var developmentNote: String {
         guard let dev = state.developer else { return "immediato" }
         // sulla fettuccia sta il nome corto: «Dektol (da carta)» diventa «Dektol»
-        let name = dev.name.components(separatedBy: " (").first ?? dev.name
+        let shown = Names.developer(dev)
+        let name = shown.components(separatedBy: " (").first ?? shown
         return "\(name) \(Developers.label(n: state.roll.development.n))"
     }
 

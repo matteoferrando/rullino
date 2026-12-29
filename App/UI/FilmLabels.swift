@@ -6,33 +6,60 @@ struct BoxColors {
     var ground: Color
     var text: Color
     var accent: Color
+    /// Il colore della cifra sopra il riquadro della sensibilità.
+    var onAccent: Color = .white
 }
 
 extension FilmStock {
-    /// Colori della scatola, per riconoscere la pellicola a colpo d'occhio.
+    /// Colori dell'etichetta. È una tavolozza dell'app, scelta per tipo di pellicola: toni caldi per i negativi colore,
+    /// blu per le diapositive, bianco e nero per il bianco e nero. Non riprende le scatole dei produttori.
     var box: BoxColors {
         func c(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r, green: g, blue: b) }
-        switch brand {
-        case "Kodak":
-            if id.hasPrefix("portra") { return BoxColors(ground: c(0.97, 0.76, 0.10), text: c(0.12, 0.10, 0.10), accent: c(0.42, 0.22, 0.55)) }
-            if category == .blackWhite { return BoxColors(ground: c(0.97, 0.76, 0.10), text: c(0.10, 0.10, 0.10), accent: c(0.10, 0.10, 0.10)) }
-            return BoxColors(ground: c(0.97, 0.76, 0.10), text: c(0.12, 0.10, 0.10), accent: c(0.82, 0.13, 0.10))
-        case "Fujifilm":
-            if category == .instant { return BoxColors(ground: c(0.95, 0.95, 0.93), text: c(0.10, 0.10, 0.10), accent: c(0.0, 0.55, 0.32)) }
-            return BoxColors(ground: c(0.02, 0.50, 0.30), text: .white, accent: c(0.90, 0.12, 0.16))
-        case "Ilford": return BoxColors(ground: c(0.95, 0.95, 0.93), text: c(0.08, 0.08, 0.08), accent: c(0.08, 0.08, 0.08))
-        case "Agfa": return BoxColors(ground: c(0.93, 0.42, 0.08), text: .white, accent: c(0.07, 0.25, 0.55))
-        case "CineStill": return BoxColors(ground: c(0.07, 0.07, 0.08), text: .white, accent: c(0.85, 0.12, 0.12))
-        case "Lomography": return BoxColors(ground: c(0.86, 0.10, 0.42), text: .white, accent: c(0.98, 0.82, 0.12))
-        case "Polaroid": return BoxColors(ground: c(0.96, 0.96, 0.94), text: c(0.08, 0.08, 0.08), accent: c(0.10, 0.45, 0.80))
-        case "Rollei": return BoxColors(ground: c(0.10, 0.10, 0.12), text: .white, accent: c(0.80, 0.10, 0.10))
-        case "Foma": return BoxColors(ground: c(0.95, 0.95, 0.93), text: c(0.03, 0.22, 0.52), accent: c(0.03, 0.22, 0.52))
-        case "Adox": return BoxColors(ground: c(0.72, 0.08, 0.08), text: .white, accent: c(0.08, 0.08, 0.08))
-        case "Kentmere": return BoxColors(ground: c(0.18, 0.18, 0.20), text: .white, accent: c(0.93, 0.50, 0.10))
-        case "Harman": return BoxColors(ground: c(0.93, 0.44, 0.10), text: c(0.08, 0.08, 0.08), accent: c(0.08, 0.08, 0.08))
-        case "Ferrania": return BoxColors(ground: c(0.05, 0.28, 0.58), text: .white, accent: c(0.95, 0.55, 0.10))
-        case "ORWO": return BoxColors(ground: c(0.08, 0.08, 0.08), text: c(0.95, 0.82, 0.15), accent: c(0.95, 0.82, 0.15))
-        default: return BoxColors(ground: c(0.84, 0.80, 0.72), text: c(0.10, 0.10, 0.10), accent: Ink.spot)
+        let ink = c(0.11, 0.10, 0.09), cream = c(0.97, 0.94, 0.86)
+        // sempre la stessa variante per la stessa pellicola
+        var h = 7
+        for u in id.unicodeScalars { h = (h &* 31 &+ Int(u.value)) & 0xffff }
+        func pick(_ list: [BoxColors]) -> BoxColors { list[h % list.count] }
+
+        if process.hasPrefix("ECN") || id.hasPrefix("cs") {
+            // pellicole da cinema: il buio della sala
+            return pick([
+                BoxColors(ground: c(0.09, 0.13, 0.17), text: cream, accent: c(0.93, 0.62, 0.18), onAccent: ink),
+                BoxColors(ground: c(0.17, 0.11, 0.10), text: cream, accent: c(0.22, 0.52, 0.55)),
+            ])
+        }
+        switch category {
+        case .colorNegative:
+            return pick([
+                BoxColors(ground: c(0.90, 0.66, 0.22), text: ink, accent: c(0.66, 0.19, 0.11)),
+                BoxColors(ground: c(0.76, 0.33, 0.20), text: cream, accent: c(0.24, 0.13, 0.09)),
+                BoxColors(ground: c(0.87, 0.80, 0.66), text: ink, accent: c(0.34, 0.40, 0.17)),
+                BoxColors(ground: c(0.40, 0.45, 0.22), text: cream, accent: c(0.93, 0.84, 0.60), onAccent: ink),
+            ])
+        case .slide:
+            return pick([
+                BoxColors(ground: c(0.12, 0.22, 0.46), text: cream, accent: c(0.93, 0.74, 0.25), onAccent: ink),
+                BoxColors(ground: c(0.07, 0.38, 0.40), text: cream, accent: c(0.80, 0.33, 0.22)),
+                BoxColors(ground: c(0.68, 0.80, 0.86), text: ink, accent: c(0.12, 0.22, 0.46)),
+            ])
+        case .blackWhite:
+            return pick([
+                BoxColors(ground: c(0.93, 0.91, 0.86), text: ink, accent: c(0.10, 0.10, 0.10)),
+                BoxColors(ground: c(0.14, 0.14, 0.15), text: cream, accent: c(0.74, 0.18, 0.12)),
+                BoxColors(ground: c(0.62, 0.61, 0.58), text: ink, accent: c(0.93, 0.91, 0.86), onAccent: ink),
+                BoxColors(ground: c(0.05, 0.05, 0.05), text: cream, accent: c(0.88, 0.66, 0.24), onAccent: ink),
+            ])
+        case .instant:
+            return pick([
+                BoxColors(ground: c(0.95, 0.93, 0.88), text: ink, accent: c(0.84, 0.34, 0.25)),
+                BoxColors(ground: c(0.72, 0.86, 0.78), text: ink, accent: c(0.12, 0.30, 0.28)),
+            ])
+        case .special:
+            return pick([
+                BoxColors(ground: c(0.36, 0.18, 0.42), text: cream, accent: c(0.93, 0.56, 0.72), onAccent: ink),
+                BoxColors(ground: c(0.72, 0.14, 0.38), text: cream, accent: c(0.20, 0.08, 0.16)),
+                BoxColors(ground: c(0.72, 0.80, 0.24), text: ink, accent: c(0.36, 0.18, 0.42)),
+            ])
         }
     }
 }
@@ -42,13 +69,15 @@ struct FilmLabel: View {
     let film: FilmStock
     var ei: Int? = nil
     var width: CGFloat = 92
+    /// Cambiati i nomi, l'etichetta va riscritta anche se la pellicola è la stessa.
+    var names = Names.stamp
 
     var body: some View {
         let box = film.box
         let h = width * 0.60
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(film.brand.uppercased())
+                Text(verbatim: Names.filmTag(film).uppercased())
                     .font(.futura(width * 0.085, bold: true))
                     .tracking(0.8)
                     .foregroundStyle(box.text.opacity(0.85))
@@ -57,7 +86,7 @@ struct FilmLabel: View {
                     // si stringe solo se la marca è troppo larga, mai perché manca altezza
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                Text(film.name + "\u{00A0}")
+                Text(verbatim: Names.filmName(film) + "\u{00A0}")
                     .font(.poster(width * 0.165))
                     .foregroundStyle(box.text)
                     .lineLimit(2)
@@ -76,7 +105,7 @@ struct FilmLabel: View {
                 Text(ei != nil && ei != film.iso ? "EI" : "ISO")
                     .font(.futura(width * 0.07, bold: true))
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(box.onAccent)
             .frame(width: width * 0.30)
             .frame(maxHeight: .infinity)
             .background(box.accent)
@@ -92,6 +121,7 @@ struct FilmLabel: View {
 struct MemoHolder: View {
     let film: FilmStock
     let ei: Int
+    var names = Names.stamp
 
     var body: some View {
         FilmLabel(film: film, ei: ei, width: 86)

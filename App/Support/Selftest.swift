@@ -268,7 +268,7 @@ enum Selftest {
             state.select(camera: cam)
             state.load(film: state.film)
             state.settings.developWhenFinished = true
-            check(state.hiddenUntilDeveloped, "\(cam.id): con «sviluppa a rullino finito» le pose dovrebbero restare nascoste")
+            check(!state.deferred && !state.hiddenUntilDeveloped, "\(cam.id): un'istantanea si sviluppa in mano, non aspetta la fine del rullino")
             let total = state.roll.frames, old = state.roll.id
             for i in 0..<total {
                 _ = await expose("\(cam.id) posa \(i + 1)")
@@ -289,12 +289,226 @@ enum Selftest {
             _ = await expose("\(cam.id) rullino nuovo")
         }
 
+        // 5b · pose latenti, sviluppo a rullino finito, ristampa, laboratorio
+        print("— sviluppo a rullino finito")
+        func settle(_ tag: String) async {
+            for _ in 0..<600 {
+                await pause(0.05)
+                if state.developing == 0 && state.rollProgress.isEmpty { break }
+            }
+            check(state.developing == 0 && state.rollProgress.isEmpty, "\(tag): la camera oscura non finisce")
+            check(state.notice == nil, "\(tag): avviso «\(state.notice ?? "")»")
+        }
+        if let cam = cat.camera("nikon-fm2"), let film = Films.get("trix400") {
+            state.select(camera: cam)
+            state.load(film: film)
+            state.settings.developWhenFinished = true
+            check(state.deferred, "con «sviluppa a rullino finito» un negativo dovrebbe aspettare")
+            let id = state.roll.id, before = state.library.shots.count
+            for i in 0..<3 {
+                state.shoot()
+                await settle("posa latente \(i + 1)")
+                state.wind()
+            }
+            check(state.library.shots.count == before, "le pose latenti sono state stampate subito")
+            check(state.latentCount == 3 && state.hiddenUntilDeveloped, "pose latenti: \(state.latentCount) su 3")
+            check(state.library.latent(in: id).allSatisfy { FileManager.default.fileExists(atPath: state.library.url($0.file).path) },
+                  "ci sono negativi senza file")
+            // lo sviluppo si decide alla fine: vale quello scelto in quel momento
+            state.updateRoll {
+                $0.development.n = 1
+                $0.development.toning = .selenium
+            }
+            state.load(film: film)
+            await settle("sviluppo del rullino")
+            let printed = state.library.shots(in: id)
+            check(printed.count == 3 && state.library.latent(in: id).isEmpty, "dopo lo sviluppo: \(printed.count) fotografie, \(state.library.latent(in: id).count) latenti")
+            check(printed.allSatisfy { $0.development?.n == 1 && $0.development?.toning == .selenium && $0.negativeID != nil },
+                  "le fotografie non portano lo sviluppo scelto alla fine")
+            check(Set(printed.map(\.frame)) == [1, 2, 3], "numeri di posa \(printed.map(\.frame))")
+            if let first = printed.first {
+                let ok = await state.reprint(first, grade: 4, toning: .sepia, printStops: 0.5, border: .white)
+                check(ok, "la ristampa non riesce: \(state.notice ?? "")")
+                let all = state.library.shots(in: id), again = all.first { $0.frame == first.frame }
+                check(all.count == 3, "la ristampa ha lasciato \(all.count) fotografie invece di 3")
+                check(again?.development?.toning == .sepia && again?.development?.paperGrade == 4 && again?.printStops == 0.5 && again?.border == .white,
+                      "la ristampa non porta le scelte nuove")
+                check(again.map { FileManager.default.fileExists(atPath: state.library.url($0.file).path) && state.library.thumbnail($0) != nil } ?? false,
+                      "la ristampa non ha il suo file")
+                check(again?.negativeID == first.negativeID, "la ristampa ha perso il negativo")
+            }
+
+            // il laboratorio: le fotografie ci sono, ma non si guardano prima del ritiro
+            state.settings.lab = true
+            state.settings.labWait = .minutes
+            check(state.settings.developWhenFinished, "il laboratorio senza sviluppo a rullino finito")
+            let lab = state.roll.id
+            state.shoot()
+            await settle("posa per il laboratorio")
+            state.wind()
+            state.load(film: film)
+            await settle("rullino al laboratorio")
+            if let r = state.library.roll(lab) {
+                check(state.isAtLab(r) && r.labReadyAt != nil, "il rullino non risulta al laboratorio")
+                check(state.library.shots(in: lab).count == 1, "al laboratorio il rullino non è stato sviluppato")
+                check(!state.visibleShots.contains { $0.rollID == lab }, "le fotografie al laboratorio si vedono già")
+                state.settings.lab = false
+                check(!state.isAtLab(r) && state.visibleShots.contains { $0.rollID == lab }, "spenta l'attesa, le fotografie restano al laboratorio")
+            } else {
+                check(false, "il rullino del laboratorio non è in archivio")
+            }
+            state.settings.developWhenFinished = false
+            check(!state.settings.lab, "spento lo sviluppo a rullino finito, il laboratorio resta acceso")
+
+            // senza conservare i negativi resta solo la stampa
+            state.settings.keepNegatives = false
+            if let s = await expose("senza negativo") { check(s.negativeID == nil && state.library.negatives.allSatisfy { $0.id != s.negativeID }, "il negativo è rimasto in archivio") }
+            state.wind()
+            state.settings.keepNegatives = true
+        }
+
+        // 5c · doppia esposizione, posa B, flash, autoscatto
+        print("— accessori")
+        if let cam = cat.camera("nikon-fm2") {
+            state.select(camera: cam)
+            if state.roll.isFinished { state.load(film: state.film) }
+            state.select(mode: .manual)
+            check(cam.allowsDouble && cam.hasSelfTimer, "la reflex di prova non ha doppia esposizione o autoscatto")
+            let exposed = state.roll.exposed, count = state.library.shots.count
+            state.doubleExposure = true
+            state.shoot()
+            await settle("doppia, prima esposizione")
+            check(state.doublePending && state.roll.exposed == exposed && state.library.shots.count == count, "la prima esposizione ha già chiuso il fotogramma")
+            state.wind()
+            state.shoot()
+            await settle("doppia, seconda esposizione")
+            check(!state.doublePending && !state.doubleExposure && state.roll.exposed == exposed + 1, "la doppia esposizione non chiude il fotogramma")
+            check(state.library.shots.count == count + 1 && state.library.shots.last?.double == true, "la doppia esposizione non è in archivio come tale")
+            state.wind()
+
+            // posa B: l'otturatore resta aperto finché si tiene premuto
+            check(state.shutters.contains { Exposure.isBulb($0) }, "sulla ghiera manca la posa B")
+            state.shutter = Exposure.bulb
+            state.shutterDown()
+            check(state.shutterOpen, "in posa B l'otturatore non resta aperto")
+            await pause(0.7)
+            state.shutterUp()
+            check(!state.shutterOpen, "in posa B l'otturatore non si richiude")
+            await settle("posa B")
+            if let s = state.library.shots.last {
+                check(s.shutter > 0.4 && s.shutter < 3, "posa B: tempo registrato \(s.shutter) s")
+            }
+            state.wind()
+            state.shutter = 1.0 / 125
+
+            // autoscatto: parte, e una seconda pressione lo ferma
+            let n = state.roll.exposed
+            state.selfTimer = true
+            state.shutterDown()
+            state.shutterUp()
+            check(state.countdown != nil, "l'autoscatto non parte")
+            state.shutterDown()
+            state.shutterUp()
+            check(state.countdown == nil && state.roll.exposed == n, "l'autoscatto non si ferma")
+            state.selfTimer = false
+        }
+        if let cam = cat.cameras.first(where: { $0.flash && $0.type != "instant" && $0.type != "disposable" }) {
+            state.select(camera: cam)
+            if state.roll.isFinished { state.load(film: state.film) }
+            state.flashOn = true
+            check(!state.flashReady, "\(cam.id): il flash è pronto senza caricarsi")
+            await pause(2.8)
+            check(state.flashReady, "\(cam.id): il flash non si carica")
+            if let s = await expose("\(cam.id) col flash") { check(s.flash == true, "\(cam.id): la posa col flash non è segnata") }
+            check(!state.flashReady, "\(cam.id): dopo il lampo il flash risulta ancora carico")
+            state.flashOn = false
+            state.wind()
+        } else {
+            check(false, "nessuna fotocamera col flash")
+        }
+
+        // 5d · i corredi
+        print("— corredi")
+        for kit in Kits.builtin {
+            guard let cam = cat.camera(kit.cameraID), let film = Films.get(kit.filmID) else {
+                check(false, "corredo \(kit.id): manca la macchina o la pellicola")
+                continue
+            }
+            check(cat.films(for: cam).contains(film), "corredo \(kit.id): \(film.id) non entra nella \(cam.id)")
+            state.take(kit)
+            check(state.camera.id == kit.cameraID && state.film.id == kit.filmID, "corredo \(kit.id): in mano c'è \(state.camera.id) con \(state.film.id)")
+            if let l = kit.lensID { check(state.lens.id == l, "corredo \(kit.id): ottica \(state.lens.id) invece di \(l)") }
+            if let f = kit.formatID { check(state.format.id == f, "corredo \(kit.id): formato \(state.format.id) invece di \(f)") }
+            if let e = kit.ei { check(state.roll.ei == e, "corredo \(kit.id): EI \(state.roll.ei) invece di \(e)") }
+            check(state.filters.map(\.id) == kit.filterIDs.filter { id in state.filters.contains { $0.id == id } } && state.filters.count == kit.filterIDs.count,
+                  "corredo \(kit.id): filtri \(state.filters.map(\.id))")
+            check(state.kitInHand?.id == kit.id, "corredo \(kit.id): non risulta in mano")
+            check(sane(state.reading), "corredo \(kit.id): lettura \(state.reading)")
+        }
+        let mine = state.kits.count
+        state.saveKit(named: "Prova")
+        check(state.kits.count == mine + 1 && state.kits.last?.name == "Prova" && state.kits.last?.builtin == false, "il corredo personale non si salva")
+        if let k = state.kits.last {
+            state.rename(kit: k.id, to: "Prova due")
+            check(state.kits.last?.name == "Prova due", "il corredo personale non cambia nome")
+            check(Kits.loadCustom().contains { $0.id == k.id }, "il corredo personale non resta in memoria")
+            state.delete(kit: k.id)
+            check(state.kits.count == mine, "il corredo personale non si elimina")
+        }
+
+        // 5e · i nomi descrittivi: nessuna marca, nessun doppione
+        print("— nomi descrittivi")
+        let chosen = Names.chosen
+        Names.chosen = true
+        func clean(_ text: String, _ brand: String, _ tag: String) {
+            guard brand.count >= 3 else { return }
+            check(!text.localizedCaseInsensitiveContains(brand), "\(tag): «\(text)» porta ancora la marca \(brand)")
+        }
+        for c in cat.cameras {
+            clean(Names.camera(c), c.brand, c.id)
+            clean(Names.blurb(c.blurb), c.brand, "\(c.id), descrizione")
+            check(!Names.camera(c).trimmingCharacters(in: .whitespaces).isEmpty, "\(c.id): nome descrittivo vuoto")
+        }
+        for l in cat.lenses {
+            clean(Names.lens(l), l.brand, l.id)
+            clean(Names.blurb(l.blurb), l.brand, "\(l.id), descrizione")
+        }
+        for f in Films.all {
+            clean(Names.film(f), f.brand, f.id)
+            clean(Names.blurb(f.blurb), f.brand, "\(f.id), descrizione")
+        }
+        for d in Developers.all { clean(Names.developer(d), d.maker, d.id) }
+        let silent = cat.cameras.filter { Names.blurb($0.blurb).isEmpty }.count
+        print("  descrizioni di fotocamere rimaste senza testo:", silent, "su", cat.cameras.count)
+        check(Set(cat.cameras.map { Names.camera($0) }).count == cat.cameras.count, "due fotocamere con lo stesso nome descrittivo")
+        check(Set(Films.all.map { Names.film($0) }).count == Films.all.count, "due pellicole con lo stesso nome descrittivo")
+        check(Set(Developers.all.map { Names.developer($0) }).count == Developers.all.count, "due bagni con lo stesso nome descrittivo")
+        for (mount, list) in Dictionary(grouping: cat.lenses, by: \.mount) {
+            check(Set(list.map { Names.lens($0) }).count == list.count, "innesto \(mount): due ottiche con lo stesso nome descrittivo")
+        }
+        if let c = cat.cameras.first {
+            Names.set("La mia", kind: "c", id: c.id)
+            check(Names.camera(c) == "La mia", "il nome dato a mano non vale")
+            let out = Names.exporting()
+            Names.clearCustom()
+            check(Names.camera(c) != "La mia", "i nomi dati a mano non si azzerano")
+            let read = Names.importing(out)
+            check(read == 1 && Names.camera(c) == "La mia" && Names.custom.count == 1, "il file dei nomi non si rilegge: \(read) voci, \(Names.custom.count) nomi")
+            Names.clearCustom()
+        }
+        Names.chosen = false
+        if let c = cat.camera("nikon-fm2") { check(Names.camera(c).contains("Nikon"), "coi nomi veri la marca manca") }
+        Names.chosen = chosen
+
         // 6 · l'archivio regge il riavvio, e una fotografia si può buttare
         print("— archivio")
         let again = Library()
         check(again.shots.count == state.library.shots.count && again.rolls.count == state.library.rolls.count,
               "l'archivio riletto dal disco ha \(again.shots.count) fotografie e \(again.rolls.count) rullini, in memoria \(state.library.shots.count) e \(state.library.rolls.count)")
         check(again.shots.allSatisfy { FileManager.default.fileExists(atPath: again.url($0.file).path) }, "in archivio ci sono fotografie senza file")
+        check(again.negatives.count == state.library.negatives.count, "l'archivio riletto ha \(again.negatives.count) negativi, in memoria \(state.library.negatives.count)")
+        check(again.negatives.allSatisfy { FileManager.default.fileExists(atPath: again.url($0.file).path) }, "in archivio ci sono negativi senza file")
+        check(state.library.shots.allSatisfy { s in s.negativeID == nil || state.library.negative(s.negativeID!) != nil }, "fotografie che puntano a un negativo che non c'è")
         check(UserDefaults.standard.data(forKey: "corredo.v1") != nil, "le scelte del corredo non sono state salvate")
         if let last = state.library.shots.last {
             let count = state.library.shots.count

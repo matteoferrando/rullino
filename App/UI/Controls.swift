@@ -156,7 +156,12 @@ struct Triangle: Shape {
 struct ShutterButton: View {
     var hardware: Skin.Hardware = .chrome
     var locked: Bool
-    let fire: () -> Void
+    /// L'otturatore è aperto (posa B): il pulsante resta giù.
+    var held = false
+    /// Il pulsante scende.
+    let down: () -> Void
+    /// Il pulsante risale: in posa B è qui che l'otturatore si richiude.
+    let up: () -> Void
     /// Il dito è sul pulsante. Torna falso da solo anche se il sistema interrompe il gesto.
     @GestureState private var pressed = false
     /// Da dove è partito il tocco che ha già scattato: ogni tocco scatta una volta sola.
@@ -219,8 +224,8 @@ struct ShutterButton: View {
                 }
             }
             .padding(13)
-            .scaleEffect(pressed ? 0.94 : 1)
-            .brightness(pressed ? -0.12 : 0)
+            .scaleEffect(pressed || held ? 0.94 : 1)
+            .brightness(pressed || held ? -0.12 : 0)
         }
         .frame(width: 90, height: 90)
         .saturation(locked ? 0.6 : 1)
@@ -231,16 +236,25 @@ struct ShutterButton: View {
                 .onChanged { g in
                     if firedFrom != g.startLocation {
                         firedFrom = g.startLocation
-                        fire()
+                        down()
                     }
                 }
                 .onEnded { _ in firedFrom = nil }
         )
-        .onChange(of: pressed) { _, on in if !on { firedFrom = nil } }
+        // il rilascio arriva di qui anche quando il sistema interrompe il gesto: l'otturatore non resta mai aperto per sbaglio
+        .onChange(of: pressed) { _, on in
+            if !on {
+                firedFrom = nil
+                up()
+            }
+        }
         .animation(.easeOut(duration: 0.08), value: pressed)
         .accessibilityLabel("Scatto")
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { fire() }
+        .accessibilityAction {
+            down()
+            up()
+        }
     }
 }
 
@@ -704,5 +718,80 @@ struct ModeDial: View {
             let j = direction == .increment ? index + 1 : index - 1
             if modes.indices.contains(j) { select(modes[j]) }
         }
+    }
+}
+
+// MARK: - Interruttori a slitta
+
+/// Un interruttore a slitta inciso sul corpo: flash, autoscatto, doppia esposizione.
+struct SlideSwitch: View {
+    let label: String
+    let on: Bool
+    /// Una spia accanto alla scritta (la lampadina di pronto del flash): nil = non c'è.
+    var lamp: Lamp? = nil
+    /// Una cifra a segmenti accanto alla scritta (i secondi dell'autoscatto).
+    var digits: String? = nil
+    let toggle: () -> Void
+
+    enum Lamp { case off, charging, ready }
+
+    var body: some View {
+        Button {
+            Feel.shared.slide()
+            toggle()
+        } label: {
+            HStack(spacing: 6) {
+                if let lamp { bulb(lamp) }
+                Din(label, size: 11.5, color: Ink.enamel.opacity(on ? 0.95 : 0.62), tracking: 1.3)
+                if let digits {
+                    Din(digits, size: 13, color: Ink.led, tracking: 0.5)
+                        .shadow(color: Ink.led.opacity(0.8), radius: 3)
+                        .frame(minWidth: 12)
+                }
+                track
+            }
+            .padding(.horizontal, 4)
+            .frame(height: 30)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityValue(on ? "acceso" : "spento")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var track: some View {
+        ZStack(alignment: on ? .trailing : .leading) {
+            // la gola: dove la slitta si è spostata si vede la vernice arancio
+            Capsule().fill(Color(white: 0.02))
+            Capsule().fill(Ink.orange).padding(2).opacity(on ? 1 : 0)
+            Capsule().strokeBorder(LinearGradient(colors: [.black, Color(white: 0.34)], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 2.2)
+                .fill(LinearGradient(colors: [Color(white: 0.92), Color(white: 0.62), Color(white: 0.36)], startPoint: .top, endPoint: .bottom))
+                .overlay(
+                    HStack(spacing: 1.6) {
+                        ForEach(0..<3, id: \.self) { _ in Rectangle().fill(.black.opacity(0.45)).frame(width: 0.9) }
+                    }
+                    .padding(.vertical, 2)
+                )
+                .overlay(RoundedRectangle(cornerRadius: 2.2).strokeBorder(.black.opacity(0.6), lineWidth: 0.6))
+                .frame(width: 14, height: 11)
+                .padding(.horizontal, 1.5)
+                .shadow(color: .black.opacity(0.6), radius: 1, y: 1)
+        }
+        .frame(width: 29, height: 14)
+        .animation(.spring(duration: 0.16), value: on)
+    }
+
+    private func bulb(_ lamp: Lamp) -> some View {
+        let lit = lamp == .ready
+        return Circle()
+            .fill(RadialGradient(colors: lit ? [Color(red: 1, green: 0.86, blue: 0.55), Ink.orange] : [Color(red: 0.42, green: 0.20, blue: 0.06), Color(red: 0.16, green: 0.07, blue: 0.02)],
+                                 center: UnitPoint(x: 0.4, y: 0.35), startRadius: 0, endRadius: 4))
+            .overlay(Circle().strokeBorder(.black.opacity(0.7), lineWidth: 0.7))
+            .frame(width: 7, height: 7)
+            .shadow(color: lit ? Ink.orange.opacity(0.9) : .clear, radius: 4)
+            .opacity(lamp == .charging ? 0.75 : 1)
+            .animation(.easeOut(duration: 0.25), value: lit)
     }
 }

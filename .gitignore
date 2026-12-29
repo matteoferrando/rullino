@@ -12,5 +12,8 @@ xcuserdata/
 # Uscite di prova degli strumenti
 Tools/out/
 
+# Appunti di lavoro non pubblicati
+Riservato/
+
 # Schermate a piena risoluzione (quelle del README stanno in docs/)
 Anteprime/

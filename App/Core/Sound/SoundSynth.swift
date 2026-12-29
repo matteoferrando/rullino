@@ -36,6 +36,16 @@ public enum MechSound: String, CaseIterable, Sendable {
     case motor
     /// L'istantanea che esce tra i rulli.
     case eject
+    /// Il lampo: il condensatore che si scarica nel tubo.
+    case flashPop
+    /// Il fischio del flash che si ricarica, sempre più acuto.
+    case flashCharge
+    /// Il ronzio dell'autoscatto meccanico, dieci secondi di scappamento.
+    case timer
+    /// L'otturatore che si apre e resta aperto (posa B, tempi lunghi).
+    case open
+    /// L'otturatore che si richiude.
+    case close
 }
 
 /// I rumori della macchina, fabbricati con la matematica: schiocchi di rumore filtrato,
@@ -106,6 +116,32 @@ public enum SoundSynth {
             t.thump(at: 1.27, freq: 170, decay: 0.04, gain: 0.3, bend: 0.2)
             t.click(at: 1.27, freq: 1500, q: 2, decay: 0.006, gain: 0.9, seed: 93)
             return t.mastered(peak: 0.5)
+        case .flashPop:
+            var t = Tape(seconds: 0.12)
+            t.click(at: 0.001, freq: 5200, q: 0.8, decay: 0.004, gain: 1, seed: 101)
+            t.thump(at: 0.001, freq: 240, decay: 0.012, gain: 0.2, bend: 0.5)
+            return t.mastered(peak: 0.34)
+        case .flashCharge:
+            var t = Tape(seconds: 2.6)
+            t.whine(from: 0.02, to: 2.5, f0: 1900, f1: 9800, gain: 1)
+            return t.mastered(peak: 0.085)
+        case .timer:
+            var t = Tape(seconds: 10.2)
+            // lo scappamento: una fila fitta di denti, che verso la fine accelera
+            t.gears(from: 0.0, to: 8.6, rate0: 34, rate1: 36, body: 2900, gain: 1, seed: 111)
+            t.gears(from: 8.6, to: 10.0, rate0: 46, rate1: 58, body: 3100, gain: 1.1, seed: 112)
+            return t.mastered(peak: 0.2)
+        case .open:
+            var t = Tape(seconds: 0.09)
+            t.click(at: 0.001, freq: 2300, q: 1.6, decay: 0.004, gain: 1, seed: 121)
+            t.thump(at: 0.001, freq: 210, decay: 0.02, gain: 0.3, bend: 0.3)
+            return t.mastered(peak: 0.42)
+        case .close:
+            var t = Tape(seconds: 0.1)
+            t.click(at: 0.001, freq: 2900, q: 1.8, decay: 0.003, gain: 1, seed: 131)
+            t.thump(at: 0.004, freq: 170, decay: 0.025, gain: 0.26, bend: 0.2)
+            t.click(at: 0.03, freq: 1700, q: 2, decay: 0.004, gain: 0.5, seed: 132)
+            return t.mastered(peak: 0.42)
         }
     }
 
@@ -285,6 +321,22 @@ private struct Tape {
             let x = Double(i) / fs
             let env = sin(.pi * x / span)
             s[n0 + i] += filter.run(noise.next()) * Float(env * env.squareRoot()) * gain * makeup
+        }
+    }
+
+    /// Fischio: una nota che sale, come l'oscillatore di un flash che carica il condensatore.
+    mutating func whine(from t0: Double, to t1: Double, f0: Double, f1: Double, gain: Float) {
+        let span = t1 - t0
+        guard span > 0 else { return }
+        let n0 = index(t0), count = Int(span * fs)
+        var phase = 0.0
+        for i in 0..<count where n0 + i < s.count {
+            let x = Double(i) / fs, k = x / span
+            // sale in fretta all'inizio e poi sempre più piano
+            let f = f0 + (f1 - f0) * (1 - exp(-3.2 * k)) / (1 - exp(-3.2))
+            phase += 2 * .pi * f / fs
+            let env = min(1, x / 0.05) * min(1, (span - x) / 0.25) * (0.55 + 0.45 * (1 - k))
+            s[n0 + i] += Float((sin(phase) + 0.25 * sin(2 * phase)) * env) * gain
         }
     }
 

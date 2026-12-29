@@ -19,9 +19,57 @@ struct Roll: Codable, Identifiable, Hashable {
     /// Pose già scattate.
     var exposed = 0
     var seed: UInt64 = .random(in: 1...UInt64.max)
+    /// Consegnato al laboratorio: le fotografie si ritirano da quest'ora in poi.
+    var labReadyAt: Date?
+    /// Quando è stato sviluppato tutto insieme (manca se le pose sono state sviluppate una per una).
+    var developedAt: Date?
+    /// Le fotografie tornate dal laboratorio sono già state consegnate (e copiate in Foto, se richiesto).
+    var labDelivered: Bool?
 
     var isFinished: Bool { exposed >= frames }
     var remaining: Int { max(0, frames - exposed) }
+}
+
+/// Come una zona conservata dello scatto sta dentro il fotogramma del telefono.
+struct NegativeGeometry: Codable, Hashable {
+    var srcW: Int
+    var srcH: Int
+    /// Tangente di metà campo sul lato lungo dell'obiettivo del telefono usato.
+    var tanHalfLong: Double
+    /// Centro e semi-estensione del fotogramma dentro la zona conservata.
+    var over: [Float]
+    var outW: Int
+    var outH: Int
+    /// Rotazione oraria, in gradi, che raddrizza l'immagine.
+    var rotation: Int
+}
+
+/// Il negativo di una posa: la luce arrivata sulla pellicola, prima di ogni bagno.
+/// Finché esiste, la fotografia si può sviluppare e ristampare.
+struct Negative: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var rollID: UUID
+    var frame: Int
+    var date: Date
+    var cameraID: String
+    var lensID: String
+    var filmID: String
+    var formatID: String
+    var aperture: Double
+    var shutter: Double
+    /// Errore di esposizione in stop rispetto all'esposimetro.
+    var delta: Double
+    /// Sensibilità impostata sulla ghiera al momento dello scatto.
+    var ei: Int
+    var expired: Double
+    var filters: [String]
+    var leak: Double
+    var seed: UInt64
+    var geometry: NegativeGeometry
+    var file: String
+    var flash: Bool?
+    /// Due esposizioni sullo stesso fotogramma.
+    var double: Bool?
 }
 
 /// Una fotografia sviluppata.
@@ -45,6 +93,16 @@ struct Shot: Codable, Identifiable, Hashable {
     var thumb: String
     /// Già copiata nella libreria Foto del telefono. Manca nelle fotografie più vecchie.
     var inPhotos: Bool?
+    /// Il negativo da cui è stampata. Manca nelle fotografie scattate prima che i negativi venissero conservati.
+    var negativeID: UUID?
+    /// Lo sviluppo e la stampa che ha avuto davvero.
+    var development: Development?
+    var ei: Int?
+    /// Correzione data in stampa, in stop (+ = più chiara).
+    var printStops: Double?
+    var border: BorderStyle?
+    var flash: Bool?
+    var double: Bool?
 }
 
 /// Archivio su disco di rullini e fotografie.
@@ -52,10 +110,49 @@ struct Shot: Codable, Identifiable, Hashable {
 final class Library: ObservableObject {
     @Published private(set) var rolls: [Roll] = []
     @Published private(set) var shots: [Shot] = []
+    @Published private(set) var negatives: [Negative] = []
+    /// Chiamata dopo ogni scrittura dell'archivio (il backup la ascolta).
+    var onChange: (() -> Void)?
 
-    private struct Index: Codable {
+    struct Index: Codable {
         var rolls: [Roll]
         var shots: [Shot]
+        var negatives: [Negative]?
+    }
+
+    /// L'archivio così com'è adesso, pronto da copiare altrove.
+    var snapshot: Index { Index(rolls: rolls, shots: shots, negatives: negatives) }
+
+    /// Ogni file che l'archivio nomina (percorsi relativi).
+    nonisolated static func files(of index: Index) -> [String] {
+        index.shots.flatMap { [$0.file, $0.thumb] } + (index.negatives ?? []).map(\.file)
+    }
+
+    /// Aggiunge quello che un altro archivio ha in più (ripristino dal backup): non toglie e non sovrascrive niente.
+    /// - Returns: quante fotografie e pose da sviluppare sono tornate.
+    @discardableResult
+    func merge(_ other: Index) -> Int {
+        let haveRolls = Set(rolls.map(\.id)), haveShots = Set(shots.map(\.id)), haveNegatives = Set(negatives.map(\.id))
+        let exists: (String) -> Bool = { FileManager.default.fileExists(atPath: self.url($0).path) }
+        let newShots = other.shots.filter { !haveShots.contains($0.id) && exists($0.file) && exists($0.thumb) }
+        let newNegatives = (other.negatives ?? []).filter { !haveNegatives.contains($0.id) && exists($0.file) }
+        let needed = Set(newShots.map(\.rollID)).union(newNegatives.map(\.rollID))
+        let newRolls = other.rolls.filter { !haveRolls.contains($0.id) && needed.contains($0.id) }.map { r -> Roll in
+            // un rullino che torna dal backup non è più in macchina
+            var r = r
+            if r.finishedAt == nil { r.finishedAt = Date() }
+            return r
+        }
+        guard !(newShots.isEmpty && newNegatives.isEmpty && newRolls.isEmpty) else { return 0 }
+        rolls += newRolls
+        shots += newShots
+        negatives += newNegatives
+        // una stampa tornata senza il suo negativo non si può ristampare
+        let kept = Set(negatives.map(\.id))
+        for i in shots.indices { if let n = shots[i].negativeID, !kept.contains(n) { shots[i].negativeID = nil } }
+        persist()
+        let printed = Set(shots.compactMap(\.negativeID))
+        return newShots.count + newNegatives.filter { !printed.contains($0.id) }.count
     }
 
     let root: URL
@@ -74,6 +171,7 @@ final class Library: ObservableObject {
             if let idx = try? JSONDecoder().decode(Index.self, from: data) {
                 rolls = idx.rolls
                 shots = idx.shots
+                negatives = idx.negatives ?? []
             } else {
                 // l'indice c'è ma non si legge: lo si mette da parte invece di scriverci sopra,
                 // così le fotografie che elenca non vanno perse
@@ -84,8 +182,17 @@ final class Library: ObservableObject {
     }
 
     private func persist() {
-        guard let data = try? JSONEncoder().encode(Index(rolls: rolls, shots: shots)) else { return }
+        guard let data = try? JSONEncoder().encode(Index(rolls: rolls, shots: shots, negatives: negatives)) else { return }
         try? data.write(to: indexURL, options: .atomic)
+        onChange?()
+    }
+
+    /// Rimette in memoria l'archivio dopo che un ripristino lo ha riscritto sul disco.
+    func reload() {
+        guard let data = try? Data(contentsOf: indexURL), let idx = try? JSONDecoder().decode(Index.self, from: data) else { return }
+        rolls = idx.rolls
+        shots = idx.shots
+        negatives = idx.negatives ?? []
     }
 
     func url(_ relative: String) -> URL { root.appendingPathComponent(relative) }
@@ -106,7 +213,7 @@ final class Library: ObservableObject {
 
     /// Toglie i rullini rimasti vuoti e non più in uso.
     func prune(keeping active: Set<UUID>) {
-        let used = Set(shots.map(\.rollID))
+        let used = Set(shots.map(\.rollID)).union(negatives.map(\.rollID))
         let before = rolls.count
         // un rullino con pose scattate resta: le sue fotografie possono essere ancora in sviluppo
         rolls.removeAll { !used.contains($0.id) && !active.contains($0.id) && $0.exposed == 0 }
@@ -131,6 +238,65 @@ final class Library: ObservableObject {
         try? FileManager.default.removeItem(at: url(shot.file))
         try? FileManager.default.removeItem(at: url(shot.thumb))
         shots.removeAll { $0.id == shot.id }
+        // col negativo ancora in archivio la posa tornerebbe «da sviluppare»: se ne va anche lui
+        if let id = shot.negativeID, let n = negative(id) {
+            try? FileManager.default.removeItem(at: url(n.file))
+            negatives.removeAll { $0.id == id }
+        }
+        persist()
+    }
+
+    /// Sostituisce una fotografia con la sua ristampa.
+    func replace(_ shot: Shot) {
+        guard let i = shots.firstIndex(where: { $0.id == shot.id }) else { return }
+        let old = shots[i]
+        shots[i] = shot
+        if old.file != shot.file { try? FileManager.default.removeItem(at: url(old.file)) }
+        if old.thumb != shot.thumb { try? FileManager.default.removeItem(at: url(old.thumb)) }
+        persist()
+    }
+
+    // MARK: - Negativi
+
+    func negative(_ id: UUID) -> Negative? { negatives.first { $0.id == id } }
+
+    func add(_ negative: Negative) {
+        negatives.append(negative)
+        persist()
+    }
+
+    /// Le pose di un rullino ancora da sviluppare, in ordine.
+    func latent(in roll: UUID) -> [Negative] {
+        let printed = Set(shots.compactMap(\.negativeID))
+        return negatives.filter { $0.rollID == roll && !printed.contains($0.id) }.sorted { $0.frame < $1.frame }
+    }
+
+    /// Rullini con pose ancora da sviluppare.
+    var rollsWithLatent: Set<UUID> {
+        let printed = Set(shots.compactMap(\.negativeID))
+        return Set(negatives.filter { !printed.contains($0.id) }.map(\.rollID))
+    }
+
+    func remove(_ negative: Negative) {
+        try? FileManager.default.removeItem(at: url(negative.file))
+        negatives.removeAll { $0.id == negative.id }
+        persist()
+    }
+
+    /// Spazio occupato dai negativi già stampati, in byte.
+    var developedNegativeBytes: Int {
+        let printed = Set(shots.compactMap(\.negativeID))
+        return negatives.filter { printed.contains($0.id) }.reduce(0) { sum, n in
+            sum + ((try? url(n.file).resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        }
+    }
+
+    /// Butta i negativi delle pose già stampate: le fotografie restano, ma non si potranno più ristampare.
+    func discardDevelopedNegatives() {
+        let printed = Set(shots.compactMap(\.negativeID))
+        for n in negatives where printed.contains(n.id) { try? FileManager.default.removeItem(at: url(n.file)) }
+        negatives.removeAll { printed.contains($0.id) }
+        for i in shots.indices where shots[i].negativeID != nil && negative(shots[i].negativeID!) == nil { shots[i].negativeID = nil }
         persist()
     }
 

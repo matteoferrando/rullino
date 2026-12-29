@@ -87,6 +87,30 @@ extension Camera {
         return filmType == "135" ? .start : .plain
     }
 
+    /// Ha l'autoscatto.
+    var hasSelfTimer: Bool { !["disposable", "toy", "pocket"].contains(type) }
+
+    /// Si possono fare due esposizioni sullo stesso fotogramma.
+    var allowsDouble: Bool {
+        switch type {
+        case "disposable": return false
+        case "instant": return Self.instantDouble.contains(id)
+        default: return true
+        }
+    }
+
+    private static let instantDouble: Set<String> = ["polaroid-now", "polaroid-i-2", "polaroid-onestep-plus", "polaroid-land-180",
+                                                     "instax-mini-90", "instax-square-sq6", "lomo-instant-automat"]
+
+    /// Il tempo più rapido che il flash riesce a sincronizzare: le tendine sul piano focale non vanno oltre.
+    var flashSync: Double? {
+        switch shutter.kind {
+        case "focal-metal": return 1.0 / 125
+        case "focal-cloth": return 1.0 / 60
+        default: return nil
+        }
+    }
+
     /// La pellicola avanza con una rotella da far girare col pollice, non con una leva.
     var hasThumbWheel: Bool { ["disposable", "toy", "pocket"].contains(type) || Self.wheels.contains(id) }
 
@@ -134,11 +158,25 @@ final class AppState: ObservableObject {
     @Published private(set) var filterIDs: [String]
     @Published var settings = Settings.load() {
         didSet {
+            // l'attesa del laboratorio riguarda un rullino intero: va insieme allo sviluppo a rullino finito
+            if settings.lab, !settings.developWhenFinished {
+                if oldValue.developWhenFinished { settings.lab = false } else { settings.developWhenFinished = true }
+            }
             settings.save()
+            Names.chosen = settings.plainNames
             Feel.shared.sounds = settings.sounds
             Feel.shared.haptics = settings.haptics
             // tolta la leva di carica, non resta niente da caricare
             if !settings.manualWind, needsWind { needsWind = false }
+            // le fotografie si vogliono subito: quello che era rimasto latente si sviluppa adesso
+            if !settings.developWhenFinished, oldValue.developWhenFinished {
+                for id in library.rollsWithLatent { developRoll(id) }
+            }
+            if settings.lab != oldValue.lab {
+                if settings.lab { LabDesk.ask() } else { LabDesk.cancelAll() }
+                watchLab()
+            }
+            if settings.cloudBackup != oldValue.cloudBackup { backup.set(enabled: settings.cloudBackup) }
         }
     }
     /// Luminosità della scena, EV a ISO 100.
@@ -146,6 +184,25 @@ final class AppState: ObservableObject {
     /// La pellicola deve ancora essere fatta avanzare.
     @Published private(set) var needsWind = false
     @Published private(set) var developing = 0
+    /// Rullini che la camera oscura sta sviluppando per intero: quanta parte è fatta (0…1).
+    @Published private(set) var rollProgress: [UUID: Double] = [:]
+    /// Il flash è acceso, e la spia dice se il condensatore è carico.
+    @Published var flashOn = false { didSet { if flashOn != oldValue { flashSwitched() } } }
+    @Published private(set) var flashReady = false
+    /// L'autoscatto è armato; mentre corre, i secondi che mancano.
+    @Published var selfTimer = false
+    @Published private(set) var countdown: Int?
+    /// La leva delle esposizioni multiple: la prossima posa non fa avanzare la pellicola.
+    @Published var doubleExposure = false { didSet { if !doubleExposure, oldValue { finishPendingDouble() } } }
+    /// La prima esposizione è fatta: si aspetta la seconda sullo stesso fotogramma.
+    @Published private(set) var doublePending = false
+    /// L'otturatore è aperto (posa B o tempi lunghi), e da quando.
+    @Published private(set) var shutterOpen = false
+    private(set) var openedAt: Date?
+    /// I corredi salvati da chi usa l'app.
+    @Published private(set) var kits: [Kit] = Kits.loadCustom() { didSet { Kits.saveCustom(kits) } }
+    /// Al primo avvio si propone di scegliere un corredo.
+    @Published var showKits = false
     @Published private(set) var lastPrint: UIImage?
     @Published var notice: String?
     /// Cambia a ogni scatto: fa partire l'oscuramento del mirino.
@@ -162,6 +219,9 @@ final class AppState: ObservableObject {
     /// Nelle prove: immagine fissa al posto del mirino, per poter fotografare la schermata.
     @Published var debugFinder: UIImage?
     @Published var debugViewerRequest = 0
+    @Published var debugReprintRequest = 0
+    @Published var debugKitsRequest = 0
+    var debugNoteAnchor: String?
     #endif
     /// L'ottica è più grandangolare di quanto il telefono riesca a inquadrare.
     @Published private(set) var fovLimited = false
@@ -180,6 +240,24 @@ final class AppState: ObservableObject {
     private var bag = Set<AnyCancellable>()
     /// Rullini le cui pose stanno andando in Foto in questo momento.
     private var releasing = Set<UUID>()
+    private var timerTask: Task<Void, Never>?
+    private var closeTask: Task<Void, Never>?
+    private var labTask: Task<Void, Never>?
+    private var openFor: Double?
+    private var bulbHeld = false
+    private var flashTurn = 0
+    private var doubleBusy = false
+    /// La prima metà di una doppia esposizione, in attesa della seconda.
+    private struct PendingDouble {
+        var exposed: Exposed
+        var setup: ShotSetup
+        var reading: ExposureReading
+        var roll: Roll
+        var date: Date
+        var flash: Bool
+    }
+    private var pendingDouble: PendingDouble?
+    let backup = CloudBackup()
 
     init() {
         let cat = Catalog.shared
@@ -215,7 +293,7 @@ final class AppState: ObservableObject {
         self.renderer = renderer
 
         library.upsert(r)
-        if let last = library.shots.last { lastPrint = library.thumbnail(last) }
+        lastPrint = visibleShots.last.flatMap { library.thumbnail($0) }
 
         phone.onFrame = { [weak renderer] pb in renderer?.push(pb) }
         phone.onMeter = { [weak self] ev in
@@ -238,8 +316,10 @@ final class AppState: ObservableObject {
         refreshPreview()
         Feel.shared.sounds = settings.sounds
         Feel.shared.haptics = settings.haptics
+        Names.chosen = settings.plainNames
         #if DEBUG
         Feel.shared.muted = Snapshots.active
+        LabDesk.muted = Snapshots.active || ProcessInfo.processInfo.environment["RULLINO_SELFTEST"] != nil
         #endif
         Feel.shared.warmUp()
         #if DEBUG
@@ -249,6 +329,8 @@ final class AppState: ObservableObject {
         #endif
         // il rullino appena caricato va ricordato subito, anche se non si tocca nessuna ghiera
         persistSaved()
+        backup.attach(library, enabled: settings.cloudBackup)
+        Task { [weak self] in self?.resumeDevelopment() }
     }
 
     private static let guideKey = "libretto.visto"
@@ -260,8 +342,11 @@ final class AppState: ObservableObject {
     }
 
     func closeGuide() {
+        let first = !UserDefaults.standard.bool(forKey: Self.guideKey)
         showGuide = false
         UserDefaults.standard.set(true, forKey: Self.guideKey)
+        // la prima volta, chiuso il libretto, si sceglie da dove cominciare
+        if first, library.shots.isEmpty, roll.exposed == 0 { showKits = true }
     }
 
     private func persistSaved() {
@@ -279,7 +364,12 @@ final class AppState: ObservableObject {
     var developer: Developer? { Developers.resolve(roll.development, film: film) }
     /// Rapporto larghezza / altezza del fotogramma a telefono dritto.
     var frameAspect: CGFloat { CGFloat(format.h / format.w) }
-    var hiddenUntilDeveloped: Bool { settings.developWhenFinished && !roll.isFinished }
+    /// Le pose restano latenti finché non si sviluppa il rullino intero. Mai con le istantanee, che si sviluppano da sé.
+    var deferred: Bool { settings.developWhenFinished && film.category != .instant }
+    /// Pose del rullino in macchina ancora da sviluppare.
+    var latentCount: Int { library.latent(in: roll.id).count }
+    /// Le fotografie del rullino in macchina non si possono ancora guardare.
+    var hiddenUntilDeveloped: Bool { latentCount > 0 || isAtLab(roll) }
 
     /// I modi di esposizione che questa fotocamera offre, nell'ordine del selettore.
     var availableModes: [ExposureMode] {
@@ -327,6 +417,8 @@ final class AppState: ObservableObject {
             return .init(aperture: fx.aperture, shutter: fx.shutter,
                          delta: Exposure.meterDelta(sceneEV: ev, ei: ei, aperture: fx.aperture, shutter: fx.shutter, filterStops: fs))
         case .manual:
+            // in posa B il tempo lo decide il dito: finché non si scatta, l'esposimetro non ha niente da dire
+            if Exposure.isBulb(shutter) { return .init(aperture: aperture, shutter: shutter, delta: 0) }
             return .init(aperture: aperture, shutter: shutter,
                          delta: Exposure.meterDelta(sceneEV: ev, ei: ei, aperture: aperture, shutter: shutter, filterStops: fs))
         case .aperturePriority:
@@ -334,6 +426,8 @@ final class AppState: ObservableObject {
             let t = min(max(ideal, sh.fastest), longest)
             return .init(aperture: aperture, shutter: t, delta: compensation + log2(t / ideal))
         case .shutterPriority:
+            // la posa B è solo del manuale: qui vale il tempo più lungo della ghiera
+            let shutter = Exposure.isBulb(self.shutter) ? sh.slowest : self.shutter
             let need = pow(2, ev - fs + log2(ei / 100) - compensation)
             let ideal = (shutter * need).squareRoot()
             let n = min(max(ideal, lens.maxAperture), lens.minAperture)
@@ -400,6 +494,7 @@ final class AppState: ObservableObject {
 
     func select(camera new: Camera) {
         guard new.id != camera.id else { return }
+        putDown()
         saved.cameraID = new.id
         camera = new
         let ln = saved.lensByCamera[new.id].flatMap { catalog.lens($0) }.flatMap { l in catalog.lenses(for: new).contains(l) ? l : nil }
@@ -432,11 +527,13 @@ final class AppState: ObservableObject {
 
     /// Riavvolge il rullino in macchina e ne carica uno nuovo.
     func load(film new: FilmStock, format formatID: String? = nil) {
+        putDown()
         var old = roll
         if old.exposed > 0 {
             old.finishedAt = Date()
             library.upsert(old)
-            releaseToPhotos(roll: old.id)
+            // riavvolto: quello che c'è sopra va a sviluppare
+            developRoll(old.id)
         }
         let fmt = Formats.get(formatID ?? roll.formatID)
         var r = Roll(filmID: new.id, cameraID: camera.id, formatID: fmt.id, frames: catalog.frames(for: camera, format: fmt), ei: new.iso)
@@ -451,7 +548,7 @@ final class AppState: ObservableObject {
         library.upsert(r)
         library.prune(keeping: Set(saved.rollByCamera.values))
         needsWind = false
-        if let last = library.shots.last { lastPrint = library.thumbnail(last) }
+        refreshLastPrint()
         syncPhoneLens()
     }
 
@@ -492,6 +589,70 @@ final class AppState: ObservableObject {
         saved.filterIDs = []
     }
 
+    func setFilters(_ ids: [String]) {
+        filterIDs = Array(ids.filter { Filters.get($0) != nil }.prefix(3))
+        saved.filterIDs = filterIDs
+    }
+
+    // MARK: - Corredi
+
+    /// Tutti i corredi: prima quelli pronti, poi quelli salvati da chi usa l'app.
+    var allKits: [Kit] { Kits.builtin + kits }
+
+    /// Prendere questo corredo vorrebbe dire riavvolgere un rullino già iniziato?
+    func kitRewinds(_ kit: Kit) -> Bool {
+        guard let id = kit.cameraID == camera.id ? roll.id : saved.rollByCamera[kit.cameraID], let r = library.roll(id) else { return false }
+        return r.exposed > 0 && (r.filmID != kit.filmID || (kit.formatID != nil && kit.formatID != r.formatID))
+    }
+
+    /// Mette in mano un corredo. Con `keepRoll` il rullino che c'è in macchina resta dov'è.
+    func take(_ kit: Kit, keepRoll: Bool = false) {
+        guard let cam = catalog.camera(kit.cameraID) else { return }
+        select(camera: cam)
+        if let id = kit.lensID, let l = catalog.lens(id), catalog.lenses(for: cam).contains(l) { select(lens: l) }
+        setFilters(kit.filterIDs)
+        guard !keepRoll, let film = Films.get(kit.filmID), catalog.films(for: cam).contains(where: { $0.id == film.id }) else { return }
+        let fmt = kit.formatID.flatMap { cam.formats.contains($0) ? $0 : nil } ?? roll.formatID
+        if roll.filmID != film.id || fmt != roll.formatID || roll.exposed > 0 { load(film: film, format: fmt) }
+        updateRoll { r in
+            r.ei = kit.ei ?? film.iso
+            r.development = kit.development ?? Development()
+        }
+    }
+
+    /// Salva come corredo quello che si ha in mano adesso.
+    func saveKit(named name: String) {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let kit = Kit(id: UUID().uuidString, name: clean.isEmpty ? Names.camera(camera) : String(clean.prefix(40)), note: "",
+                      cameraID: camera.id, lensID: lens.id, filmID: film.id, formatID: roll.formatID, filterIDs: filterIDs,
+                      development: roll.development.isStandard ? nil : roll.development, ei: roll.ei == film.iso ? nil : roll.ei)
+        kits.append(kit)
+    }
+
+    func rename(kit id: String, to name: String) {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty, let i = kits.firstIndex(where: { $0.id == id }) else { return }
+        kits[i].name = String(clean.prefix(40))
+    }
+
+    func delete(kit id: String) { kits.removeAll { $0.id == id } }
+
+    /// I nomi scritti a mano sono cambiati: le schede vanno ridisegnate.
+    func namesChanged() { objectWillChange.send() }
+
+    /// Il corredo che corrisponde a quello che si ha in mano, se ce n'è uno.
+    var kitInHand: Kit? {
+        allKits.first { $0.cameraID == camera.id && $0.filmID == film.id && ($0.lensID == nil || $0.lensID == lens.id) }
+    }
+
+    /// Prima di cambiare macchina o rullino: si ferma l'autoscatto, si richiude l'otturatore,
+    /// e una doppia esposizione rimasta a metà resta una posa sola.
+    private func putDown() {
+        cancelTimer()
+        if shutterOpen { closeShutter() }
+        if doubleExposure { doubleExposure = false } else { finishPendingDouble() }
+    }
+
     // MARK: - Scatto
 
     func wind() {
@@ -500,81 +661,288 @@ final class AppState: ObservableObject {
         Feel.shared.wound(sheet: camera.type == "large-format")
     }
 
+    /// Una pressione e un rilascio insieme.
     func shoot() {
+        shutterDown()
+        shutterUp()
+    }
+
+    /// Il pulsante di scatto va giù.
+    func shutterDown() {
+        if countdown != nil {
+            // l'autoscatto sta correndo: una seconda pressione lo ferma
+            cancelTimer()
+            return
+        }
+        guard !shutterOpen, ready() else { return }
+        if selfTimer, camera.hasSelfTimer {
+            startTimer()
+        } else if mode == .manual, Exposure.isBulb(shutter) {
+            openShutter(for: nil)
+        } else {
+            release()
+        }
+    }
+
+    /// Il pulsante di scatto torna su: in posa B l'otturatore si richiude.
+    func shutterUp() {
+        if shutterOpen, bulbHeld { closeShutter() }
+    }
+
+    /// Si può scattare adesso? Se no, dice perché.
+    private func ready() -> Bool {
         if roll.isFinished {
             rollFinishedPrompt = true
-            return
+            return false
         }
         if needsWind {
             if camera.manualAdvance, settings.manualWind {
                 windNudge += 1
                 Feel.shared.refuse()
-                return
+                return false
             }
             // non c'è una leva da tirare: lo scatto non può restare bloccato
             needsWind = false
         }
         guard phone.status == .running || phone.status == .demo else {
             notice = "La fotocamera non è pronta."
-            return
+            return false
         }
-        let reading = self.reading
+        // la prima metà di una doppia esposizione sta ancora arrivando sulla pellicola
+        return !doubleBusy
+    }
+
+    private func release() {
+        let t = reading.shutter
+        if Exposure.isBulb(t) {
+            // con l'autoscatto nessuno tiene premuto: la posa B dura un secondo
+            openShutter(for: 1)
+        } else if t >= 1 {
+            openShutter(for: t)
+        } else {
+            expose(long: nil)
+        }
+    }
+
+    // MARK: Autoscatto
+
+    private func startTimer() {
+        countdown = 10
+        Feel.shared.play(.timer)
+        timerTask = Task { [weak self] in
+            for left in stride(from: 9, through: 0, by: -1) {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                guard let self, !Task.isCancelled, self.countdown != nil else { return }
+                self.countdown = left
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.countdown = nil
+            self.selfTimer = false
+            if self.ready() { self.release() }
+        }
+    }
+
+    func cancelTimer() {
+        guard countdown != nil else { return }
+        timerTask?.cancel()
+        timerTask = nil
+        countdown = nil
+        Feel.shared.hush()
+    }
+
+    // MARK: Posa B e tempi lunghi
+
+    /// Apre l'otturatore e lo lascia aperto: per `seconds`, oppure finché si tiene premuto (posa B).
+    private func openShutter(for seconds: Double?) {
+        shutterOpen = true
+        bulbHeld = seconds == nil
+        openedAt = Date()
+        openFor = seconds
+        Feel.shared.play(.open)
+        phone.beginLongExposure()
+        // la posa B non resta aperta all'infinito: dopo due minuti si richiude da sé
+        let limit = seconds ?? 120
+        closeTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(limit * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            self?.closeShutter()
+        }
+    }
+
+    private func closeShutter() {
+        guard shutterOpen, let openedAt else { return }
+        closeTask?.cancel()
+        closeTask = nil
+        let held = openFor ?? max(0.1, Date().timeIntervalSince(openedAt))
+        shutterOpen = false
+        bulbHeld = false
+        self.openedAt = nil
+        Feel.shared.play(.close)
+        expose(long: held)
+    }
+
+    // MARK: Flash
+
+    private func flashSwitched() {
+        flashTurn += 1
+        flashReady = false
+        guard flashOn else { return }
+        chargeFlash()
+    }
+
+    /// Il condensatore si carica: il fischio sale, poi si accende la spia.
+    private func chargeFlash() {
+        let turn = flashTurn
+        Feel.shared.play(.flashCharge)
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            guard let self, self.flashOn, self.flashTurn == turn else { return }
+            self.flashReady = true
+        }
+    }
+
+    // MARK: Doppia esposizione
+
+    /// La leva è tornata a riposo (o si cambia rullino) con una sola esposizione fatta: resta una posa normale.
+    private func finishPendingDouble() {
+        guard let p = pendingDouble else { return }
+        pendingDouble = nil
+        doublePending = false
+        guard roll.id == p.roll.id, !roll.isFinished else { return }
+        let frame = roll.exposed + 1
+        roll.exposed = frame
+        library.upsert(roll)
+        developing += 1
+        Task {
+            do {
+                try await finish(p.exposed, setup: p.setup, reading: p.reading, delta: p.reading.delta, roll: p.roll, frame: frame,
+                                 date: p.date, flash: p.flash, double: false)
+            } catch {
+                notice = error.localizedDescription
+            }
+            developing -= 1
+        }
+    }
+
+    // MARK: Esposizione
+
+    /// Lo scatto vero e proprio.
+    /// - Parameter long: l'otturatore è rimasto aperto per questi secondi (posa B, tempi lunghi); nil = scatto normale.
+    private func expose(long: Double?) {
+        var reading = self.reading
+        if let long, Exposure.isBulb(reading.shutter) || bulbWasHeld(long) {
+            // in posa B il tempo lo decide il dito: l'errore di esposizione si conosce solo adesso
+            reading.shutter = long
+            reading.delta = Exposure.meterDelta(sceneEV: sceneEV, ei: Double(roll.ei), aperture: reading.aperture, shutter: long,
+                                                filterStops: filterStops)
+        }
+        let withFlash = flashOn && flashReady && long == nil
+        if withFlash {
+            if let sync = camera.flashSync, reading.shutter < sync {
+                // la tendina non sincronizza più in fretta di così: il tempo sale da solo al sincro
+                reading.delta += log2(sync / reading.shutter)
+                reading.shutter = sync
+            }
+            // il lampo porta comunque il soggetto all'esposizione giusta
+            reading.delta = max(reading.delta, compensation)
+        }
+
         var setup = makeSetup(reading)
         setup.seed = UInt64.random(in: 1...UInt64.max)
         if settings.lightLeaks, camera.lightLeak > 0, Double.random(in: 0...1) < camera.lightLeak * 1.4 {
             setup.leak = camera.lightLeak * Double.random(in: 0.4...1)
         }
-        let frame = roll.exposed + 1
+
+        // doppia esposizione: la prima non fa avanzare la pellicola, la seconda chiude il fotogramma
+        let pending = pendingDouble
+        let first = pending == nil && doubleExposure && camera.allowsDouble
+        if pending != nil {
+            pendingDouble = nil
+            doublePending = false
+            doubleExposure = false
+        }
         let rollNow = roll
-        roll.exposed = frame
-        library.upsert(roll)
-        if camera.manualAdvance, settings.manualWind, !roll.isFinished { needsWind = true }
-        shutterTick += 1
+        let frame = roll.exposed + 1
+        if first {
+            doubleBusy = true
+        } else {
+            roll.exposed = frame
+            library.upsert(roll)
+        }
+        if camera.manualAdvance, settings.manualWind, first || !roll.isFinished { needsWind = true }
+
         // dopo lo scatto: l'istantanea esce, il motore trascina, oppure la pellicola avanza da sé
-        let tail: MechSound? = camera.type == "instant" ? .eject
+        let tail: MechSound? = first ? nil
+            : camera.type == "instant" ? .eject
             : !camera.manualAdvance ? .motor
             : !settings.manualWind ? (camera.type == "large-format" ? .sheet : .stroke)
             : nil
-        Feel.shared.shot(voice: camera.shutterVoice, seconds: reading.shutter, then: tail)
+        if long == nil {
+            shutterTick += 1
+            Feel.shared.shot(voice: camera.shutterVoice, seconds: reading.shutter, then: tail)
+        } else if let tail {
+            Feel.shared.play(tail, after: 0.3)
+        }
+        if withFlash {
+            Feel.shared.play(.flashPop)
+            flashReady = false
+            flashTurn += 1
+            let turn = flashTurn
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                guard let self, self.flashOn, self.flashTurn == turn else { return }
+                self.chargeFlash()
+            }
+        }
         developing += 1
 
         let detail = RecipeBuilder.crop(focal: lens.focal, format: format, portrait: true,
                                         source: SourceInfo(width: 3, height: 4, tanHalfLong: phone.tanHalfLong)).crop
         let zoom = 0.5 / Double(max(detail.z, detail.w))
-        let border = settings.border, stamp = settings.dateStamp, toPhotos = settings.saveToPhotos
-        let ei = roll.ei
         // con i rumori accesi parla la macchina, non il telefono (dove iOS lo permette)
         let quiet = settings.sounds
+        let blur = settings.lensBlur
+        let demo = phone.status == .demo
 
         Task {
             // se il telefono viene bloccato subito dopo lo scatto, lo sviluppo ha ancora qualche secondo per finire
             let pass = BackgroundPass("sviluppo")
             defer { pass.end() }
             do {
-                let photo = try await phone.capture(detail: zoom, quiet: quiet)
-                setup.uprightRotation = Double(photo.extraRotation)
+                let photo = long == nil ? try await phone.capture(detail: zoom, quiet: quiet, flash: withFlash)
+                                        : try await phone.endLongExposure()
+                var exposed = try await darkroom.expose(photo, focal: setup.lens.focal, format: setup.format)
+                if withFlash, demo { exposed.image = Darkroom.fakeFlash(exposed.image) }
+                if blur {
+                    exposed.image = await Defocus.apply(to: exposed.image, lens: setup.lens, format: setup.format,
+                                                        aperture: reading.aperture, over: exposed.geometry.over)
+                }
                 let date = Date()
-                let job = DevelopJob(photo: photo, setup: setup, frame: frame, date: date, aperture: reading.aperture,
-                                     shutter: reading.shutter, ei: ei, border: border, dateStamp: stamp)
-                let result = try await develop(job)
-                let id = UUID()
-                let folder = Library.folder(for: rollNow.id)
-                try FileManager.default.createDirectory(at: library.url(folder), withIntermediateDirectories: true)
-                let file = "\(folder)/\(String(format: "%02d", frame))-\(id.uuidString.prefix(8)).jpg"
-                let thumb = "\(folder)/\(String(format: "%02d", frame))-\(id.uuidString.prefix(8))-p.jpg"
-                try result.jpeg.write(to: library.url(file), options: .atomic)
-                try result.thumb.write(to: library.url(thumb), options: .atomic)
-                let shot = Shot(id: id, rollID: rollNow.id, frame: frame, date: date, cameraID: setup.camera.id,
-                                lensID: setup.lens.id, filmID: setup.film.id, formatID: setup.format.id,
-                                aperture: reading.aperture, shutter: reading.shutter, delta: reading.delta,
-                                filters: setup.filters.map(\.id), width: result.width, height: result.height,
-                                file: file, thumb: thumb)
-                library.add(shot)
-                lastPrint = UIImage(data: result.thumb)
-                if toPhotos { copyToPhotos(shot) }
+                if first {
+                    pendingDouble = PendingDouble(exposed: exposed, setup: setup, reading: reading, roll: rollNow, date: date, flash: withFlash)
+                    doublePending = true
+                    doubleBusy = false
+                    developing -= 1
+                    return
+                }
+                var delta = reading.delta
+                if let p = pending {
+                    // la luce delle due esposizioni si somma sul fotogramma
+                    let ga = pow(2, p.reading.delta), gb = pow(2, delta)
+                    let a = p.exposed.image, b = exposed.image
+                    let mixed = await Task.detached(priority: .userInitiated) { Darkroom.blend(a, b, weight: gb / (ga + gb)) }.value
+                    if let mixed {
+                        exposed = Exposed(image: mixed, geometry: p.exposed.geometry)
+                        delta = log2(ga + gb)
+                    }
+                }
+                setup.exposureDelta = delta
+                try await finish(exposed, setup: setup, reading: reading, delta: delta, roll: rollNow, frame: frame, date: date,
+                                 flash: withFlash || (pending?.flash ?? false), double: pending != nil)
             } catch {
+                doubleBusy = false
                 // lo scatto non è riuscito: la posa non va persa
-                if roll.id == rollNow.id, roll.exposed == frame {
+                if !first, roll.id == rollNow.id, roll.exposed == frame {
                     roll.exposed = frame - 1
                     library.upsert(roll)
                     needsWind = false
@@ -585,9 +953,91 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// Un tempo lungo scelto sulla ghiera non è una posa B: lì l'errore di esposizione è già quello letto.
+    private func bulbWasHeld(_ long: Double) -> Bool { openFor == nil && long > 0 }
+
+    /// La posa è sulla pellicola: si archivia il negativo e, se le fotografie si vogliono subito, la si stampa.
+    private func finish(_ exposed: Exposed, setup: ShotSetup, reading: ExposureReading, delta: Double, roll rollNow: Roll, frame: Int,
+                        date: Date, flash: Bool, double: Bool) async throws {
+        let id = UUID()
+        let folder = Library.folder(for: rollNow.id)
+        try FileManager.default.createDirectory(at: library.url(folder), withIntermediateDirectories: true)
+        let immediate = !settings.developWhenFinished || setup.film.category == .instant
+        let keep = settings.keepNegatives || !immediate
+        let negative = Negative(id: id, rollID: rollNow.id, frame: frame, date: date, cameraID: setup.camera.id, lensID: setup.lens.id,
+                                filmID: setup.film.id, formatID: setup.format.id, aperture: reading.aperture, shutter: reading.shutter,
+                                delta: delta, ei: rollNow.ei, expired: rollNow.expired, filters: setup.filters.map(\.id), leak: setup.leak,
+                                seed: setup.seed, geometry: exposed.geometry,
+                                file: "\(folder)/\(String(format: "%02d", frame))-\(id.uuidString.prefix(8))-n.heic",
+                                flash: flash ? true : nil, double: double ? true : nil)
+        if keep {
+            let image = exposed.image
+            let data = await Task.detached(priority: .userInitiated) { Darkroom.negativeData(image) }.value
+            guard let data else { throw DarkroomError.encode }
+            try data.write(to: library.url(negative.file), options: .atomic)
+            library.add(negative)
+        }
+        guard immediate else { return }
+        let development = library.roll(rollNow.id)?.development ?? rollNow.development
+        let shot = try await printFrame(negative, image: exposed.image, development: development, printStops: 0, border: settings.border,
+                                        replacing: nil, keepsNegative: keep)
+        refreshLastPrint()
+        if settings.saveToPhotos { copyToPhotos(shot) }
+    }
+
+    /// Sviluppa e stampa un negativo. Se `old` c'è, la nuova stampa prende il suo posto.
+    @discardableResult
+    private func printFrame(_ n: Negative, image: CGImage?, development: Development, printStops: Double, border: BorderStyle,
+                            replacing old: Shot?, keepsNegative: Bool = true) async throws -> Shot {
+        guard let cam = catalog.camera(n.cameraID), let lens = catalog.lens(n.lensID), let film = Films.get(n.filmID) else {
+            throw DarkroomError.lostNegative
+        }
+        let source: CGImage
+        if let image {
+            source = image
+        } else {
+            let url = library.url(n.file)
+            guard let loaded = await Task.detached(priority: .userInitiated, operation: { Darkroom.loadNegative(url) }).value else {
+                throw DarkroomError.lostNegative
+            }
+            source = loaded
+        }
+        var s = ShotSetup(camera: cam, lens: lens, film: film, format: Formats.get(n.formatID), aperture: n.aperture)
+        s.exposureDelta = n.delta
+        s.eiStops = log2(Double(n.ei) / Double(max(film.iso, 1)))
+        s.development = development
+        s.expired = n.expired
+        s.filters = n.filters.compactMap { Filters.get($0) }
+        s.leak = n.leak
+        s.seed = n.seed
+        s.uprightRotation = Double(n.geometry.rotation)
+        s.printStops = printStops
+        let job = PrintJob(image: source, geometry: n.geometry, setup: s, frame: n.frame, date: n.date, aperture: n.aperture,
+                           shutter: n.shutter, ei: n.ei, border: border, dateStamp: settings.dateStamp, flash: n.flash ?? false)
+        let result = try await develop(job)
+
+        let folder = Library.folder(for: n.rollID)
+        try FileManager.default.createDirectory(at: library.url(folder), withIntermediateDirectories: true)
+        let stem = "\(folder)/\(String(format: "%02d", n.frame))-\(UUID().uuidString.prefix(8))"
+        try result.jpeg.write(to: library.url(stem + ".jpg"), options: .atomic)
+        try result.thumb.write(to: library.url(stem + "-p.jpg"), options: .atomic)
+        var shot = Shot(id: old?.id ?? UUID(), rollID: n.rollID, frame: n.frame, date: n.date, cameraID: n.cameraID, lensID: n.lensID,
+                        filmID: n.filmID, formatID: n.formatID, aperture: n.aperture, shutter: n.shutter, delta: n.delta,
+                        filters: n.filters, width: result.width, height: result.height, file: stem + ".jpg", thumb: stem + "-p.jpg")
+        shot.negativeID = keepsNegative ? n.id : nil
+        shot.development = development
+        shot.ei = n.ei
+        shot.printStops = printStops == 0 ? nil : printStops
+        shot.border = border
+        shot.flash = n.flash
+        shot.double = n.double
+        if old != nil { library.replace(shot) } else { library.add(shot) }
+        return shot
+    }
+
     /// Sviluppa una posa. In secondo piano iOS toglie la scheda grafica: se lo sviluppo fallisce,
     /// si riprova una volta quando l'app è di nuovo davanti.
-    private func develop(_ job: DevelopJob) async throws -> DevelopedPhoto {
+    private func develop(_ job: PrintJob) async throws -> DevelopedPhoto {
         do {
             return try await darkroom.develop(job)
         } catch {
@@ -598,25 +1048,135 @@ final class AppState: ObservableObject {
         }
     }
 
+    // MARK: - Sviluppo del rullino
+
+    /// Sviluppa tutte le pose ancora latenti di un rullino, con le scelte di camera oscura che ha in questo momento.
+    /// Con l'attesa del laboratorio accesa, le fotografie si vedono solo all'ora del ritiro.
+    func developRoll(_ id: UUID) {
+        guard rollProgress[id] == nil, var r = library.roll(id) else { return }
+        let pending = library.latent(in: id)
+        guard !pending.isEmpty else { return }
+        let instant = Films.get(r.filmID)?.category == .instant
+        if settings.lab, !instant, r.labReadyAt == nil {
+            let ready = settings.labWait.ready()
+            r.labReadyAt = ready
+            r.labDelivered = false
+            LabDesk.schedule(roll: r, at: ready)
+        }
+        if r.developedAt == nil { r.developedAt = Date() }
+        library.upsert(r)
+        if r.id == roll.id { roll = r }
+        rollProgress[id] = 0
+        let development = r.development
+        let border = settings.border
+        Task {
+            let pass = BackgroundPass("sviluppo del rullino")
+            defer { pass.end() }
+            var done = 0
+            for n in pending {
+                do {
+                    try await printFrame(n, image: nil, development: development, printStops: 0, border: border, replacing: nil)
+                    if !settings.keepNegatives, let stored = library.negative(n.id) {
+                        // i negativi non si conservano: resta la stampa
+                        library.remove(stored)
+                    }
+                } catch {
+                    notice = error.localizedDescription
+                    break
+                }
+                done += 1
+                rollProgress[id] = Double(done) / Double(pending.count)
+            }
+            rollProgress[id] = nil
+            watchLab()
+            releaseToPhotos(roll: id)
+        }
+    }
+
+    /// Il rullino è dal laboratorio e non è ancora l'ora del ritiro.
+    func isAtLab(_ r: Roll) -> Bool {
+        guard settings.lab, let ready = r.labReadyAt else { return false }
+        return ready > Date()
+    }
+
+    /// Le fotografie che si possono già guardare.
+    var visibleShots: [Shot] {
+        let away = Set(library.rolls.filter { isAtLab($0) }.map(\.id))
+        return away.isEmpty ? library.shots : library.shots.filter { !away.contains($0.rollID) }
+    }
+
+    private func refreshLastPrint() {
+        lastPrint = visibleShots.last.flatMap { library.thumbnail($0) }
+    }
+
+    /// Tiene d'occhio l'ora del prossimo ritiro, e consegna ciò che è già pronto.
+    func watchLab() {
+        labTask?.cancel()
+        labTask = nil
+        var delivered = 0
+        for r in library.rolls where r.labReadyAt != nil && r.labDelivered != true && !isAtLab(r) && rollProgress[r.id] == nil {
+            var done = r
+            done.labDelivered = true
+            library.upsert(done)
+            if done.id == roll.id { roll = done }
+            releaseToPhotos(roll: r.id)
+            if settings.lab { delivered += 1 }
+        }
+        refreshLastPrint()
+        if delivered > 0 { notice = "Il laboratorio ha consegnato le fotografie." }
+        guard settings.lab, let next = library.rolls.compactMap(\.labReadyAt).filter({ $0 > Date() }).min() else { return }
+        labTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(max(1, next.timeIntervalSinceNow + 0.5) * 1_000_000_000))
+            guard let self, !Task.isCancelled else { return }
+            self.objectWillChange.send()
+            self.watchLab()
+        }
+    }
+
+    /// Riprende quello che era rimasto a metà: sviluppi interrotti, rullini riavvolti e mai sviluppati.
+    func resumeDevelopment() {
+        for id in library.rollsWithLatent {
+            guard let r = library.roll(id) else { continue }
+            if !settings.developWhenFinished || r.developedAt != nil || r.finishedAt != nil { developRoll(id) }
+        }
+        watchLab()
+    }
+
+    /// Ristampa una fotografia dal suo negativo: altra carta, altro viraggio, più chiara o più scura.
+    func reprint(_ shot: Shot, grade: Int, toning: Toning, printStops: Double, border: BorderStyle) async -> Bool {
+        guard let id = shot.negativeID, let n = library.negative(id) else {
+            notice = DarkroomError.lostNegative.errorDescription
+            return false
+        }
+        var dev = shot.development ?? library.roll(shot.rollID)?.development ?? Development()
+        dev.paperGrade = grade
+        dev.toning = toning
+        developing += 1
+        defer { developing -= 1 }
+        do {
+            try await printFrame(n, image: nil, development: dev, printStops: printStops, border: border, replacing: shot)
+            refreshLastPrint()
+            return true
+        } catch {
+            notice = error.localizedDescription
+            return false
+        }
+    }
+
     // MARK: - Foto del telefono
 
-    /// Copia in Foto la posa appena sviluppata, se le Note lo chiedono.
+    /// Copia in Foto la posa appena stampata.
     private func copyToPhotos(_ shot: Shot) {
         guard settings.saveToPhotos else { return }
-        if settings.developWhenFinished {
-            releaseToPhotos(roll: shot.rollID)
-            return
-        }
         Task {
             guard let data = try? Data(contentsOf: library.url(shot.file)) else { return }
             if let problem = await PhotoSaver.save(data) { notice = problem } else { library.markInPhotos(shot.id) }
         }
     }
 
-    /// Con «sviluppa a rullino finito» le pose arrivano in Foto tutte insieme, quando il rullino è finito o riavvolto.
+    /// Le pose di un rullino sviluppato tutto insieme arrivano in Foto quando si possono guardare.
     private func releaseToPhotos(roll id: UUID) {
-        guard settings.saveToPhotos, settings.developWhenFinished, !releasing.contains(id),
-              let r = library.roll(id), r.isFinished || r.finishedAt != nil else { return }
+        guard settings.saveToPhotos, !releasing.contains(id), let r = library.roll(id), !isAtLab(r) else { return }
         releasing.insert(id)
         Task {
             defer { releasing.remove(id) }
@@ -634,6 +1194,6 @@ final class AppState: ObservableObject {
     /// Butta via una fotografia e aggiorna il provino che spunta dal dorso.
     func delete(_ shot: Shot) {
         library.delete(shot)
-        lastPrint = library.shots.last.flatMap { library.thumbnail($0) }
+        refreshLastPrint()
     }
 }
