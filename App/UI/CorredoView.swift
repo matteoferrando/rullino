@@ -588,7 +588,7 @@ private struct FilmsPage: View {
                     Text(verbatim: Names.film(f) + "\u{00A0}")
                         .font(.poster(20)).foregroundStyle(Ink.print)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("ISO \(f.iso) · \(f.process) · \(f.types.map { Names.filmType($0) }.joined(separator: ", "))")
+                    Text("ISO \(f.iso) · \(Names.process(f.process)) · \(f.types.map { Names.filmType($0) }.joined(separator: ", "))")
                         .font(.futura(11)).foregroundStyle(Ink.printSoft)
                         .fixedSize(horizontal: false, vertical: true)
                     if f.discontinued {
@@ -1302,7 +1302,7 @@ private struct CloudStatus: View {
         case .unavailable: return tr("iCloud non è disponibile: controlla in Impostazioni di aver fatto l'accesso e che iCloud Drive sia acceso. Finché non lo è, le fotografie restano solo sul telefono.")
         case .idle: return tr("Copia su iCloud accesa.")
         case .working: return tr("Sto copiando su iCloud…")
-        case .done(let date): return tr("Ultima copia: %@.", date.formatted(date: .abbreviated, time: .shortened))
+        case .done(let date): return tr("Ultima copia: %@.", date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Lingua.locale)))
         case .failed(let why): return tr("L'ultima copia non è riuscita: %@", why)
         }
     }

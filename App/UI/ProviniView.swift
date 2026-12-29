@@ -187,7 +187,7 @@ private struct RollSheet: View {
 
     private func label(film: FilmStock?) -> some View {
         let camera = state.catalog.camera(roll.cameraID)
-        let day = roll.loadedAt.formatted(.dateTime.day().month(.abbreviated).year())
+        let day = roll.loadedAt.formatted(.dateTime.day().month(.abbreviated).year().locale(Lingua.locale))
         let count = shots.count + latent.count
         var notes = [count == 1 ? tr("1 posa") : tr("%@ pose", "\(count)"), "EI \(roll.ei)"]
         if let film, let dev = Developers.resolve(roll.development, film: film) {
@@ -258,11 +258,11 @@ private struct RollSheet: View {
 
     /// «oggi alle 18:30», «domani alle 9:00».
     static func when(_ date: Date) -> String {
-        let time = date.formatted(date: .omitted, time: .shortened)
+        let time = date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: Lingua.locale))
         let cal = Calendar.current
         if cal.isDateInToday(date) { return tr("oggi alle %@", time) }
         if cal.isDateInTomorrow(date) { return tr("domani alle %@", time) }
-        return date.formatted(.dateTime.day().month(.abbreviated).hour().minute())
+        return date.formatted(.dateTime.day().month(.abbreviated).hour().minute().locale(Lingua.locale))
     }
 
     private func rows(_ all: [Frame], instant: Bool) -> [[Frame]] {
@@ -475,7 +475,7 @@ struct PhotoViewer: View {
         if shot.flash == true { line3.append(tr("flash")) }
         if shot.double == true { line3.append(tr("doppia esposizione")) }
         if !filters.isEmpty { line3.append(filters.joined(separator: " + ")) }
-        line3.append(shot.date.formatted(.dateTime.day().month(.abbreviated).year().hour().minute()))
+        line3.append(shot.date.formatted(.dateTime.day().month(.abbreviated).year().hour().minute().locale(Lingua.locale)))
         let gear = [camera.map { Names.camera($0) }, lens.map { Names.lens($0) }].compactMap { $0 }.joined(separator: " · ")
         return [gear, "\(film.map { Names.film($0) } ?? "")  —  \(line2)", line3.joined(separator: " · ")]
     }

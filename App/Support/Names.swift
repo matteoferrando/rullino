@@ -220,6 +220,19 @@ enum Names {
         return [filmBrand(f), filmName(f)].filter { !$0.isEmpty }.joined(separator: " ")
     }
 
+    /// Il trattamento che vuole la pellicola. Le sigle sono nomi dati da una marca: coi nomi descrittivi
+    /// si dice a parole, con le stesse parole del bagno che le corrisponde.
+    static func process(_ p: String) -> String {
+        guard plain else { return p }
+        switch p.replacingOccurrences(of: "\u{2011}", with: "-") {
+        case "C-41": return tr("Cromogeno negativo")
+        case "E-6": return tr("Invertibile")
+        case "ECN-2": return tr("Cinematografico")
+        case "K-14": return tr("Invertibile, colori nel bagno")
+        default: return p
+        }
+    }
+
     // MARK: Bagni di sviluppo
 
     static func developer(_ d: Developer) -> String {

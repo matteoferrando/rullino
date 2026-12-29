@@ -11,6 +11,15 @@ enum Lingua {
         return !(Locale.preferredLanguages.first ?? "it").lowercased().hasPrefix("it")
     }()
 
+    /// Date e ore si scrivono nella lingua dell'app, non in quella del telefono: un telefono in tedesco vede l'app
+    /// in inglese, e deve leggere «29 Dec», non «29. Dez.». Gli usi del paese (24 ore, ordine del giorno) restano i suoi.
+    static let locale: Locale = {
+        let code = english ? "en" : "it"
+        let own = Locale.current
+        if own.language.languageCode?.identifier == code { return own }
+        return Locale(identifier: code + "_" + (own.region?.identifier ?? (english ? "US" : "IT")))
+    }()
+
     private static let table: [String: String] = {
         guard let url = Bundle.main.url(forResource: "en", withExtension: "json"), let data = try? Data(contentsOf: url),
               let t = try? JSONDecoder().decode([String: String].self, from: data) else { return [:] }

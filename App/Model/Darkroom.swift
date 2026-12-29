@@ -250,6 +250,8 @@ actor Darkroom {
         guard let dest = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
         let s = job.setup
         let stamp = DateFormatter()
+        // senza questo, un telefono con l'orologio a 12 ore o un altro calendario scrive nel file una data che nessuno rilegge
+        stamp.locale = Locale(identifier: "en_US_POSIX")
         stamp.dateFormat = "yyyy:MM:dd HH:mm:ss"
         var notes = [Names.film(s.film), "EI \(job.ei)"]
         if let dev = Developers.resolve(s.development, film: s.film) {
