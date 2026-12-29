@@ -8,6 +8,8 @@ import UniformTypeIdentifiers
 struct Exposed {
     var image: CGImage
     var geometry: NegativeGeometry
+    /// Le distanze misurate dal telefono per questa zona dello scatto, se le ha misurate.
+    var depth: DepthMap? = nil
 }
 
 /// Tutto quello che serve per sviluppare e stampare un negativo.
@@ -104,8 +106,10 @@ actor Darkroom {
         let region = image.cropping(to: rect) ?? image
         let over: [Float] = [Float((cx - x0) / (x1 - x0)), Float((cy - y0) / (y1 - y0)),
                              Float(hx / (x1 - x0)), Float(hy / (y1 - y0))]
+        let depth = photo.depth?.cropped(to: CGRect(x: rect.minX / iw, y: rect.minY / ih, width: rect.width / iw, height: rect.height / ih))
         return Exposed(image: region, geometry: NegativeGeometry(srcW: srcW, srcH: srcH, tanHalfLong: photo.tanHalfLong, over: over,
-                                                                 outW: outW, outH: outH, rotation: photo.extraRotation))
+                                                                 outW: outW, outH: outH, rotation: photo.extraRotation),
+                       depth: depth)
     }
 
     /// Dal negativo alla fotografia: bagno, stampa, cornice.
@@ -322,15 +326,19 @@ final class BackgroundPass {
     private var id = UIBackgroundTaskIdentifier.invalid
 
     init(_ name: String) {
+        #if !RULLINO_ESTENSIONE
         id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
             // il tempo è scaduto: va restituito, altrimenti iOS chiude l'app
             Task { @MainActor in self?.end() }
         }
+        #endif
     }
 
     func end() {
         guard id != .invalid else { return }
+        #if !RULLINO_ESTENSIONE
         UIApplication.shared.endBackgroundTask(id)
+        #endif
         id = .invalid
     }
 }

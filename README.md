@@ -19,8 +19,9 @@ Gratuita, tutta e per sempre: niente acquisti, niente abbonamenti, niente pubbli
 - **Il negativo**: ogni posa resta in archivio com'è uscita dall'ottica. Il rullino si può sviluppare tutto insieme alla fine, scegliendo allora il bagno, e una fotografia si può ristampare con un'altra carta, un altro viraggio, più chiara o più scura.
 - **La camera oscura**: rivelatore, tiraggio in più o in meno, sviluppo incrociato, salto della sbianca, gradazione della carta, viraggi.
 - **Il laboratorio**, se lo vuoi: il rullino finito torna dopo dieci minuti, un'ora o la mattina dopo, con un avviso. Spento, le fotografie le hai subito.
-- **Lo scatto**: flash sulle macchine che l'avevano (col loro tempo di sincro), autoscatto, doppia esposizione, posa B e tempi lunghi con il mosso vero. Si scatta anche con i tasti del volume.
-- **Lo sfocato**: lo sfondo si sfoca quanto lo sfocherebbe quell'ottica a quel diaframma su quel formato.
+- **Lo scatto**: flash incorporato sulle macchine che l'avevano, lampeggiatore sulla slitta o sulla presa sincro di tutte le altre che ne avevano una (ognuna col suo tempo di sincro: 1/250 una reflex anni Ottanta, 1/50 una telemetro a tendina di tela, tutti i tempi un otturatore centrale), autoscatto, doppia esposizione, posa B e tempi lunghi con il mosso vero. Si scatta anche con i tasti del volume.
+- **Lo sfocato**: lo sfondo si sfoca quanto lo sfocherebbe quell'ottica a quel diaframma su quel formato. Sugli iPhone col LiDAR le distanze sono misurate: lo sfocato cresce con la distanza dal piano a fuoco, davanti e dietro, e il fuoco sta dove tocchi il mirino. Sugli altri si riconosce il soggetto.
+- **La schermata di blocco**: da iOS 18 la macchina si apre anche a telefono bloccato, dal comando sulla schermata di blocco, dal Centro di Controllo, dal tasto Azione o dal Controllo fotocamera. C'è la macchina col corredo lasciato nell'app; le pose restano latenti e l'app le ritira e le sviluppa quando la riapri.
 - **La meccanica**: leva di carica, rotella, châssis per le lastre, contapose, rumori di otturatore e motore, vibrazioni. Le macchine col motore avanzano da sole, le usa e getta hanno la loro pellicola e 27 pose.
 - **I provini**: ogni rullino resta in archivio come foglio di provini a contatto, che si può condividere come immagine; ogni fotografia si può mandare anche con la scheda dei dati di scatto.
 - **La copia su iCloud**: fotografie, negativi e archivio vengono copiati nella cartella dell'app sul tuo iCloud Drive. La copia nella libreria Foto resta spenta finché non la accendi.
@@ -39,7 +40,10 @@ App nativa: SwiftUI per l'interfaccia, AVFoundation per la ripresa, Metal per il
 | `App/Camera` | Fotocamera del telefono e mirino |
 | `App/Model` | Stato dell'app, archivio dei rullini e dei negativi, camera oscura, corredi, copia su iCloud |
 | `App/UI` | Schermata di ripresa, corredo, provini |
-| `App/Support` | Lingua (`en.json`), nomi, laboratorio, autotest, schermate |
+| `App/Support` | Lingua (`en.json`), nomi, laboratorio, schermata di blocco, autotest, schermate |
+| `Estensioni/Scatto` | L'estensione che porta la macchina sulla schermata di blocco (riusa il codice di `App/`) |
+| `Estensioni/Comandi` | Il comando per schermata di blocco, Centro di Controllo e tasto Azione |
+| `Estensioni/Comune` | Il comando condiviso fra app ed estensioni |
 | `Tools/render` | Lo stesso motore da riga di comando, per provare una resa su un file |
 
 ## Compilare
@@ -56,7 +60,9 @@ La build di prova per Mac (Catalyst, configurazione Debug) sa fotografare da sol
 
 La stessa build sa anche provarsi da sola: avviata con `RULLINO_SELFTEST=<file>` e `RULLINO_DEMO_IMAGE=<immagine>` passa in rassegna tutto il catalogo (ogni fotocamera con ogni sua ottica, ogni pellicola con i suoi sviluppi, ogni filtro, ogni modo di esposizione), scatta una fotografia vera con ogni macchina, finisce e sviluppa un rullino, ristampa, prova i corredi e i nomi, e scrive nel file che cosa non torna.
 
-Altre variabili della build di prova: `RULLINO_LANG=en` per l'inglese (alla fine elenca anche le scritte rimaste senza traduzione), `RULLINO_NEUTRAL=1` per i nomi descrittivi, `RULLINO_SNAPSHOT_SIZE=375x667` per un telefono piccolo.
+Altre variabili della build di prova: `RULLINO_LANG=en` per l'inglese (alla fine elenca anche le scritte rimaste senza traduzione), `RULLINO_NEUTRAL=1` per i nomi descrittivi, `RULLINO_SNAPSHOT_SIZE=375x667` per un telefono piccolo, `RULLINO_DEMO_DEPTH=1` per una mappa di distanze finta (lo sfocato misurato senza LiDAR), `RULLINO_LOCKED=<cartella>` per la macchina com'è sulla schermata di blocco.
+
+Il progetto ha tre bersagli: l'app, l'estensione di scatto (`app.rullino.pellicola.scatto`) e l'estensione dei comandi (`app.rullino.pellicola.comandi`). Le due estensioni chiedono iOS 18 e non entrano nella build per Mac. Compilando con un altro identificativo vanno cambiati tutti e tre.
 
 L'impostazione di compilazione `RULLINO_NOMI_NEUTRI=YES` produce un'app che non mostra nessuna marca, in nessun punto.
 
@@ -64,7 +70,7 @@ La copia su iCloud chiede il contenitore `iCloud.app.rullino.pellicola`: compila
 
 ## Quello che non è
 
-Le rese sono ricostruzioni tarate a mano, non misure di laboratorio; i tempi di sviluppo sono indicativi. Lo sfocato dello sfondo si ricostruisce riconoscendo il soggetto, non misurando le distanze: ogni tanto sbaglia un bordo. Il mosso c'è solo dal secondo in su e in posa B. Il flash è quello del telefono, e solo sulle macchine che ne avevano uno. Il «negativo» è la posa com'è uscita dall'ottica, prima dello sviluppo: non un file grezzo del sensore. Anche i rumori sono ricostruiti, non registrati dalle macchine vere.
+Le rese sono ricostruzioni tarate a mano, non misure di laboratorio; i tempi di sviluppo sono indicativi. Lo sfocato dello sfondo è ricostruito: dalle distanze misurate dove c'è il LiDAR (che oltre i cinque metri circa non arriva), riconoscendo il soggetto altrove, e ogni tanto sbaglia un bordo. Il mosso c'è solo dal secondo in su e in posa B. Il flash è sempre quello del telefono, anche quando sulla macchina figura un lampeggiatore a slitta, e solo sulle macchine che avevano un flash o un contatto per montarne uno. Sulla schermata di blocco c'è soltanto la macchina: corredo, provini e cambio del rullino restano nell'app. Sfocato misurato e schermata di blocco sono provati con dati finti sul Mac, non ancora su un telefono. Il «negativo» è la posa com'è uscita dall'ottica, prima dello sviluppo: non un file grezzo del sensore. Anche i rumori sono ricostruiti, non registrati dalle macchine vere.
 
 ## Marchi e immagini
 

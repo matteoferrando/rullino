@@ -34,7 +34,7 @@ struct CameraScreen: View {
         .background(Ink.body.ignoresSafeArea())
         .background {
             // i tasti del volume e il Controllo Fotocamera scattano solo con la macchina in mano, non dentro il corredo
-            if state.openBag == nil, !state.showProvini, !state.showGuide, !state.showKits {
+            if state.openBag == nil, !state.showProvini, !state.showGuide, !state.showKits, state.lockedPrompt == nil {
                 HardwareShutter(down: { state.shutterDown() }, up: { state.shutterUp() }).frame(width: 1, height: 1).accessibilityHidden(true)
             }
         }
@@ -67,6 +67,7 @@ struct CameraScreen: View {
         }
         .paperSheet(isPresented: $state.showKits) { KitsSheet(welcome: true).environmentObject(state) }
         .overlay(alignment: .top) { NoticeStrip() }
+        .overlay { LockedCard() }
         .overlay(alignment: .top) { ExposureClock() }
         .overlayPreferenceValue(GuideKey.self) { anchors in
             if state.showGuide {
@@ -132,7 +133,7 @@ private struct AccessoryRow: View {
 
     var body: some View {
         let cam = state.camera
-        let flash = cam.flash, timer = cam.hasSelfTimer, double = cam.allowsDouble
+        let flash = cam.canFlash, timer = cam.hasSelfTimer, double = cam.allowsDouble
         if flash || timer || double {
             HStack(spacing: 0) {
                 if flash {
@@ -199,6 +200,47 @@ private struct BagSheet: ViewModifier {
     }
 }
 
+/// Sulla schermata di blocco c'è la macchina e basta: per tutto il resto, un cartellino manda all'app.
+struct LockedCard: View {
+    @EnvironmentObject private var state: AppState
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            if let text = state.lockedPrompt {
+                Color.black.opacity(0.5).ignoresSafeArea()
+                    .onTapGesture { withAnimation { state.lockedPrompt = nil } }
+                    .transition(.opacity)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(verbatim: text)
+                        .font(.typed(14)).foregroundStyle(Ink.print).lineSpacing(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 16) {
+                        Button { state.openInApp() } label: {
+                            Text("APRI RULLINO").font(.futura(13, bold: true)).tracking(1)
+                                .padding(.horizontal, 14).padding(.vertical, 9)
+                                .background(Ink.orange).foregroundStyle(.black)
+                        }
+                        Button { withAnimation { state.lockedPrompt = nil } } label: {
+                            Text("Resta qui").font(.typed(13)).underline().foregroundStyle(Ink.print)
+                                .padding(.vertical, 9).contentShape(Rectangle())
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(16)
+                .frame(maxWidth: 310, alignment: .leading)
+                .background(Ink.paper)
+                .rotationEffect(.degrees(-1))
+                .shadow(color: .black.opacity(0.55), radius: 8, y: 4)
+                .padding(.top, 96)
+                .padding(.horizontal, 24)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(duration: 0.3), value: state.lockedPrompt)
+    }
+}
+
 /// Avviso battuto a macchina su una striscia di carta.
 struct NoticeStrip: View {
     @EnvironmentObject private var state: AppState
@@ -214,6 +256,8 @@ struct NoticeStrip: View {
                     .background(Ink.paper)
                     .rotationEffect(.degrees(-1.2))
                     .shadow(color: .black.opacity(0.5), radius: 5, y: 3)
+                    // un avviso lungo non deve toccare i bordi del telefono
+                    .padding(.horizontal, 12)
                     .padding(.top, 70)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .task(id: text) {
@@ -551,8 +595,14 @@ private struct FinderHousing: View {
             Text("Rullino non ha il permesso di usare la fotocamera.\nAprilo da Impostazioni › Rullino › Fotocamera.")
                 .font(.typed(13))
                 .multilineTextAlignment(.center)
-            Button("Apri Impostazioni") {
+            Button(state.isLocked ? "Apri Rullino" : "Apri Impostazioni") {
+                if state.isLocked {
+                    state.openInApp()
+                    return
+                }
+                #if !RULLINO_ESTENSIONE
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                #endif
             }
             .font(.futura(13, bold: true))
             .padding(.horizontal, 14).padding(.vertical, 8)

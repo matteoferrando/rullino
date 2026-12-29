@@ -103,13 +103,39 @@ extension Camera {
                                                      "instax-mini-90", "instax-square-sq6", "lomo-instant-automat"]
 
     /// Il tempo più rapido che il flash riesce a sincronizzare: le tendine sul piano focale non vanno oltre.
+    /// Gli otturatori centrali (e quello rotante della Pen F) sincronizzano a tutti i tempi.
     var flashSync: Double? {
+        if let known = Self.syncDenominator[id] { return known > 0 ? 1.0 / known : nil }
         switch shutter.kind {
         case "focal-metal": return 1.0 / 125
         case "focal-cloth": return 1.0 / 60
         default: return nil
         }
     }
+
+    /// Il tempo di sincro delle macchine che non seguono la regola generale (0 = a tutti i tempi).
+    private static let syncDenominator: [String: Double] = [
+        "nikon-fm2": 250, "nikon-fe2": 250, "nikon-fm3a": 250, "nikon-f100": 250, "nikon-f6": 250, "canon-t90": 250,
+        "canon-eos-1v": 250, "contax-s2": 250, "contax-g2": 200,
+        "nikon-f2": 80, "nikon-f3": 80, "pentax-lx": 75, "minolta-xd-7": 100, "leica-r6": 100, "leicaflex-sl": 100,
+        "nikon-f": 60, "canon-f-1": 60, "contax-rts-ii": 60, "canon-p": 60, "canon-7": 60, "pentax-645n": 60,
+        "leica-iiif": 50, "leica-m3": 50, "leica-m2": 50, "leica-m4": 50, "leica-m6": 50, "leica-mp": 50, "leica-m7": 50,
+        "contax-iia": 50,
+        "zorki-4": 30, "fed-2": 30, "zenit-e": 30, "pentax-67": 30, "kiev-88": 30, "pentacon-six-tl": 30, "rolleiflex-sl66": 30,
+        "kiev-4": 25,
+        "olympus-pen-f": 0, "graflex-speed-graphic": 0,
+    ]
+
+    /// Non ha un flash suo, ma un lampeggiatore ci si monta: slitta a contatto caldo, presa sincro o attacco per i cubi.
+    /// Restano fuori le macchine senza contatto (anteguerra, panoramiche a obiettivo rotante) e quelle sigillate.
+    var takesFlash: Bool {
+        !flash && type != "disposable" && !Self.noSync.contains(id)
+    }
+
+    private static let noSync: Set<String> = ["zeiss-super-ikonta-532-16", "diana-baby-110", "widelux-f7", "horizon-202"]
+
+    /// Si può accendere un flash, suo o montato.
+    var canFlash: Bool { flash || takesFlash }
 
     /// La pellicola avanza con una rotella da far girare col pollice, non con una leva.
     var hasThumbWheel: Bool { ["disposable", "toy", "pocket"].contains(type) || Self.wheels.contains(id) }
@@ -149,7 +175,7 @@ final class AppState: ObservableObject {
 
     @Published private(set) var camera: Camera
     @Published private(set) var lens: Lens
-    @Published private(set) var roll: Roll
+    @Published private(set) var roll: Roll { didSet { if roll != oldValue { leaveKit() } } }
     @Published var aperture: Double { didSet { saved.aperture = aperture } }
     @Published var shutter: Double { didSet { saved.shutter = shutter } }
     /// Il modo di esposizione scelto su ciascuna fotocamera (lettera P, A, S o M).
@@ -158,6 +184,8 @@ final class AppState: ObservableObject {
     @Published private(set) var filterIDs: [String]
     @Published var settings = Settings.load() {
         didSet {
+            guard !settingUp, locked == nil else { return }
+            leaveKit()
             // l'attesa del laboratorio riguarda un rullino intero: va insieme allo sviluppo a rullino finito
             if settings.lab, !settings.developWhenFinished {
                 if oldValue.developWhenFinished { settings.lab = false } else { settings.developWhenFinished = true }
@@ -177,6 +205,7 @@ final class AppState: ObservableObject {
                 watchLab()
             }
             if settings.cloudBackup != oldValue.cloudBackup { backup.set(enabled: settings.cloudBackup) }
+            if settings.lensBlur != oldValue.lensBlur || settings.measuredBlur != oldValue.measuredBlur { syncDepth() }
         }
     }
     /// Luminosità della scena, EV a ISO 100.
@@ -209,10 +238,30 @@ final class AppState: ObservableObject {
     @Published private(set) var shutterTick = 0
     /// Cambia quando si preme lo scatto senza aver caricato l'otturatore.
     @Published private(set) var windNudge = 0
-    @Published var rollFinishedPrompt = false
+    @Published var rollFinishedPrompt = false {
+        didSet {
+            guard locked != nil, rollFinishedPrompt else { return }
+            rollFinishedPrompt = false
+            lockedPrompt = tr("Rullino finito: hai scattato tutte le %@ pose. Per caricarne un altro apri Rullino.", "\(roll.frames)")
+        }
+    }
     /// Sezione del corredo aperta, se c'è.
-    @Published var openBag: BagTab?
-    @Published var showProvini = false
+    @Published var openBag: BagTab? {
+        didSet {
+            guard locked != nil, openBag != nil else { return }
+            openBag = nil
+            askForApp()
+        }
+    }
+    @Published var showProvini = false {
+        didSet {
+            guard locked != nil, showProvini else { return }
+            showProvini = false
+            askForApp()
+        }
+    }
+    /// Sulla schermata di blocco: il cartellino che propone di aprire l'app.
+    @Published var lockedPrompt: String?
     /// Il libretto d'istruzioni sopra la fotocamera: compare al primo avvio.
     @Published var showGuide = false
     #if DEBUG
@@ -237,6 +286,31 @@ final class AppState: ObservableObject {
     }
     private var saved: Saved { didSet { persistSaved() } }
     private static let savedKey = "corredo.v1"
+
+    /// La macchina aperta dalla schermata di blocco: lavora in una cartella sua, non apre il corredo
+    /// e lascia le pose latenti, perché sia l'app a ritirarle e svilupparle.
+    struct Locked {
+        /// Dove finiscono le pose (la sola cartella in cui iOS lascia scrivere l'estensione).
+        var folder: URL
+        /// Il corredo com'era nell'app (vedi `kitForLockScreen`).
+        var kit: Data?
+        /// Porta nell'app vera: iOS chiede prima di sbloccare il telefono.
+        var openApp: () -> Void = {}
+        /// Lascia all'app il corredo aggiornato: il contapose, soprattutto.
+        var leave: (Data) -> Void = { _ in }
+    }
+    let locked: Locked?
+    var isLocked: Bool { locked != nil }
+
+    /// Quello che passa fra l'app e la macchina sulla schermata di blocco.
+    private struct LockedKit: Codable {
+        var saved: Saved
+        var roll: Roll
+        var settings: Settings
+    }
+    private var kitTask: Task<Void, Never>?
+    /// Mentre si prepara la macchina le preferenze si posano e basta, senza conseguenze.
+    private var settingUp = false
     private var bag = Set<AnyCancellable>()
     /// Rullini le cui pose stanno andando in Foto in questo momento.
     private var releasing = Set<UUID>()
@@ -259,19 +333,28 @@ final class AppState: ObservableObject {
     private var pendingDouble: PendingDouble?
     let backup = CloudBackup()
 
-    init() {
+    init(locked: Locked? = nil) {
+        self.locked = locked
         let cat = Catalog.shared
-        let library = Library()
+        let library = Library(root: locked?.folder)
         self.library = library
         var s = Saved()
-        if let data = UserDefaults.standard.data(forKey: Self.savedKey), let d = try? JSONDecoder().decode(Saved.self, from: data) {
+        var carried: LockedKit?
+        if let locked {
+            carried = locked.kit.flatMap { try? JSONDecoder().decode(LockedKit.self, from: $0) }
+            if let carried { s = carried.saved }
+        } else if let data = UserDefaults.standard.data(forKey: Self.savedKey), let d = try? JSONDecoder().decode(Saved.self, from: data) {
             s = d
         }
         let cam = cat.camera(s.cameraID) ?? cat.camera("nikon-fm2") ?? cat.cameras[0]
         let ln = s.lensByCamera[cam.id].flatMap { cat.lens($0) }.flatMap { l in cat.lenses(for: cam).contains(l) ? l : nil }
             ?? cat.defaultLens(for: cam) ?? cat.lenses[0]
         var r: Roll
-        if let id = s.rollByCamera[cam.id], let existing = library.roll(id), existing.cameraID == cam.id,
+        if let carried, carried.roll.cameraID == cam.id {
+            // il rullino è quello lasciato in macchina dall'app, col suo contapose
+            r = carried.roll
+            if let mine = library.roll(r.id) { r.exposed = max(r.exposed, mine.exposed) }
+        } else if let id = s.rollByCamera[cam.id], let existing = library.roll(id), existing.cameraID == cam.id,
            Self.stillFits(existing, cam, cat) {
             r = existing
         } else {
@@ -291,6 +374,11 @@ final class AppState: ObservableObject {
         saved = s
         let renderer = (try? FilmEngine()).map { PreviewRenderer(engine: $0) }
         self.renderer = renderer
+        if let carried {
+            settingUp = true
+            settings = carried.settings
+            settingUp = false
+        }
 
         library.upsert(r)
         lastPrint = visibleShots.last.flatMap { library.thumbnail($0) }
@@ -322,6 +410,8 @@ final class AppState: ObservableObject {
         LabDesk.muted = Snapshots.active || ProcessInfo.processInfo.environment["RULLINO_SELFTEST"] != nil
         #endif
         Feel.shared.warmUp()
+        // sulla schermata di blocco c'è la macchina e basta: niente libretto, niente backup, niente camera oscura
+        guard locked == nil else { return }
         #if DEBUG
         showGuide = !Snapshots.active && !UserDefaults.standard.bool(forKey: Self.guideKey)
         #else
@@ -330,7 +420,9 @@ final class AppState: ObservableObject {
         // il rullino appena caricato va ricordato subito, anche se non si tocca nessuna ghiera
         persistSaved()
         backup.attach(library, enabled: settings.cloudBackup)
+        collectLocked()
         Task { [weak self] in self?.resumeDevelopment() }
+        LockScreen.watch { [weak self] in self?.collectLocked() }
     }
 
     private static let guideKey = "libretto.visto"
@@ -350,7 +442,106 @@ final class AppState: ObservableObject {
     }
 
     private func persistSaved() {
+        leaveKit()
+        guard locked == nil else { return }
         if let data = try? JSONEncoder().encode(saved) { UserDefaults.standard.set(data, forKey: Self.savedKey) }
+    }
+
+    // MARK: - Schermata di blocco
+
+    /// Il corredo com'è adesso, da lasciare alla macchina sulla schermata di blocco.
+    func kitForLockScreen() -> Data? {
+        try? JSONEncoder().encode(LockedKit(saved: saved, roll: roll, settings: settings))
+    }
+
+    /// Lascia il corredo dove l'altra metà (l'estensione, o l'app al ritorno) lo ritrova.
+    private func leaveKit() {
+        kitTask?.cancel()
+        // sulla schermata di blocco il telefono può spegnersi da un momento all'altro: lì si scrive subito
+        let wait: UInt64 = locked == nil ? 400_000_000 : 0
+        kitTask = Task { [weak self] in
+            if wait > 0 { try? await Task.sleep(nanoseconds: wait) }
+            guard let self, !Task.isCancelled, let data = self.kitForLockScreen() else { return }
+            if let locked = self.locked { locked.leave(data) } else { LockScreen.leave(data) }
+        }
+    }
+
+    private func askForApp() {
+        lockedPrompt = tr("Qui c'è la macchina così come l'hai lasciata. Per cambiare corredo o guardare i provini apri Rullino.")
+    }
+
+    /// Dalla schermata di blocco all'app vera.
+    func openInApp() {
+        lockedPrompt = nil
+        guard let locked else { return }
+        Task { [weak self] in
+            // l'ultima posa deve essere al sicuro prima di passare la mano
+            for _ in 0..<40 where (self?.developing ?? 0) > 0 { try? await Task.sleep(nanoseconds: 100_000_000) }
+            locked.openApp()
+        }
+    }
+
+    /// Guarda se la macchina sulla schermata di blocco ha lasciato delle pose, e le ritira.
+    func collectLocked() {
+        guard locked == nil else { return }
+        for folder in LockScreen.waiting() {
+            if absorb(sessionAt: folder) != nil { LockScreen.clear(folder) }
+        }
+    }
+
+    /// Ritira le pose scattate dalla schermata di blocco: i negativi entrano in archivio, il contapose va avanti,
+    /// e lo sviluppo segue le regole di sempre.
+    /// - Returns: quante pose sono entrate; nil se l'elenco di quella cartella c'è ma non si legge (e allora non la si tocca).
+    @discardableResult
+    func absorb(sessionAt folder: URL) -> Int? {
+        let fm = FileManager.default
+        let list = folder.appendingPathComponent("archivio.json")
+        guard fm.fileExists(atPath: list.path) else { return 0 }
+        guard let data = try? Data(contentsOf: list), let index = try? JSONDecoder().decode(Library.Index.self, from: data) else { return nil }
+        let have = Set(library.negatives.map(\.id))
+        var taken = 0
+        for theirs in index.rolls {
+            var incoming = (index.negatives ?? [])
+                .filter { $0.rollID == theirs.id && !have.contains($0.id) && fm.fileExists(atPath: folder.appendingPathComponent($0.file).path) }
+                .sorted { $0.frame < $1.frame }
+            guard !incoming.isEmpty else { continue }
+            var mine: Roll
+            if let existing = library.roll(theirs.id) {
+                mine = existing
+                // se nel frattempo l'app è andata avanti per conto suo, le pose in arrivo si accodano
+                if let first = incoming.first, first.frame <= mine.exposed {
+                    for i in incoming.indices { incoming[i].frame = mine.exposed + 1 + i }
+                }
+                mine.exposed = max(mine.exposed, incoming.last?.frame ?? 0)
+            } else {
+                // quel rullino nell'app non c'è più: torna come rullino finito, da sviluppare
+                mine = theirs
+                if mine.finishedAt == nil { mine.finishedAt = Date() }
+            }
+            try? fm.createDirectory(at: library.url(Library.folder(for: mine.id)), withIntermediateDirectories: true)
+            var entered = 0
+            for n in incoming {
+                let to = library.url(n.file)
+                if !fm.fileExists(atPath: to.path) {
+                    guard (try? fm.copyItem(at: folder.appendingPathComponent(n.file), to: to)) != nil else { continue }
+                }
+                library.add(n)
+                entered += 1
+            }
+            guard entered > 0 else { continue }
+            taken += entered
+            library.upsert(mine)
+            if mine.id == roll.id {
+                roll = mine
+                // la pellicola è già avanzata dall'altra parte
+                needsWind = false
+            }
+        }
+        guard taken > 0 else { return 0 }
+        notice = taken == 1 ? tr("Ritirata una posa scattata dalla schermata di blocco.")
+                            : tr("Ritirate %@ pose scattate dalla schermata di blocco.", "\(taken)")
+        resumeDevelopment()
+        return taken
     }
 
     // MARK: - Ciò che è montato
@@ -488,6 +679,12 @@ final class AppState: ObservableObject {
         let limited = fits.isEmpty
         if fovLimited != limited { fovLimited = limited }
         phone.use(tan: fits.min() ?? tans.max()!)
+        syncDepth()
+    }
+
+    /// Le distanze si misurano solo se servono: sfocato acceso e un'ottica che, tutta aperta, sfocherebbe davvero.
+    private func syncDepth() {
+        phone.measureDepth(settings.lensBlur && settings.measuredBlur && Defocus.worthMeasuring(lens: lens, format: format))
     }
 
     // MARK: - Scelte
@@ -495,6 +692,8 @@ final class AppState: ObservableObject {
     func select(camera new: Camera) {
         guard new.id != camera.id else { return }
         putDown()
+        // il lampeggiatore resta sulla macchina che si posa
+        flashOn = false
         saved.cameraID = new.id
         camera = new
         let ln = saved.lensByCamera[new.id].flatMap { catalog.lens($0) }.flatMap { l in catalog.lenses(for: new).contains(l) ? l : nil }
@@ -787,6 +986,15 @@ final class AppState: ObservableObject {
         flashTurn += 1
         flashReady = false
         guard flashOn else { return }
+        if camera.takesFlash {
+            // un lampeggiatore montato sulla slitta: la prima cosa da sapere è fino a che tempo sincronizza
+            if let sync = camera.flashSync {
+                notice = tr("Lampeggiatore sulla slitta. Le tendine sincronizzano fino a %@: con un tempo più rapido la macchina scende lì.",
+                            Exposure.label(shutter: sync))
+            } else {
+                notice = tr("Lampeggiatore montato. L'otturatore centrale sincronizza a tutti i tempi.")
+            }
+        }
         chargeFlash()
     }
 
@@ -915,7 +1123,9 @@ final class AppState: ObservableObject {
                 if withFlash, demo { exposed.image = Darkroom.fakeFlash(exposed.image) }
                 if blur {
                     exposed.image = await Defocus.apply(to: exposed.image, lens: setup.lens, format: setup.format,
-                                                        aperture: reading.aperture, over: exposed.geometry.over)
+                                                        aperture: reading.aperture, over: exposed.geometry.over,
+                                                        depth: exposed.depth, phoneTan: exposed.geometry.tanHalfLong)
+                    exposed.depth = nil
                 }
                 let date = Date()
                 if first {
@@ -962,7 +1172,8 @@ final class AppState: ObservableObject {
         let id = UUID()
         let folder = Library.folder(for: rollNow.id)
         try FileManager.default.createDirectory(at: library.url(folder), withIntermediateDirectories: true)
-        let immediate = !settings.developWhenFinished || setup.film.category == .instant
+        // sulla schermata di blocco le pose restano latenti: le sviluppa l'app, quando le ritira
+        let immediate = locked == nil && (!settings.developWhenFinished || setup.film.category == .instant)
         let keep = settings.keepNegatives || !immediate
         let negative = Negative(id: id, rollID: rollNow.id, frame: frame, date: date, cameraID: setup.camera.id, lensID: setup.lens.id,
                                 filmID: setup.film.id, formatID: setup.format.id, aperture: reading.aperture, shutter: reading.shutter,
@@ -1041,9 +1252,11 @@ final class AppState: ObservableObject {
         do {
             return try await darkroom.develop(job)
         } catch {
+            #if !RULLINO_ESTENSIONE
             while UIApplication.shared.applicationState != .active {
                 try? await Task.sleep(nanoseconds: 300_000_000)
             }
+            #endif
             return try await darkroom.develop(job)
         }
     }

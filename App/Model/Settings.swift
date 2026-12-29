@@ -76,6 +76,8 @@ struct Settings: Codable, Equatable {
     var keepNegatives = true
     /// Lo sfondo si sfoca secondo il diaframma, la focale e il formato.
     var lensBlur = true
+    /// Dove il telefono ha il LiDAR, lo sfocato usa le distanze misurate.
+    var measuredBlur = true
     /// Le fotografie sviluppate vengono copiate nella cartella iCloud dell'app.
     var cloudBackup = true
     /// Il corredo si mostra senza marche: tipo, anno e dati tecnici.
@@ -102,6 +104,7 @@ struct Settings: Codable, Equatable {
         flag(.lab, \.lab)
         flag(.keepNegatives, \.keepNegatives)
         flag(.lensBlur, \.lensBlur)
+        flag(.measuredBlur, \.measuredBlur)
         flag(.cloudBackup, \.cloudBackup)
         flag(.plainNames, \.plainNames)
         if let w = try? c.decodeIfPresent(LabWait.self, forKey: .labWait) { labWait = w }

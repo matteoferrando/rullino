@@ -18,12 +18,38 @@ enum Defocus {
         return min(max(0, wanted * wanted - phone * phone).squareRoot(), 0.034)
     }
 
-    /// - Parameter over: la parte dell'immagine che finirà nel fotogramma (centro e semilati, 0…1).
-    static func apply(to image: CGImage, lens: Lens, format: FilmFormat, aperture: Double, over: [Float]) async -> CGImage {
+    /// Diametro del cerchio di sfocatura, in rapporto al lato lungo del fotogramma, per ogni unità di differenza
+    /// fra l'inverso della distanza di un punto e quello del piano a fuoco (in 1/m): c = f² · Δ / N.
+    static func circle(focal: Double, aperture: Double, format: FilmFormat) -> Double {
+        focal * focal / (1000 * max(aperture, 0.7) * max(format.w, 1))
+    }
+
+    /// Con quest'ottica tutta aperta e un soggetto a un metro lo sfondo si sfocherebbe in modo visibile:
+    /// vale la pena misurare le distanze.
+    static func worthMeasuring(lens: Lens, format: FilmFormat) -> Bool {
+        circle(focal: lens.focal, aperture: lens.maxAperture, format: format) > 0.004
+    }
+
+    /// - Parameters:
+    ///   - over: la parte dell'immagine che finirà nel fotogramma (centro e semilati, 0…1).
+    ///   - depth: le distanze misurate dal telefono per questa immagine, se ci sono.
+    ///   - phoneTan: tangente di metà campo dell'obiettivo del telefono usato.
+    static func apply(to image: CGImage, lens: Lens, format: FilmFormat, aperture: Double, over: [Float],
+                      depth: DepthMap? = nil, phoneTan: Double = 0) async -> CGImage {
+        let frameLong = Double(max(image.width, image.height)) * Double(over.count == 4 ? max(over[2], over[3]) * 2 : 1)
+        if let depth {
+            // quello che il telefono sfoca già per conto suo, riportato al campo dell'ottica simulata
+            let own = phoneTan > 0 ? 0.0027 * phoneTan / (format.w / (2 * lens.focal)) : 0
+            let wanted = circle(focal: lens.focal, aperture: aperture, format: format)
+            let gain = max(0, wanted * wanted - own * own).squareRoot() / 2
+            let done = await Task.detached(priority: .userInitiated) {
+                measured(image, depth: depth, gain: gain, frameLong: frameLong)
+            }.value
+            if let done { return done }
+        }
         let amount = strength(focal: lens.focal, aperture: aperture)
         // sotto questa soglia la differenza non si vede: si lascia stare lo scatto
         guard amount > 0.006 else { return image }
-        let frameLong = Double(max(image.width, image.height)) * Double(over.count == 4 ? max(over[2], over[3]) * 2 : 1)
         let radius = amount * frameLong / 2
         return await Task.detached(priority: .userInitiated) { blur(image, radius: radius) ?? image }.value
     }
@@ -53,19 +79,167 @@ enum Defocus {
         return Subject(coverage: Double(count) / Double(n * n), bottom: Double(lowest + 1) / Double(n), cut: lowest >= n - 2)
     }
 
-    private static func blur(_ cg: CGImage, radius: Double) -> CGImage? {
+    /// La sagoma di quello che il telefono riconosce come soggetto, grande quanto l'immagine.
+    private static func subjectMask(_ cg: CGImage, extent: CGRect) -> CIImage? {
         let handler = VNImageRequestHandler(cgImage: cg, options: [:])
         let request = VNGenerateForegroundInstanceMaskRequest()
         do { try handler.perform([request]) } catch { return nil }
         guard let found = request.results?.first, !found.allInstances.isEmpty,
               let buffer = try? found.generateScaledMaskForImage(forInstances: found.allInstances, from: handler) else { return nil }
-
-        let image = CIImage(cgImage: cg)
-        let extent = image.extent
         var mask = CIImage(cvPixelBuffer: buffer)
         if mask.extent.size != extent.size {
             mask = mask.transformed(by: CGAffineTransform(scaleX: extent.width / mask.extent.width, y: extent.height / mask.extent.height))
         }
+        return mask
+    }
+
+    /// La sagoma ridotta a una griglia, riga per riga dall'alto (0…255).
+    private static func grid(_ mask: CIImage, _ w: Int, _ h: Int) -> [UInt8] {
+        let small = mask.transformed(by: CGAffineTransform(scaleX: CGFloat(w) / mask.extent.width, y: CGFloat(h) / mask.extent.height))
+        var bytes = [UInt8](repeating: 0, count: w * h * 4)
+        context.render(small, toBitmap: &bytes, rowBytes: w * 4, bounds: CGRect(x: 0, y: 0, width: w, height: h),
+                       format: .RGBA8, colorSpace: nil)
+        return (0..<(w * h)).map { bytes[$0 * 4] }
+    }
+
+    // MARK: - Con le distanze misurate
+
+    /// Lo sfocato calcolato punto per punto dalla distanza: nitido il piano a fuoco, sempre più morbido
+    /// quello che se ne allontana, davanti e dietro.
+    /// - Parameter gain: raggio del cerchio di sfocatura, in rapporto al lato lungo, per unità di differenza di disparità.
+    /// - Returns: nil se la mappa non basta per lavorare (e allora si ripiega sul riconoscimento del soggetto).
+    static func measured(_ cg: CGImage, depth: DepthMap, gain: Double, frameLong: Double, recognise: Bool = true) -> CGImage? {
+        guard depth.width >= 8, depth.height >= 8, depth.values.count == depth.width * depth.height else { return nil }
+        // un'ottica che sfoca meno del telefono: non c'è niente da aggiungere
+        guard gain > 0 else { return cg }
+        let image = CIImage(cgImage: cg)
+        let extent = image.extent
+
+        // 1 · il piano a fuoco: dove si è toccato il mirino, altrimenti sul soggetto, altrimenti al centro
+        var mask = recognise ? subjectMask(cg, extent: extent) : nil
+        var cells: [UInt8] = []
+        if let m = mask {
+            cells = grid(m, depth.width, depth.height)
+            let covered = Double(cells.filter { $0 > 127 }.count) / Double(cells.count)
+            if covered < 0.01 || covered > 0.85 { mask = nil }
+        }
+        var subject: Float?
+        if mask != nil {
+            subject = DepthMap.median(zip(cells, depth.values).compactMap { $0 > 127 ? $1 : nil })
+        }
+        let focus: Float
+        if let p = depth.chosen, let d = depth.median(around: p, half: 0.04) {
+            focus = d
+            // il fuoco è stato messo altrove: il soggetto riconosciuto non ha diritto a restare nitido
+            let on = mask != nil && cells[min(depth.height - 1, Int(p.y * Double(depth.height))) * depth.width
+                                          + min(depth.width - 1, Int(p.x * Double(depth.width)))] > 127
+            if !on { mask = nil }
+        } else if let s = subject {
+            focus = s
+        } else if let d = depth.median(around: CGPoint(x: 0.5, y: 0.5), half: 0.06) {
+            focus = d
+        } else {
+            return nil
+        }
+
+        // 2 · quanto è sfocato ogni punto, da 0 a 1 rispetto al più sfocato che si vedrà
+        let cap = 0.05
+        var widest = 0.0
+        for v in depth.values { widest = max(widest, Double(abs(v - focus)) * gain) }
+        widest = min(widest, cap)
+        // tutto sta praticamente sul piano a fuoco: la fotografia resta com'è
+        guard widest > 0.0015 else { return cg }
+        var bytes = [UInt8](repeating: 0, count: depth.values.count)
+        for (i, v) in depth.values.enumerated() {
+            bytes[i] = UInt8(max(0, min(255, (Double(abs(v - focus)) * gain / widest * 255).rounded())))
+        }
+        guard let provider = CGDataProvider(data: Data(bytes) as CFData),
+              let gray = CGImage(width: depth.width, height: depth.height, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: depth.width,
+                                 space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
+                                 provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return nil }
+
+        // la sfocatura si calcola in piccolo: è morbida, non serve di più
+        let scale = min(1, 1500 / max(extent.width, extent.height))
+        let small = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        let box = small.extent
+        let top = max(1.5, min(96, widest * frameLong * Double(scale)))
+        let grow = box.width / CGFloat(depth.width)
+        var amount = CIImage(cgImage: gray, options: [.colorSpace: NSNull()])
+            .transformed(by: CGAffineTransform(scaleX: grow, y: box.height / CGFloat(depth.height)))
+            .clampedToExtent().applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(1, Double(grow) * 0.7)])
+            .cropped(to: box)
+
+        // dove il soggetto è stato riconosciuto il suo contorno vale più di quello, grossolano, della mappa:
+        // lui resta nitido, e subito fuori dal bordo comanda lo sfondo
+        var smallMask: CIImage?
+        if let m = mask {
+            let sm = m.transformed(by: CGAffineTransform(scaleX: scale, y: scale)).cropped(to: box)
+            let reach = max(2, top * 0.3)
+            let band = sm.applyingFilter("CIMorphologyMaximum", parameters: [kCIInputRadiusKey: reach]).cropped(to: box)
+            let beyond = amount.clampedToExtent().applyingFilter("CIMorphologyMaximum", parameters: [kCIInputRadiusKey: reach]).cropped(to: box)
+            amount = beyond.applyingFilter("CIBlendWithRedMask", parameters: [kCIInputBackgroundImageKey: amount, kCIInputMaskImageKey: band])
+            amount = CIImage(color: .black).cropped(to: box)
+                .applyingFilter("CIBlendWithRedMask", parameters: [kCIInputBackgroundImageKey: amount, kCIInputMaskImageKey: sm])
+                .cropped(to: box)
+            smallMask = sm
+        }
+
+        /// Bianco dove lo sfocato supera `high`, nero sotto `low`, sfumato in mezzo.
+        func between(_ low: Double, _ high: Double) -> CIImage {
+            let k = CGFloat(1 / max(high - low, 0.0001)), b = CGFloat(-low) * k
+            return amount.applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: k, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: k, y: 0, z: 0, w: 0),
+                "inputBVector": CIVector(x: k, y: 0, z: 0, w: 0), "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                "inputBiasVector": CIVector(x: b, y: b, z: b, w: 1),
+            ]).applyingFilter("CIColorClamp").cropped(to: box)
+        }
+
+        // 3 · quattro strati via via più sfocati; ogni punto prende quello che gli spetta
+        let clear = CIImage.empty().cropped(to: box)
+        var out = small
+        var before = 0.0
+        for step in [0.18, 0.42, 0.7, 1.0] {
+            let radius = top * step
+            defer { before = step }
+            guard radius >= 0.8 else { continue }
+            // allo strato partecipano solo i punti sfocati almeno la metà di lui: quelli nitidi non ci sbavano dentro
+            let share = between(step * 0.45, step * 0.7)
+            let own = small.applyingFilter("CIBlendWithRedMask", parameters: [kCIInputBackgroundImageKey: clear, kCIInputMaskImageKey: share])
+                .cropped(to: box)
+            let disc = own.clampedToExtent().applyingFilter("CIDiscBlur", parameters: [kCIInputRadiusKey: radius]).cropped(to: box)
+            let plain = small.clampedToExtent().applyingFilter("CIDiscBlur", parameters: [kCIInputRadiusKey: radius]).cropped(to: box)
+            // dove dello strato arriva almeno un po', vale il suo colore; dove non arriva niente, la sfocatura semplice
+            let present = disc.applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: 0, y: 0, z: 0, w: 8), "inputGVector": CIVector(x: 0, y: 0, z: 0, w: 8),
+                "inputBVector": CIVector(x: 0, y: 0, z: 0, w: 8), "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                "inputBiasVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+            ]).applyingFilter("CIColorClamp").cropped(to: box)
+            let layer = disc.unpremultiplyingAlpha().settingAlphaOne(in: box)
+                .applyingFilter("CIBlendWithRedMask", parameters: [kCIInputBackgroundImageKey: plain, kCIInputMaskImageKey: present])
+                .cropped(to: box)
+            out = layer.applyingFilter("CIBlendWithRedMask", parameters: [kCIInputBackgroundImageKey: out, kCIInputMaskImageKey: between(before, step)])
+                .cropped(to: box)
+        }
+
+        // 4 · di nuovo in grande: quello che è a fuoco resta la fotografia originale, punto per punto
+        let up = CGAffineTransform(scaleX: extent.width / box.width, y: extent.height / box.height)
+        let soft = out.clampedToExtent().transformed(by: up).cropped(to: extent)
+        let where_ = between(0.02, 0.09).clampedToExtent().transformed(by: up).cropped(to: extent)
+        var final = soft.applyingFilter("CIBlendWithRedMask", parameters: [kCIInputBackgroundImageKey: image, kCIInputMaskImageKey: where_])
+        if mask != nil, smallMask != nil, let m = mask {
+            let edge = m.clampedToExtent().applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(1.2, top / Double(scale) * 0.04)])
+                .cropped(to: extent)
+            final = image.applyingFilter("CIBlendWithRedMask", parameters: [kCIInputBackgroundImageKey: final, kCIInputMaskImageKey: edge])
+        }
+        return context.createCGImage(final, from: extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+    }
+
+    // MARK: - Riconoscendo il soggetto
+
+    private static func blur(_ cg: CGImage, radius: Double) -> CGImage? {
+        let image = CIImage(cgImage: cg)
+        let extent = image.extent
+        guard let mask = subjectMask(cg, extent: extent) else { return nil }
         // niente soggetto, o un soggetto che riempie tutto: non c'è uno sfondo da staccare
         guard let subject = measure(mask), subject.coverage > 0.02, subject.coverage < 0.8 else { return nil }
 

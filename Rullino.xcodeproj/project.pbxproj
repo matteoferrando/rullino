@@ -6,9 +6,60 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		A20000000000000000000060 /* RullinoScatto.appex in Embed ExtensionKit Extensions */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* RullinoScatto.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A20000000000000000000061 /* RullinoComandi.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* RullinoComandi.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A20000000000000000000050 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A20000000000000000000030;
+			remoteInfo = RullinoScatto;
+		};
+		A20000000000000000000051 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A20000000000000000000031;
+			remoteInfo = RullinoComandi;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A20000000000000000000070 /* Embed ExtensionKit Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(EXTENSIONS_FOLDER_PATH)";
+			dstSubfolderSpec = 16;
+			files = (
+				A20000000000000000000060 /* RullinoScatto.appex in Embed ExtensionKit Extensions */,
+			);
+			name = "Embed ExtensionKit Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A20000000000000000000071 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A20000000000000000000061 /* RullinoComandi.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		A10000000000000000000001 /* Rullino.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Rullino.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1000000000000000000000F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A20000000000000000000001 /* RullinoScatto.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.extensionkit-extension"; includeInIndex = 0; path = RullinoScatto.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A20000000000000000000002 /* RullinoComandi.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RullinoComandi.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A20000000000000000000003 /* Scatto-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Scatto-Info.plist"; sourceTree = "<group>"; };
+		A20000000000000000000004 /* Comandi-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Comandi-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -17,10 +68,39 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		A20000000000000000000010 /* Comune */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Comune;
+			sourceTree = "<group>";
+		};
+		A20000000000000000000011 /* Scatto */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Scatto;
+			sourceTree = "<group>";
+		};
+		A20000000000000000000012 /* Comandi */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Comandi;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		A10000000000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A20000000000000000000021 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A20000000000000000000024 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -34,15 +114,28 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000002 /* App */,
+				A2000000000000000000000F /* Estensioni */,
 				A10000000000000000000010 /* Support */,
 				A10000000000000000000005 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		A2000000000000000000000F /* Estensioni */ = {
+			isa = PBXGroup;
+			children = (
+				A20000000000000000000010 /* Comune */,
+				A20000000000000000000011 /* Scatto */,
+				A20000000000000000000012 /* Comandi */,
+			);
+			path = Estensioni;
 			sourceTree = "<group>";
 		};
 		A10000000000000000000005 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000001 /* Rullino.app */,
+				A20000000000000000000001 /* RullinoScatto.appex */,
+				A20000000000000000000002 /* RullinoComandi.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -51,6 +144,8 @@
 			isa = PBXGroup;
 			children = (
 				A1000000000000000000000F /* Info.plist */,
+				A20000000000000000000003 /* Scatto-Info.plist */,
+				A20000000000000000000004 /* Comandi-Info.plist */,
 			);
 			path = Support;
 			sourceTree = "<group>";
@@ -65,13 +160,18 @@
 				A10000000000000000000007 /* Sources */,
 				A10000000000000000000003 /* Frameworks */,
 				A10000000000000000000008 /* Resources */,
+				A20000000000000000000070 /* Embed ExtensionKit Extensions */,
+				A20000000000000000000071 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A20000000000000000000052 /* PBXTargetDependency */,
+				A20000000000000000000053 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000002 /* App */,
+				A20000000000000000000010 /* Comune */,
 			);
 			name = Rullino;
 			packageProductDependencies = (
@@ -79,6 +179,53 @@
 			productName = Rullino;
 			productReference = A10000000000000000000001 /* Rullino.app */;
 			productType = "com.apple.product-type.application";
+		};
+		A20000000000000000000030 /* RullinoScatto */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A20000000000000000000040 /* Build configuration list for PBXNativeTarget "RullinoScatto" */;
+			buildPhases = (
+				A20000000000000000000020 /* Sources */,
+				A20000000000000000000021 /* Frameworks */,
+				A20000000000000000000022 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000002 /* App */,
+				A20000000000000000000010 /* Comune */,
+				A20000000000000000000011 /* Scatto */,
+			);
+			name = RullinoScatto;
+			packageProductDependencies = (
+			);
+			productName = RullinoScatto;
+			productReference = A20000000000000000000001 /* RullinoScatto.appex */;
+			productType = "com.apple.product-type.extensionkit-extension";
+		};
+		A20000000000000000000031 /* RullinoComandi */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A20000000000000000000041 /* Build configuration list for PBXNativeTarget "RullinoComandi" */;
+			buildPhases = (
+				A20000000000000000000023 /* Sources */,
+				A20000000000000000000024 /* Frameworks */,
+				A20000000000000000000025 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A20000000000000000000010 /* Comune */,
+				A20000000000000000000012 /* Comandi */,
+			);
+			name = RullinoComandi;
+			packageProductDependencies = (
+			);
+			productName = RullinoComandi;
+			productReference = A20000000000000000000002 /* RullinoComandi.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -91,6 +238,12 @@
 				LastUpgradeCheck = 2730;
 				TargetAttributes = {
 					A10000000000000000000006 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					A20000000000000000000030 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					A20000000000000000000031 = {
 						CreatedOnToolsVersion = 16.0;
 					};
 				};
@@ -111,12 +264,28 @@
 			projectRoot = "";
 			targets = (
 				A10000000000000000000006 /* Rullino */,
+				A20000000000000000000030 /* RullinoScatto */,
+				A20000000000000000000031 /* RullinoComandi */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		A10000000000000000000008 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A20000000000000000000022 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A20000000000000000000025 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -133,7 +302,40 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A20000000000000000000020 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A20000000000000000000023 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A20000000000000000000052 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilters = (
+				ios,
+			);
+			target = A20000000000000000000030 /* RullinoScatto */;
+			targetProxy = A20000000000000000000050 /* PBXContainerItemProxy */;
+		};
+		A20000000000000000000053 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilters = (
+				ios,
+			);
+			target = A20000000000000000000031 /* RullinoComandi */;
+			targetProxy = A20000000000000000000051 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		A1000000000000000000000B /* Debug */ = {
@@ -270,11 +472,12 @@
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = app.rullino.pellicola;
-				RULLINO_NOMI_NEUTRI = NO;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				RULLINO_NOMI_NEUTRI = NO;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "App/Support/Rullino-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -307,13 +510,130 @@
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = app.rullino.pellicola;
-				RULLINO_NOMI_NEUTRI = NO;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				RULLINO_NOMI_NEUTRI = NO;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "App/Support/Rullino-Bridging-Header.h";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		A20000000000000000000042 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Rullino;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
+				INFOPLIST_FILE = "Support/Scatto-Info.plist";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Rullino usa la fotocamera per inquadrare e scattare le fotografie.";
+				PRODUCT_BUNDLE_IDENTIFIER = app.rullino.pellicola.scatto;
+				RULLINO_NOMI_NEUTRI = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = RULLINO_ESTENSIONE;
+				SWIFT_OBJC_BRIDGING_HEADER = "App/Support/Rullino-Bridging-Header.h";
+			};
+			name = Debug;
+		};
+		A20000000000000000000043 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Rullino;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				INFOPLIST_FILE = "Support/Scatto-Info.plist";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Rullino usa la fotocamera per inquadrare e scattare le fotografie.";
+				PRODUCT_BUNDLE_IDENTIFIER = app.rullino.pellicola.scatto;
+				RULLINO_NOMI_NEUTRI = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = RULLINO_ESTENSIONE;
+				SWIFT_OBJC_BRIDGING_HEADER = "App/Support/Rullino-Bridging-Header.h";
+			};
+			name = Release;
+		};
+		A20000000000000000000044 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Rullino;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				INFOPLIST_FILE = "Support/Comandi-Info.plist";
+				PRODUCT_BUNDLE_IDENTIFIER = app.rullino.pellicola.comandi;
+			};
+			name = Debug;
+		};
+		A20000000000000000000045 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Rullino;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				INFOPLIST_FILE = "Support/Comandi-Info.plist";
+				PRODUCT_BUNDLE_IDENTIFIER = app.rullino.pellicola.comandi;
 			};
 			name = Release;
 		};
@@ -334,6 +654,24 @@
 			buildConfigurations = (
 				A1000000000000000000000E /* Debug */,
 				A10000000000000000000011 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A20000000000000000000040 /* Build configuration list for PBXNativeTarget "RullinoScatto" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A20000000000000000000042 /* Debug */,
+				A20000000000000000000043 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A20000000000000000000041 /* Build configuration list for PBXNativeTarget "RullinoComandi" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A20000000000000000000044 /* Debug */,
+				A20000000000000000000045 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

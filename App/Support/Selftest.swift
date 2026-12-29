@@ -1,4 +1,5 @@
 #if DEBUG
+import ImageIO
 import SwiftUI
 import UIKit
 
@@ -426,6 +427,37 @@ enum Selftest {
         } else {
             check(false, "nessuna fotocamera col flash")
         }
+        // il lampeggiatore sulla slitta: si monta dove c'è un contatto, e la tendina detta il tempo di sincro
+        for c in cat.cameras {
+            check(!(c.flash && c.takesFlash), "\(c.id): ha il flash incorporato e anche quello montato")
+            if c.type == "disposable" { check(!c.takesFlash, "\(c.id): una usa e getta non prende un flash esterno") }
+            if let sync = c.flashSync {
+                check(c.shutter.kind.hasPrefix("focal"), "\(c.id): tempo di sincro su un otturatore che non è a tendina")
+                check(sync >= c.shutter.fastest && sync <= 1.0 / 20, "\(c.id): tempo di sincro fuori scala (1/\(Int((1 / sync).rounded())))")
+            }
+        }
+        if let cam = cat.camera("nikon-fm2") {
+            state.select(camera: cam)
+            if state.roll.isFinished { state.load(film: state.film) }
+            check(cam.takesFlash && cam.flashSync == 1.0 / 250, "nikon-fm2: flash a slitta e sincro a 1/250")
+            state.shutter = 1.0 / 1000
+            state.flashOn = true
+            check(state.notice != nil, "nikon-fm2: montando il lampeggiatore non compare l'avviso del sincro")
+            state.notice = nil
+            await pause(2.8)
+            check(state.flashReady, "nikon-fm2: il lampeggiatore non si carica")
+            if let s = await expose("nikon-fm2 col lampeggiatore") {
+                check(s.flash == true, "nikon-fm2: la posa col lampeggiatore non è segnata")
+                check(abs(s.shutter - 1.0 / 250) < 1e-6, "nikon-fm2: col flash il tempo non scende al sincro (1/\(Int((1 / s.shutter).rounded())))")
+            }
+            state.wind()
+            if let other = cat.camera("pentax-k1000") {
+                state.select(camera: other)
+                check(!state.flashOn, "cambiando macchina il lampeggiatore resta acceso")
+            }
+            state.flashOn = false
+        }
+        if let cam = cat.camera("widelux-f7") { check(!cam.canFlash, "widelux-f7: non ha contatto per il flash") }
 
         // 5d · i corredi
         print("— corredi")
@@ -499,6 +531,238 @@ enum Selftest {
         Names.chosen = false
         if let c = cat.camera("nikon-fm2") { check(Names.camera(c).contains("Nikon"), "coi nomi veri la marca manca") }
         Names.chosen = chosen
+
+        // 5f · lo sfocato dalle distanze misurate
+        print("— sfocato dalle distanze")
+        do {
+            let w = 900, h = 1200
+            /// Quanto è «mosso» un riquadro: lo scarto medio fra un punto e quello di fianco. Sfocando, crolla.
+            func crisp(_ image: CGImage, _ box: CGRect) -> Double {
+                var px = [UInt8](repeating: 0, count: w * h * 4)
+                guard image.width == w, image.height == h,
+                      let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return -1 }
+                ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+                var sum = 0.0, n = 0.0
+                // la prima riga della bitmap è quella in alto
+                for y in Int(box.minY)..<Int(box.maxY) {
+                    for x in Int(box.minX)..<Int(box.maxX) {
+                        sum += abs(Double(px[(y * w + x) * 4]) - Double(px[(y * w + x + 1) * 4]))
+                        n += 1
+                    }
+                }
+                return sum / max(n, 1)
+            }
+            // una scacchiera fitta
+            var px = [UInt8](repeating: 255, count: w * h * 4)
+            for y in 0..<h {
+                for x in 0..<w {
+                    let v: UInt8 = ((x / 5) + (y / 5)) % 2 == 0 ? 225 : 30
+                    px[(y * w + x) * 4] = v; px[(y * w + x) * 4 + 1] = v; px[(y * w + x) * 4 + 2] = v
+                }
+            }
+            let board = px.withUnsafeMutableBytes { raw -> CGImage? in
+                CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                          space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)?.makeImage()
+            }
+            let above = CGRect(x: 200, y: 120, width: 500, height: 300), below = CGRect(x: 200, y: 780, width: 500, height: 300)
+            if let board {
+                let sharp = crisp(board, above)
+                check(sharp > 20, "sfocato: la scacchiera di prova non è nitida (\(sharp))")
+                // metà di sopra a due metri, metà di sotto a venti
+                let dw = 60, dh = 80
+                var values = [Float](repeating: 0.5, count: dw * dh)
+                for i in (dh / 2 * dw)..<(dh * dw) { values[i] = 0.05 }
+                let film = Formats.get("135")
+                func gain(_ n: Double) -> Double { Defocus.circle(focal: 50, aperture: n, format: film) / 2 }
+                // a fuoco sopra: sotto si sfoca, sopra no
+                let up = DepthMap(width: dw, height: dh, values: values, chosen: CGPoint(x: 0.5, y: 0.25))
+                var openBelow = 0.0
+                if let out = Defocus.measured(board, depth: up, gain: gain(1.4), frameLong: Double(h), recognise: false) {
+                    let a = crisp(out, above), b = crisp(out, below)
+                    openBelow = b
+                    check(a > sharp * 0.9, "sfocato misurato: il piano a fuoco non resta nitido (\(a) su \(sharp))")
+                    check(b < sharp * 0.25, "sfocato misurato: lo sfondo lontano non si sfoca (\(b) su \(sharp))")
+                } else {
+                    check(false, "sfocato misurato: nessun risultato")
+                }
+                // a fuoco sotto: il contrario, cioè la mappa non è capovolta e si sfoca anche davanti
+                let down = DepthMap(width: dw, height: dh, values: values, chosen: CGPoint(x: 0.5, y: 0.75))
+                if let out = Defocus.measured(board, depth: down, gain: gain(1.4), frameLong: Double(h), recognise: false) {
+                    check(crisp(out, below) > sharp * 0.9, "sfocato misurato: a fuoco sotto, sotto non è nitido")
+                    check(crisp(out, above) < sharp * 0.25, "sfocato misurato: a fuoco sotto, sopra non si sfoca")
+                }
+                // chiudendo il diaframma si sfoca di meno
+                if let out = Defocus.measured(board, depth: up, gain: gain(5.6), frameLong: Double(h), recognise: false) {
+                    let b = crisp(out, below)
+                    check(b > openBelow * 1.5 && b < sharp * 0.95, "sfocato misurato: f/5,6 non sta fra f/1,4 e il nitido (\(b), \(openBelow), \(sharp))")
+                }
+                // a f/16 la differenza non si vedrebbe: lo scatto resta com'è
+                if let out = Defocus.measured(board, depth: up, gain: gain(16), frameLong: Double(h), recognise: false) {
+                    check(crisp(out, below) > sharp * 0.98, "sfocato misurato: a f/16 lo sfondo si sfoca lo stesso")
+                }
+                // un'ottica che sfoca meno del telefono non aggiunge niente
+                check(Defocus.measured(board, depth: up, gain: 0, frameLong: Double(h), recognise: false) === board,
+                      "sfocato misurato: con guadagno zero lo scatto cambia")
+                // una mappa guasta non deve far danni
+                check(Defocus.measured(board, depth: DepthMap(width: 4, height: 4, values: [Float](repeating: 1, count: 16)),
+                                       gain: gain(1.4), frameLong: Double(h), recognise: false) == nil,
+                      "sfocato misurato: una mappa troppo piccola viene accettata")
+                // il ritaglio della mappa segue quello della fotografia, punto di fuoco compreso
+                if let cut = up.cropped(to: CGRect(x: 0.25, y: 0, width: 0.5, height: 0.5)) {
+                    check(cut.width == 30 && cut.height == 40, "mappa delle distanze: ritaglio \(cut.width)x\(cut.height)")
+                    check(cut.values.allSatisfy { $0 == 0.5 }, "mappa delle distanze: il ritaglio prende la metà sbagliata")
+                    check(cut.chosen.map { abs($0.x - 0.5) < 0.01 && abs($0.y - 0.5) < 0.01 } == true, "mappa delle distanze: il punto di fuoco non segue il ritaglio")
+                } else {
+                    check(false, "mappa delle distanze: il ritaglio fallisce")
+                }
+                check(up.cropped(to: CGRect(x: 0, y: 0.6, width: 1, height: 0.4))?.chosen == nil, "mappa delle distanze: resta un punto di fuoco fuori dal ritaglio")
+            } else {
+                check(false, "sfocato: non riesco a preparare la scacchiera di prova")
+            }
+            // le ottiche lente su formato piccolo non accendono il LiDAR; un 50 luminoso sì
+            if let fast = cat.lenses.first(where: { $0.focal == 50 && $0.maxAperture <= 1.4 }) {
+                check(Defocus.worthMeasuring(lens: fast, format: Formats.get("135")), "\(fast.id): non varrebbe la pena misurare le distanze")
+            }
+            if let cam = cat.camera("kodak-funsaver"), let slow = cat.defaultLens(for: cam) {
+                check(!Defocus.worthMeasuring(lens: slow, format: Formats.get("135")), "\(slow.id): un'usa e getta accenderebbe il LiDAR")
+            }
+            // la scena di prova con la sua mappa finta: si guarda a occhio che non ci siano cuciture
+            if let demo = ProcessInfo.processInfo.environment["RULLINO_DEMO_IMAGE"],
+               let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: demo) as CFURL, nil),
+               let cg = CGImageSourceCreateImageAtIndex(src, 0, nil),
+               let fast = cat.lenses.first(where: { $0.focal == 50 && $0.maxAperture <= 1.4 }) {
+                let out = await Defocus.apply(to: cg, lens: fast, format: Formats.get("135"), aperture: fast.maxAperture,
+                                              over: [0.5, 0.5, 0.5, 0.5], depth: DepthMap.demo(), phoneTan: 17.31 / 26)
+                check(out !== cg, "sfocato misurato: la scena di prova esce intatta")
+                let url = URL(fileURLWithPath: path).deletingLastPathComponent().appendingPathComponent("sfocato-misurato.png")
+                if let dest = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) {
+                    CGImageDestinationAddImage(dest, out, nil)
+                    CGImageDestinationFinalize(dest)
+                }
+            }
+        }
+
+        // 5g · la macchina sulla schermata di blocco, e il ritiro delle sue pose
+        print("— schermata di blocco")
+        do {
+            let base = URL(fileURLWithPath: path).deletingLastPathComponent()
+            func session(_ name: String) -> URL {
+                let u = base.appendingPathComponent(name, isDirectory: true)
+                try? FileManager.default.removeItem(at: u)
+                return u
+            }
+            func ready(_ s: AppState) async {
+                s.phone.start()
+                for _ in 0..<60 where s.phone.status != .demo { await pause(0.1) }
+            }
+            func click(_ s: AppState) async {
+                s.shoot()
+                for _ in 0..<300 {
+                    await pause(0.05)
+                    if s.developing == 0 { break }
+                }
+                s.wind()
+            }
+            if let cam = cat.camera("nikon-fm2") { state.select(camera: cam) }
+            if state.roll.remaining < 6 { state.load(film: state.film) }
+            state.wind()
+            state.flashOn = false
+            let rollID = state.roll.id, before = state.roll.exposed
+            let shotsBefore = state.library.shots(in: rollID).count, latentBefore = state.library.latent(in: rollID).count
+            let kit = state.kitForLockScreen()
+            check(kit != nil, "blocco: il corredo non si lascia impacchettare")
+
+            // la macchina bloccata parte dal corredo dell'app
+            var left: Data?
+            var opened = 0
+            let first = session("blocco-1")
+            let locked = AppState(locked: .init(folder: first, kit: kit, openApp: { opened += 1 }, leave: { left = $0 }))
+            await ready(locked)
+            check(locked.isLocked && locked.phone.status == .demo, "blocco: la macchina non parte")
+            check(locked.camera.id == state.camera.id && locked.lens.id == state.lens.id && locked.film.id == state.film.id,
+                  "blocco: corredo diverso da quello dell'app (\(locked.camera.id), \(locked.lens.id), \(locked.film.id))")
+            check(locked.roll.id == rollID && locked.roll.exposed == before, "blocco: rullino o contapose diversi (\(locked.roll.exposed) invece di \(before))")
+            check(locked.aperture == state.aperture && locked.shutter == state.shutter, "blocco: ghiere diverse da quelle dell'app")
+            check(!locked.showGuide && !locked.showKits, "blocco: compaiono il libretto o i corredi")
+            // corredo, provini e cambio rullino non si aprono: compare il cartellino
+            locked.openBag = .film
+            check(locked.openBag == nil && locked.lockedPrompt != nil, "blocco: il corredo si apre")
+            locked.lockedPrompt = nil
+            locked.showProvini = true
+            check(!locked.showProvini && locked.lockedPrompt != nil, "blocco: i provini si aprono")
+            locked.lockedPrompt = nil
+            locked.rollFinishedPrompt = true
+            check(!locked.rollFinishedPrompt && locked.lockedPrompt != nil, "blocco: si propone di cambiare rullino")
+            locked.openInApp()
+            await pause(0.3)
+            check(opened == 1 && locked.lockedPrompt == nil, "blocco: il passaggio all'app non parte")
+            // due scatti: restano latenti nella cartella della sessione, e il contapose va avanti
+            await click(locked)
+            await click(locked)
+            check(locked.notice == nil, "blocco: avviso «\(locked.notice ?? "")»")
+            check(locked.roll.exposed == before + 2, "blocco: contapose a \(locked.roll.exposed), non a \(before + 2)")
+            check(locked.library.shots.isEmpty, "blocco: le pose vengono sviluppate sulla schermata di blocco")
+            check(locked.library.negatives.count == 2, "blocco: \(locked.library.negatives.count) negativi invece di 2")
+            check(locked.library.negatives.allSatisfy { FileManager.default.fileExists(atPath: first.appendingPathComponent($0.file).path) },
+                  "blocco: un negativo non è nella cartella della sessione")
+            check(FileManager.default.fileExists(atPath: first.appendingPathComponent("archivio.json").path), "blocco: manca l'elenco delle pose")
+            await pause(0.3)
+            check(left != nil, "blocco: il contapose non viene lasciato all'app")
+            // una seconda uscita, senza passare dall'app, riparte da dove era arrivata la prima
+            if let left {
+                let again = AppState(locked: .init(folder: session("blocco-2"), kit: left))
+                check(again.roll.id == rollID && again.roll.exposed == before + 2, "blocco: la seconda uscita riparte da \(again.roll.exposed)")
+            }
+
+            // l'app ritira le pose
+            let taken = state.absorb(sessionAt: first)
+            check(taken == 2, "ritiro: entrate \(taken.map { "\($0)" } ?? "nessuna") pose invece di 2")
+            check(state.roll.id == rollID && state.roll.exposed == before + 2, "ritiro: contapose a \(state.roll.exposed), non a \(before + 2)")
+            check(state.notice != nil, "ritiro: nessun avviso")
+            state.notice = nil
+            for _ in 0..<400 {
+                await pause(0.05)
+                if state.rollProgress[rollID] == nil, state.developing == 0 { break }
+            }
+            if state.settings.developWhenFinished {
+                check(state.library.latent(in: rollID).count == latentBefore + 2, "ritiro: le pose non restano latenti come vuole l'impostazione")
+            } else {
+                check(state.library.shots(in: rollID).count == shotsBefore + 2,
+                      "ritiro: \(state.library.shots(in: rollID).count - shotsBefore) fotografie sviluppate invece di 2")
+                check(state.library.latent(in: rollID).isEmpty, "ritiro: restano pose latenti")
+            }
+            // ritirare due volte la stessa cartella non raddoppia niente
+            check(state.absorb(sessionAt: first) == 0, "ritiro: la stessa cartella entra due volte")
+            check(state.roll.exposed == before + 2, "ritiro: il secondo ritiro sposta il contapose")
+
+            // un corredo vecchio (l'app è andata avanti per conto suo): le pose si accodano, senza numeri doppi
+            let stale = session("blocco-3")
+            let late = AppState(locked: .init(folder: stale, kit: kit))
+            await ready(late)
+            check(late.roll.exposed == before, "blocco: il corredo vecchio non parte dal contapose vecchio")
+            await click(late)
+            check(state.absorb(sessionAt: stale) == 1, "ritiro: la posa col numero doppio non entra")
+            check(state.roll.exposed == before + 3, "ritiro: dopo l'accodamento il contapose è a \(state.roll.exposed), non a \(before + 3)")
+            for _ in 0..<400 {
+                await pause(0.05)
+                if state.rollProgress[rollID] == nil, state.developing == 0 { break }
+            }
+            let frames = (state.library.shots(in: rollID).map(\.frame) + state.library.latent(in: rollID).map(\.frame)).filter { $0 > before }
+            check(Set(frames).count == frames.count && frames.count == 3, "ritiro: numeri di posa doppi o mancanti \(frames.sorted())")
+            state.notice = nil
+
+            // una cartella senza elenco è vuota; una con l'elenco rovinato non si tocca
+            let empty = session("blocco-4")
+            try? FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+            check(state.absorb(sessionAt: empty) == 0, "ritiro: una cartella vuota dà un risultato strano")
+            try? Data("non è un elenco".utf8).write(to: empty.appendingPathComponent("archivio.json"))
+            check(state.absorb(sessionAt: empty) == nil, "ritiro: un elenco rovinato viene dato per letto")
+            // senza corredo la macchina bloccata non deve comunque cadere
+            let bare = AppState(locked: .init(folder: session("blocco-5"), kit: nil))
+            check(bare.isLocked && bare.roll.exposed == 0, "blocco: senza corredo la macchina non si prepara")
+            state.wind()
+        }
 
         // 6 · l'archivio regge il riavvio, e una fotografia si può buttare
         print("— archivio")

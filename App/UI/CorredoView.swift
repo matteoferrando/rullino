@@ -1000,10 +1000,13 @@ private struct SettingsPage: View {
                        \.filmPreview)
                 toggle("Mirino specchiato", "Pozzetti e vetri smerigliati mostrano l'immagine ribaltata, come dal vero.", \.mirrorFinder)
 
-                SectionBar(title: "Meccanica")
+                SectionBar(title: "Meccanica").id("meccanica")
                 toggle("Leva di carica", "Sulle fotocamere senza motore la pellicola va fatta avanzare a mano dopo ogni scatto: trascina la leva, oppure toccala e basta.", \.manualWind)
                 toggle("Automatismi su ogni macchina", "Programma, priorità dei tempi e di diaframma anche sulle fotocamere nate solo manuali. Spento, ogni macchina ha soltanto i modi che aveva davvero.", \.allModes)
                 toggle("Sfocato dell'ottica", "Lo sfondo si sfoca quanto lo sfocherebbe quell'ottica a quel diaframma su quel formato: molto con un luminoso tutto aperto, niente a f/11. Il telefono deve riconoscere il soggetto, e non sempre ci azzecca.", \.lensBlur)
+                if state.phone.canMeasureDepth, state.settings.lensBlur {
+                    toggle("Distanze misurate", "Questo iPhone ha il LiDAR, che misura le distanze: lo sfocato cresce con la distanza dal piano a fuoco, davanti e dietro, come in un'ottica vera. Il fuoco sta sul soggetto, oppure dove tocchi il mirino. Oltre i cinque metri circa il LiDAR non arriva più. Spento, si torna al solo riconoscimento del soggetto.", \.measuredBlur)
+                }
                 toggle("Infiltrazioni di luce", "Le fotocamere dalla tenuta incerta ogni tanto bruciano un bordo del fotogramma.", \.lightLeaks)
                 toggle("Rumori della meccanica", "Otturatore, specchio, leva di carica, motore e ghiere si fanno sentire, ogni macchina con la sua voce. Con l'iPhone in silenzioso tacciono.", \.sounds)
                 toggle("Vibrazioni", "Un colpetto sotto le dita a ogni scatto e a ogni tacca delle ghiere.", \.haptics)
@@ -1035,6 +1038,14 @@ private struct SettingsPage: View {
                     Hairline()
                 }
 
+                if LockScreen.available {
+                    SectionBar(title: "Schermata di blocco").id("blocco")
+                    Text("La macchina si apre anche a telefono bloccato. Tieni premuto sulla schermata di blocco, tocca Personalizza e metti «Rullino» al posto di uno dei due comandi in basso. Lo stesso comando si può aggiungere al Centro di Controllo e al tasto Azione, e Rullino si può scegliere nelle impostazioni del Controllo fotocamera. Lì trovi la macchina col corredo che hai lasciato qui: si inquadra, si regola e si scatta. Le pose restano latenti e si sviluppano quando riapri Rullino.")
+                        .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(18)
+                }
+
                 SectionBar(title: "Archivio").id("archivio")
                 toggle("Copia su iCloud", "Fotografie, negativi e archivio vengono copiati nella cartella dell'app sul tuo iCloud Drive. È una copia in più: dal telefono non toglie niente, e resta soltanto tua.", \.cloudBackup)
                 cloud
@@ -1061,7 +1072,7 @@ private struct SettingsPage: View {
                 .padding(.horizontal, 18).padding(.vertical, 14)
 
                 SectionBar(title: "Onestà")
-                Text("Rullino imita la resa di pellicole, ottiche e bagni con modelli messi a punto a occhio, non con misure di laboratorio: è un omaggio, non una perizia. Lo sfocato è ricostruito riconoscendo il soggetto, non misurando le distanze. Il mosso c'è soltanto dal secondo in su e in posa B. Anche i rumori sono ricostruiti, non registrati dalle macchine vere.")
+                Text("Rullino imita la resa di pellicole, ottiche e bagni con modelli messi a punto a occhio, non con misure di laboratorio: è un omaggio, non una perizia. Lo sfocato è ricostruito: dalle distanze misurate sugli iPhone col LiDAR, riconoscendo il soggetto sugli altri. Il mosso c'è soltanto dal secondo in su e in posa B. Anche i rumori sono ricostruiti, non registrati dalle macchine vere.")
                     .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(3)
                     .padding(18)
 

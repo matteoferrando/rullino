@@ -78,6 +78,24 @@ enum Snapshots {
         let only = ProcessInfo.processInfo.environment["RULLINO_SNAPSHOT_ONLY"]
         func wanted(_ key: String) -> Bool { only == nil || only!.split(separator: ",").contains(Substring(key)) }
 
+        // 0 · la macchina com'è sulla schermata di blocco (l'app è partita con RULLINO_LOCKED)
+        if state.isLocked {
+            await shot("70-blocco-macchina")
+            await expose(1)
+            state.openBag = .film
+            await pause(0.8)
+            await shot("71-blocco-cartellino")
+            state.lockedPrompt = nil
+            await pause(0.5)
+            state.rollFinishedPrompt = true
+            await pause(0.8)
+            await shot("72-blocco-rullino-finito")
+            if Lingua.english {
+                try? Lingua.missing.sorted().joined(separator: "\n").write(to: folder.appendingPathComponent("non-tradotti.txt"), atomically: true, encoding: .utf8)
+            }
+            exit(0)
+        }
+
         // 1 · reflex manuale
         if wanted("reflex") {
             await shot("01-reflex-manuale")
@@ -263,6 +281,10 @@ enum Snapshots {
             await bag(.settings, "57-note-laboratorio")
             state.debugNoteAnchor = "archivio"
             await bag(.settings, "57-note-archivio")
+            state.debugNoteAnchor = "blocco"
+            await bag(.settings, "57-note-blocco")
+            state.debugNoteAnchor = "meccanica"
+            await bag(.settings, "57-note-meccanica")
             state.debugNoteAnchor = nil
             state.showProvini = true
             await pause(1.4)
@@ -283,6 +305,14 @@ enum Snapshots {
             await bag(.lens, "63-ottiche-nomi-descrittivi")
             await bag(.darkroom, "64-sviluppo-nomi-descrittivi")
             if ProcessInfo.processInfo.environment["RULLINO_NEUTRAL"] == nil { state.settings.plainNames = false }
+            await pause(0.3)
+            // il lampeggiatore sulla slitta di una reflex che non ha un flash suo
+            pick("nikon-fm2")
+            state.flashOn = true
+            await pause(0.7)
+            await shot("65-lampeggiatore-a-slitta")
+            state.flashOn = false
+            state.notice = nil
             await pause(0.3)
         }
 

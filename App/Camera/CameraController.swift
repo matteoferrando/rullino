@@ -14,6 +14,8 @@ struct CapturedPhoto {
     var extraRotation: Int
     /// Tangente di metà campo sul lato lungo dell'obiettivo del telefono usato.
     var tanHalfLong: Double
+    /// Le distanze misurate dal telefono al momento dello scatto, dove c'è un sensore che le misura.
+    var depth: DepthMap? = nil
 }
 
 enum CameraError: LocalizedError {
@@ -40,6 +42,8 @@ final class CameraController: NSObject, ObservableObject {
     @Published private(set) var tanHalfLong: Double = 17.31 / 26
     /// Rotazione oraria che raddrizza l'immagine verticale: 0 col telefono dritto, 90/180/270 se è girato.
     @Published private(set) var extraRotation: Int = 0
+    /// Il telefono ha un sensore che misura le distanze (LiDAR).
+    @Published private(set) var canMeasureDepth = false
 
     /// Chiamata sulla coda video a ogni fotogramma (già ruotato in verticale).
     var onFrame: ((CVPixelBuffer) -> Void)?
@@ -57,9 +61,22 @@ final class CameraController: NSObject, ObservableObject {
     private struct Module {
         let device: AVCaptureDevice
         let tan: Double
+        /// Lo stesso obiettivo visto insieme al sensore di profondità, se il telefono ce l'ha.
+        var twin: AVCaptureDevice? = nil
     }
     private var modules: [Module] = []
     private var active: Module?
+    /// La fotocamera davvero collegata: quella del modulo, oppure la sua gemella con la profondità.
+    private var current: AVCaptureDevice?
+    /// Lo scatto in corso porta con sé la mappa delle distanze.
+    private var depthOn = false
+    /// La profondità ha già fatto fallire uno scatto su questo telefono: non la si chiede più.
+    private var depthBroken = false
+    /// Il punto toccato per mettere a fuoco (0…1 nel fotogramma verticale, origine in alto a sinistra).
+    /// Vuoto quando il telefono mette a fuoco da solo.
+    private var focusPoint: CGPoint?
+    /// Si vogliono le distanze misurate (lo dice AppState, prima ancora che la sessione parta).
+    private var wantsDepth = false
     private var input: AVCaptureDeviceInput?
     private var rotation: AVCaptureDevice.RotationCoordinator?
     private var rotationObservation: NSKeyValueObservation?
@@ -114,6 +131,7 @@ final class CameraController: NSObject, ObservableObject {
         DispatchQueue.main.async {
             self.moduleTans = [17.31 / 13, 17.31 / 26, 17.31 / 77]
             self.tanHalfLong = 17.31 / 26
+            self.canMeasureDepth = ProcessInfo.processInfo.environment["RULLINO_DEMO_DEPTH"] != nil
             self.status = .demo
         }
     }
@@ -176,6 +194,12 @@ final class CameraController: NSObject, ObservableObject {
             startDemo()
             return
         }
+        // il LiDAR lavora insieme al grandangolare principale: è la stessa fotocamera, con in più le distanze
+        if let lidar = AVCaptureDevice.default(.builtInLiDARDepthCamera, for: .video, position: .back),
+           let i = modules.firstIndex(where: { $0.device.deviceType == .builtInWideAngleCamera }) {
+            modules[i].twin = lidar
+            DispatchQueue.main.async { self.canMeasureDepth = true }
+        }
 
         session.beginConfiguration()
         session.sessionPreset = .photo
@@ -215,20 +239,28 @@ final class CameraController: NSObject, ObservableObject {
         }
     }
 
-    private func activate(_ m: Module) {
-        guard let newInput = try? AVCaptureDeviceInput(device: m.device) else { return }
-        session.beginConfiguration()
-        if let input { session.removeInput(input) }
-        if session.canAddInput(newInput) {
-            session.addInput(newInput)
-            input = newInput
-            active = m
-        } else if let input, session.canAddInput(input) {
-            session.addInput(input)
+    /// Accende o spegne la misura delle distanze (serve allo sfocato dell'ottica).
+    func measureDepth(_ on: Bool) {
+        sessionQueue.async {
+            guard self.wantsDepth != on else { return }
+            self.wantsDepth = on
+            guard self.configured, let m = self.active, m.twin != nil else { return }
+            self.activate(m)
         }
-        session.commitConfiguration()
+    }
 
-        if let d = active?.device {
+    private func activate(_ m: Module) {
+        // prima la gemella con la profondità, se serve e se il telefono la regge; altrimenti la fotocamera semplice
+        if wantsDepth, !depthBroken, let twin = m.twin, connect(twin, depth: true) {
+            active = m
+        } else if connect(m.device, depth: false) {
+            active = m
+        } else if let previous = active {
+            // non si è riusciti a cambiare: si torna a quella di prima
+            _ = connect(previous.device, depth: false)
+        }
+
+        if let d = current {
             // senza il permesso di configurarla, la fotocamera si lascia com'è: toccarla lo stesso farebbe chiudere l'app
             if (try? d.lockForConfiguration()) != nil {
                 if d.activeFormat.supportedColorSpaces.contains(.sRGB) { d.activeColorSpace = .sRGB }
@@ -238,7 +270,7 @@ final class CameraController: NSObject, ObservableObject {
                 d.unlockForConfiguration()
             }
             if let big = d.activeFormat.supportedMaxPhotoDimensions.max(by: { $0.width < $1.width }) {
-                photoOutput.maxPhotoDimensions = big
+                _ = RLTentare { self.photoOutput.maxPhotoDimensions = big }
             }
             let coordinator = AVCaptureDevice.RotationCoordinator(device: d, previewLayer: nil)
             rotation = coordinator
@@ -260,7 +292,8 @@ final class CameraController: NSObject, ObservableObject {
     /// Mette a fuoco ed espone sul punto indicato (coordinate 0…1 del fotogramma verticale, origine in alto a sinistra).
     func focus(at p: CGPoint) {
         sessionQueue.async {
-            guard let d = self.active?.device else { return }
+            guard let d = self.current else { return }
+            self.focusPoint = p
             // il sensore è orizzontale: il fotogramma verticale è ruotato di 90° in senso orario
             let poi = CGPoint(x: p.y, y: 1 - p.x)
             guard (try? d.lockForConfiguration()) != nil else { return }
@@ -279,8 +312,9 @@ final class CameraController: NSObject, ObservableObject {
 
     @objc private func subjectChanged() {
         sessionQueue.async {
-            guard let d = self.active?.device, (try? d.lockForConfiguration()) != nil else { return }
+            guard let d = self.current, (try? d.lockForConfiguration()) != nil else { return }
             let centre = CGPoint(x: 0.5, y: 0.5)
+            self.focusPoint = nil
             if d.isFocusPointOfInterestSupported { d.focusPointOfInterest = centre }
             if d.isFocusModeSupported(.continuousAutoFocus) { d.focusMode = .continuousAutoFocus }
             if d.isExposurePointOfInterestSupported { d.exposurePointOfInterest = centre }
@@ -293,7 +327,7 @@ final class CameraController: NSObject, ObservableObject {
     // MARK: - Scatto
 
     /// Il telefono ha un flash da far scattare.
-    var hasFlash: Bool { demoImage != nil || active?.device.hasFlash == true }
+    var hasFlash: Bool { demoImage != nil || current?.hasFlash == true }
 
     // MARK: Posa lunga
 
@@ -302,7 +336,7 @@ final class CameraController: NSObject, ObservableObject {
     func beginLongExposure() {
         guard demoImage == nil else { return }
         sessionQueue.async {
-            if let d = self.active?.device, (try? d.lockForConfiguration()) != nil {
+            if let d = self.current, (try? d.lockForConfiguration()) != nil {
                 if d.isExposureModeSupported(.locked) { d.exposureMode = .locked }
                 d.unlockForConfiguration()
             }
@@ -325,7 +359,7 @@ final class CameraController: NSObject, ObservableObject {
         let extra = (Int((rotation?.videoRotationAngleForHorizonLevelCapture ?? 90).rounded()) - 90 + 360) % 360
         let tan = active?.tan ?? tanHalfLong
         sessionQueue.async {
-            if let d = self.active?.device, (try? d.lockForConfiguration()) != nil {
+            if let d = self.current, (try? d.lockForConfiguration()) != nil {
                 if d.isExposureModeSupported(.continuousAutoExposure) { d.exposureMode = .continuousAutoExposure }
                 d.unlockForConfiguration()
             }
@@ -381,45 +415,119 @@ final class CameraController: NSObject, ObservableObject {
     /// - Parameter flash: fa scattare il lampo del telefono, dove c'è.
     func capture(detail: Double, quiet: Bool = false, flash: Bool = false) async throws -> CapturedPhoto {
         if let demo = demoImage {
-            return CapturedPhoto(data: nil, image: demo, extraRotation: 0, tanHalfLong: 17.31 / 26)
+            var photo = CapturedPhoto(data: nil, image: demo, extraRotation: 0, tanHalfLong: 17.31 / 26)
+            #if DEBUG
+            if ProcessInfo.processInfo.environment["RULLINO_DEMO_DEPTH"] != nil, wantsDepthDemo { photo.depth = DepthMap.demo() }
+            #endif
+            return photo
         }
         return try await withCheckedThrowingContinuation { cont in
             sessionQueue.async {
-                guard self.configured, self.session.isRunning, let m = self.active else {
+                guard self.configured, self.session.isRunning, let m = self.active, let device = self.current else {
                     cont.resume(throwing: CameraError.notReady)
                     return
                 }
-                let settings: AVCapturePhotoSettings
-                if self.photoOutput.availablePhotoCodecTypes.contains(.hevc) {
-                    settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.hevc])
-                } else {
-                    settings = AVCapturePhotoSettings()
-                }
-                settings.photoQualityPrioritization = .balanced
-                settings.flashMode = flash && self.photoOutput.supportedFlashModes.contains(.on) ? .on : .off
-                // il «clic» di sistema si può togliere solo dove iOS lo consente (non in Giappone o in Corea)
-                if quiet, #available(iOS 18.0, macCatalyst 18.0, *), self.photoOutput.isShutterSoundSuppressionSupported {
-                    settings.isShutterSoundSuppressionEnabled = true
-                }
-                let dims = m.device.activeFormat.supportedMaxPhotoDimensions.sorted { $0.width < $1.width }
-                if let chosen = detail > 1.4 ? dims.last : (dims.first { $0.width >= 3800 } ?? dims.last) {
-                    settings.maxPhotoDimensions = chosen
-                }
                 let extra = (Int((self.rotation?.videoRotationAngleForHorizonLevelCapture ?? 90).rounded()) - 90 + 360) % 360
-                let id = settings.uniqueID
-                let delegate = PhotoDelegate { [weak self] result in
-                    self?.sessionQueue.async { self?.delegates[id] = nil }
-                    switch result {
-                    case .success(let data):
-                        cont.resume(returning: CapturedPhoto(data: data, image: nil, extraRotation: extra, tanHalfLong: m.tan))
-                    case .failure(let e):
-                        cont.resume(throwing: e)
+                let focus = self.focusPoint
+
+                /// Prepara e fa partire lo scatto. Restituisce il motivo, se AVFoundation lo rifiuta.
+                func fire(depth: Bool) -> String? {
+                    let settings: AVCapturePhotoSettings
+                    if self.photoOutput.availablePhotoCodecTypes.contains(.hevc) {
+                        settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.hevc])
+                    } else {
+                        settings = AVCapturePhotoSettings()
                     }
+                    let id = settings.uniqueID
+                    let delegate = PhotoDelegate(depth: depth, focus: focus) { [weak self] result in
+                        self?.sessionQueue.async { self?.delegates[id] = nil }
+                        switch result {
+                        case .success(let shot):
+                            cont.resume(returning: CapturedPhoto(data: shot.data, image: nil, extraRotation: extra, tanHalfLong: m.tan,
+                                                                 depth: shot.depth))
+                        case .failure(let e):
+                            cont.resume(throwing: e)
+                        }
+                    }
+                    let refused = RLTentare {
+                        settings.photoQualityPrioritization = .balanced
+                        settings.flashMode = flash && self.photoOutput.supportedFlashModes.contains(.on) ? .on : .off
+                        // il «clic» di sistema si può togliere solo dove iOS lo consente (non in Giappone o in Corea)
+                        if quiet, #available(iOS 18.0, macCatalyst 18.0, *), self.photoOutput.isShutterSoundSuppressionSupported {
+                            settings.isShutterSoundSuppressionEnabled = true
+                        }
+                        // mai più grande di quanto l'uscita, così com'è configurata adesso, sa dare
+                        let limit = self.photoOutput.maxPhotoDimensions
+                        let dims = device.activeFormat.supportedMaxPhotoDimensions
+                            .filter { $0.width <= limit.width && $0.height <= limit.height }
+                            .sorted { $0.width < $1.width }
+                        if let chosen = detail > 1.4 ? dims.last : (dims.first { $0.width >= 3800 } ?? dims.last) {
+                            settings.maxPhotoDimensions = chosen
+                        }
+                        if depth {
+                            settings.isDepthDataDeliveryEnabled = true
+                            settings.isDepthDataFiltered = true
+                            settings.embedsDepthDataInPhoto = false
+                        }
+                        self.delegates[id] = delegate
+                        self.photoOutput.capturePhoto(with: settings, delegate: delegate)
+                    }
+                    if refused != nil { self.delegates[id] = nil }
+                    return refused
                 }
-                self.delegates[id] = delegate
-                self.photoOutput.capturePhoto(with: settings, delegate: delegate)
+
+                if self.depthOn, !self.depthBroken, self.photoOutput.isDepthDataDeliveryEnabled {
+                    if fire(depth: true) == nil { return }
+                    // questo telefono non regge lo scatto con la profondità: da qui in poi se ne fa a meno
+                    self.depthBroken = true
+                    self.activate(m)
+                }
+                if let reason = fire(depth: false) {
+                    cont.resume(throwing: CameraError.capture(reason))
+                }
             }
         }
+    }
+
+    #if DEBUG
+    /// Nelle prove la profondità finta segue l'interruttore, come quella vera.
+    private var wantsDepthDemo: Bool { sessionQueue.sync { wantsDepth } }
+    #endif
+
+    /// Collega una fotocamera alla sessione al posto di quella che c'era.
+    /// - Returns: false se non si è potuto, e in quel caso la sessione resta senza ingresso.
+    private func connect(_ device: AVCaptureDevice, depth: Bool) -> Bool {
+        guard let newInput = try? AVCaptureDeviceInput(device: device) else { return false }
+        var ok = false
+        var depthReady = false
+        let failure = RLTentare {
+            self.session.beginConfiguration()
+            // la profondità si spegne prima di staccare la fotocamera che la dava
+            if self.photoOutput.isDepthDataDeliveryEnabled { self.photoOutput.isDepthDataDeliveryEnabled = false }
+            if let old = self.input { self.session.removeInput(old) }
+            self.input = nil
+            if self.session.canAddInput(newInput) {
+                self.session.addInput(newInput)
+                self.input = newInput
+                ok = true
+                if depth, self.photoOutput.isDepthDataDeliverySupported {
+                    self.photoOutput.isDepthDataDeliveryEnabled = true
+                    depthReady = true
+                }
+            }
+            self.session.commitConfiguration()
+        }
+        if failure != nil {
+            // la configurazione è rimasta a metà: la si chiude, e della profondità non ci si fida più
+            _ = RLTentare { self.session.commitConfiguration() }
+            if depth { depthBroken = true }
+            ok = false
+        }
+        // chiesta la profondità e non avuta: questa fotocamera non serve
+        if ok, depth, !depthReady { ok = false }
+        current = ok ? device : nil
+        depthOn = ok && depthReady
+        return ok
     }
 }
 
@@ -429,7 +537,7 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
         if let long { accumulate(pb, into: long) }
         onFrame?(pb)
         frameCount += 1
-        if frameCount % 6 == 0, let d = active?.device {
+        if frameCount % 6 == 0, let d = current {
             let t = CMTimeGetSeconds(d.exposureDuration)
             let n = Double(d.lensAperture)
             let iso = Double(d.iso)
@@ -443,10 +551,22 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
 }
 
 private final class PhotoDelegate: NSObject, AVCapturePhotoCaptureDelegate {
-    private let done: (Result<Data, Error>) -> Void
+    struct Shot {
+        var data: Data
+        var depth: DepthMap?
+    }
+    private let done: (Result<Shot, Error>) -> Void
+    /// Lo scatto porta con sé la mappa delle distanze.
+    private let depth: Bool
+    /// Il punto toccato per mettere a fuoco, se ce n'è uno.
+    private let focus: CGPoint?
     private var finished = false
 
-    init(done: @escaping (Result<Data, Error>) -> Void) { self.done = done }
+    init(depth: Bool, focus: CGPoint?, done: @escaping (Result<Shot, Error>) -> Void) {
+        self.depth = depth
+        self.focus = focus
+        self.done = done
+    }
 
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
         guard !finished else { return }
@@ -454,7 +574,7 @@ private final class PhotoDelegate: NSObject, AVCapturePhotoCaptureDelegate {
         if let error {
             done(.failure(CameraError.capture(error.localizedDescription)))
         } else if let data = photo.fileDataRepresentation() {
-            done(.success(data))
+            done(.success(Shot(data: data, depth: depth ? DepthMap(photo: photo, chosen: focus) : nil)))
         } else {
             done(.failure(CameraError.noData))
         }

@@ -158,13 +158,15 @@ final class Library: ObservableObject {
     let root: URL
     private var indexURL: URL { root.appendingPathComponent("archivio.json") }
 
-    init() {
+    /// - Parameter root: una cartella diversa da quella dell'app (la usa la macchina sulla schermata di blocco).
+    init(root other: URL? = nil) {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         var folder = base.appendingPathComponent("Rullino", isDirectory: true)
         #if DEBUG
         // nelle prove l'archivio può stare altrove, per non mescolarsi a quello vero
         if let dir = ProcessInfo.processInfo.environment["RULLINO_DATA_DIR"] { folder = URL(fileURLWithPath: dir, isDirectory: true) }
         #endif
+        if let other { folder = other }
         root = folder
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         if let data = try? Data(contentsOf: indexURL) {
