@@ -1,0 +1,3 @@
+// Impostazioni comuni a tutti i bersagli.
+// Quelle personali (il team con cui si firma) stanno in Locale.xcconfig, che ognuno tiene per sé.
+#include? "Locale.xcconfig"

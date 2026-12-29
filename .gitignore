@@ -17,3 +17,6 @@ Riservato/
 
 # Schermate a piena risoluzione (quelle del README stanno in docs/)
 Anteprime/
+
+# Il team con cui firma chi compila (vedi Support/Locale.xcconfig.esempio)
+Support/Locale.xcconfig

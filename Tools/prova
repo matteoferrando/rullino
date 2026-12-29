@@ -1,0 +1,76 @@
+#!/bin/zsh
+# Le prove di Rullino, da riga di comando. Si lancia dalla cartella del progetto:
+#
+#   Tools/prova costruisci            la build di prova per Mac (Catalyst, Debug)
+#   Tools/prova ios                   l'app per iPhone con le estensioni, senza firma
+#   Tools/prova autotest [profondita] l'autotest; con «profondita» usa una mappa di distanze finta
+#   Tools/prova giro NOME [K=V ...]   fotografa le schermate in .build/giri/NOME/img
+#                                     (LANG=en SIZE=375x667 ONLY=nuovi NEUTRAL=1 DEPTH=1 LOCKED=1 TEXT=xxl ORIENT=sinistra ...)
+#   Tools/prova foglio USCITA.jpg SCALA FILE...   affianca più schermate in un foglio solo
+#   Tools/prova pacchetto             swift build e swift test del motore
+#
+# Ogni variabile K=V del giro diventa RULLINO_K=V per l'app (vedi App/Support/Snapshots.swift).
+
+set -u
+cd "$(dirname "$0")/.." || exit 1
+RADICE="$PWD"
+APP="$RADICE/.build/xcode/Build/Products/Debug-maccatalyst/Rullino.app/Contents/MacOS/Rullino"
+SCENA="${RULLINO_SCENA:-$RADICE/Tools/samples/kodim23.png}"
+
+filtra() { grep -E "error:|\*\* " | sort -u | cut -c1-300 | head -40 }
+
+case "${1:-}" in
+costruisci)
+    xcodebuild -project Rullino.xcodeproj -scheme Rullino -configuration Debug \
+        -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath .build/xcode \
+        TARGETED_DEVICE_FAMILY=1,2 CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= "${@:2}" build 2>&1 | filtra
+    ;;
+ios)
+    xcodebuild build -project Rullino.xcodeproj -scheme Rullino -configuration Release \
+        -destination 'generic/platform=iOS' -derivedDataPath .build/xcode-ios CODE_SIGNING_ALLOWED=NO 2>&1 | filtra
+    ;;
+autotest)
+    D="$RADICE/.build/prova"
+    rm -rf "$D"; mkdir -p "$D/data"
+    if [[ "${2:-}" == profondita ]]; then export RULLINO_DEMO_DEPTH=1; fi
+    RULLINO_SELFTEST="$D/esito.txt" RULLINO_DATA_DIR="$D/data" RULLINO_DEMO_IMAGE="$SCENA" "$APP" > "$D/uscita.txt" 2>&1
+    echo "uscita $?"
+    head -40 "$D/esito.txt" 2>/dev/null || tail -20 "$D/uscita.txt"
+    ;;
+giro)
+    NOME="${2:?serve un nome}"
+    D="$RADICE/.build/giri/$NOME"
+    rm -rf "$D"; mkdir -p "$D/img" "$D/dati" "$D/blocco"
+    for kv in "${@:3}"; do
+        k="${kv%%=*}"; v="${kv#*=}"
+        case "$k" in
+            ONLY) export RULLINO_SNAPSHOT_ONLY="$v" ;;
+            SIZE) export RULLINO_SNAPSHOT_SIZE="$v" ;;
+            INSETS) export RULLINO_SNAPSHOT_INSETS="$v" ;;
+            DEPTH) export RULLINO_DEMO_DEPTH="$v" ;;
+            LOCKED) export RULLINO_LOCKED="$D/blocco" ;;
+            *) export "RULLINO_$k=$v" ;;
+        esac
+    done
+    RULLINO_SNAPSHOTS="$D/img" RULLINO_DATA_DIR="$D/dati" RULLINO_DEMO_IMAGE="$SCENA" "$APP" > "$D/uscita.txt" 2>&1
+    echo "uscita $? · $(ls "$D/img" | grep -c png) schermate in .build/giri/$NOME/img"
+    [[ -f "$D/img/non-tradotti.txt" ]] && { echo "— non tradotti:"; cat "$D/img/non-tradotti.txt"; }
+    ;;
+foglio)
+    USCITA="${2:?serve il file di uscita}"; SCALA="${3:?serve la scala, per esempio 0.42}"
+    shift 3
+    args=(); filtro=""; n=0
+    for f in "$@"; do
+        args+=(-i "$f"); filtro+="[$n:v]scale=-2:1700[v$n];"; n=$((n + 1))
+    done
+    ingressi=""; for i in $(seq 0 $((n - 1))); do ingressi+="[v$i]"; done
+    ffmpeg -loglevel error -y "${args[@]}" -filter_complex "${filtro}${ingressi}hstack=inputs=$n,scale=iw*$SCALA:-2" -q:v 3 "$USCITA" && echo "$USCITA"
+    ;;
+pacchetto)
+    swift build 2>&1 | tail -3
+    swift test 2>&1 | tail -15
+    ;;
+*)
+    sed -n '2,12p' "$0"
+    ;;
+esac
