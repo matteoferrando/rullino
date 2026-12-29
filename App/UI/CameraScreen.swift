@@ -126,7 +126,7 @@ private struct ExposureClock: View {
     }
 }
 
-/// Gli interruttori sulla spalla della macchina: flash, autoscatto, doppia esposizione.
+/// I comandi sulla spalla della macchina: flash, autoscatto, doppia esposizione.
 /// Ci sono solo quelli che la macchina in mano ha davvero.
 private struct AccessoryRow: View {
     @EnvironmentObject private var state: AppState
@@ -134,31 +134,32 @@ private struct AccessoryRow: View {
     var body: some View {
         let cam = state.camera
         let flash = cam.canFlash, timer = cam.hasSelfTimer, double = cam.allowsDouble
+        let hardware = Skin.of(cam).hardware
         if flash || timer || double {
             HStack(spacing: 0) {
                 if flash {
-                    SlideSwitch(label: "FLASH", on: state.flashOn,
-                                lamp: !state.flashOn ? .off : state.flashReady ? .ready : .charging) { state.flashOn.toggle() }
+                    FlashPiece(label: "FLASH", on: state.flashOn,
+                               lamp: !state.flashOn ? .off : state.flashReady ? .ready : .charging,
+                               builtIn: cam.flash, hardware: hardware) { state.flashOn.toggle() }
                 }
                 if flash && (timer || double) { Spacer(minLength: 4) }
                 if timer {
-                    SlideSwitch(label: "AUTOSCATTO", on: state.selfTimer || state.countdown != nil,
-                                digits: state.countdown.map { "\($0)" }) {
+                    TimerLever(label: "AUTOSCATTO", armed: state.selfTimer, countdown: state.countdown, hardware: hardware) {
                         if state.countdown != nil { state.cancelTimer() } else { state.selfTimer.toggle() }
                     }
                 }
                 if timer && double { Spacer(minLength: 4) }
                 if double {
-                    SlideSwitch(label: state.doublePending ? "DOPPIA · 2ª" : "DOPPIA", on: state.doubleExposure) {
+                    DoubleLever(label: state.doublePending ? "DOPPIA · 2ª" : "DOPPIA", on: state.doubleExposure, hardware: hardware) {
                         if !state.doubleExposure, !state.doublePending { state.notice = tr("Doppia esposizione: i prossimi due scatti finiscono sullo stesso fotogramma.\nChiudi di uno stop ciascuno, o verrà troppo chiara.") }
                         state.doubleExposure.toggle()
                     }
                 }
                 if !(flash && (timer || double)) && !(timer && double) { Spacer(minLength: 0) }
             }
-            .padding(.horizontal, 12)
-            .frame(height: 30)
-            .padding(.top, 5)
+            .padding(.horizontal, 14)
+            .frame(height: 46)
+            .padding(.top, 6)
         }
     }
 }

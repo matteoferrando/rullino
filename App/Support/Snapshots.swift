@@ -417,6 +417,57 @@ enum Snapshots {
             await pause(0.5)
         }
 
+        // 7d · gli accessori sulla spalla: slitta e lampeggiatore, flash incorporato, autoscatto, doppia esposizione
+        if wanted("accessori") {
+            let cat = state.catalog
+            func rest() { state.flashOn = false; state.selfTimer = false; state.doubleExposure = false; state.countdown = nil; state.notice = nil }
+            pick("nikon-fm2")
+            if let trix = Films.get("trix400") { state.load(film: trix) }
+            rest()
+            await pause(0.8)
+            await shot("a0-accessori-a-riposo")
+            state.flashOn = true
+            state.selfTimer = true
+            state.notice = nil
+            await pause(0.8)
+            await shot("a1-flash-in-carica-autoscatto-armato")
+            await pause(2.6)
+            state.doubleExposure = true
+            state.notice = nil
+            await pause(0.6)
+            await shot("a2-flash-pronto-doppia")
+            state.countdown = 6
+            await pause(1.2)
+            await shot("a3-autoscatto-che-conta")
+            rest()
+            // le altre minuterie: vernice nera, ottone, plastica col flash incorporato, istantanea
+            let others: [(String, Camera?)] = [
+                ("a4-nera", cat.cameras.first { Skin.of($0).hardware == .black && $0.takesFlash && $0.hasSelfTimer }),
+                ("a5-ottone", cat.cameras.first { Skin.of($0).hardware == .brass }),
+                ("a6-flash-incorporato", cat.cameras.first { $0.flash && $0.type == "compact" }),
+                ("a7-istantanea", cat.cameras.first { $0.flash && $0.type == "instant" }),
+                ("a8-usa-e-getta", cat.cameras.first { $0.type == "disposable" && $0.flash }),
+            ]
+            for (name, camera) in others {
+                guard let camera else { continue }
+                state.select(camera: camera)
+                rest()
+                await pause(0.8)
+                await shot(name + "-riposo")
+                if camera.canFlash { state.flashOn = true }
+                if camera.hasSelfTimer { state.selfTimer = true }
+                if camera.allowsDouble { state.doubleExposure = true }
+                state.notice = nil
+                await pause(3.2)
+                state.notice = nil
+                await pause(0.2)
+                await shot(name + "-accesi")
+                rest()
+            }
+            pick("nikon-fm2")
+            await pause(0.4)
+        }
+
         // 8 · provini e visore
         if wanted("provini") {
             state.showProvini = true
