@@ -541,15 +541,97 @@ enum Snapshots {
 
         // 8 · provini e visore
         if wanted("provini") {
+            // un foglio vissuto: pose segnate a matita rossa, un appunto, una stampa ritagliata
+            let prints = state.visibleShots
+            if prints.count >= 2, let last = prints.last {
+                state.mark(last.id, true)
+                state.mark(prints[0].id, true)
+                state.mark(prints[1].id, true)
+                state.note(last.id, tr("più chiara, taglia a destra"))
+                let crop = PrintCrop.fitted(aspect: last.frameIsTall ? 0.8 : 1.25, frame: last.frameIsTall ? 2.0 / 3 : 1.5,
+                                            enlargement: 1.5, centre: (0.45, 0.48))
+                _ = await state.reprint(prints[1], grade: prints[1].development?.paperGrade ?? 2, toning: prints[1].development?.toning ?? .none,
+                                        printStops: 0, border: .white, crop: crop, mask: nil)
+            }
+            let printShot = state.visibleShots.last?.id
+            let croppedShot = state.visibleShots.first { $0.crop != nil }?.id
+            // un rullino di diapositive e due pose di mezzo formato
+            pick("nikon-fm2")
+            if let slide = Films.get("provia100f") { state.load(film: slide) }
+            await expose(2)
+            let slideShot = state.visibleShots.last?.id
+            pick("olympus-pen-f")
+            if let gold = Films.get("gold200") ?? Films.get("portra400") { state.load(film: gold) }
+            await expose(2)
+            let halfShot = state.visibleShots.last
+            pick("nikon-fm2")
+            await pause(0.5)
+
             state.showProvini = true
-            await pause(1.4)
+            await pause(1.6)
             await shot("16-provini")
+            state.debugProvini = "segnate"
+            await pause(0.9)
+            await shot("16b-provini-segnate")
+            state.debugProvini = "matita"
+            await pause(0.9)
+            await shot("16c-provini-matita")
+            state.debugProvini = nil
+            await pause(0.5)
+            state.debugViewerShot = croppedShot
             state.debugViewerRequest += 1
-            await pause(1.4)
+            await pause(1.6)
+            await shot("17d-visore-ritagliata")
+            state.debugViewerShot = slideShot
+            state.debugViewerRequest += 1
+            await pause(1.6)
+            await shot("17c-visore-diapositiva")
+            state.debugViewerShot = printShot
+            state.debugViewerRequest += 1
+            await pause(2.2)
             await shot("17-visore")
+            state.debugLoupe = true
+            await pause(0.7)
+            await shot("17b-lentino")
+            state.debugLoupe = false
             state.debugReprintRequest += 1
-            await pause(1.2)
+            await pause(1.8)
             await shot("18-ristampa")
+            state.debugBench = "ritaglio"
+            await pause(1.2)
+            await shot("18b-ristampa-ritaglio")
+            state.debugBench = "maschere"
+            await pause(1.4)
+            await shot("18c-ristampa-maschere")
+            state.debugBench = nil
+
+            // quello che si manda in giro, disegnato fuori schermo come quando lo si manda
+            func write<V: View>(_ view: V, _ name: String) {
+                let renderer = ImageRenderer(content: view)
+                renderer.scale = 2
+                try? renderer.uiImage?.pngData()?.write(to: folder.appendingPathComponent(name + ".png"))
+                print("scritta", name)
+            }
+            if let id = printShot, let s = state.visibleShots.first(where: { $0.id == id }), let photo = state.library.image(s) {
+                let lines = PhotoViewer.lines(for: s, state: state)
+                write(StoryCard(photo: photo, frame: s.frame, lines: lines), "19b-scheda-in-piedi")
+                if let framed = PhotoViewer.filmFramed(s, state: state) {
+                    write(ShotCard(photo: framed, frame: s.frame, lines: lines, bare: true), "19c-scheda-pellicola")
+                } else {
+                    print("niente bordo pellicola per la posa", s.frame)
+                }
+            }
+            if let id = slideShot, let s = state.visibleShots.first(where: { $0.id == id }), let photo = state.library.image(s) {
+                write(MountedSlideCard(photo: photo, frame: s.frame, date: s.date), "19d-diapositiva-nel-telaietto")
+            }
+            if let h = halfShot, let pair = PhotoViewer.pair(of: h, in: state.library.shots(in: h.rollID)),
+               let a = state.library.image(pair.first)?.cgImage, let b = state.library.image(pair.second)?.cgImage,
+               let both = FrameDecor.diptych(a, b) {
+                try? UIImage(cgImage: both).jpegData(compressionQuality: 0.85)?.write(to: folder.appendingPathComponent("19e-dittico.jpg"))
+                print("scritta 19e-dittico", both.width, "x", both.height)
+            } else {
+                print("niente dittico")
+            }
         }
         // 9 · la scheda da condividere, disegnata fuori schermo come quando la si manda
         if wanted("provini") || wanted("nuovi"), let last = state.visibleShots.last, let photo = state.library.image(last) {

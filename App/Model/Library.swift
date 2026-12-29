@@ -113,6 +113,20 @@ struct Shot: Codable, Identifiable, Hashable {
     var double: Bool?
     /// La focale su cui era regolato lo zoom. Manca con le ottiche a focale fissa.
     var focal: Double?
+    /// Ristampa: la parte del negativo che è finita sul foglio. Manca se c'è tutto.
+    var crop: PrintCrop?
+    /// Ristampa: mascherature e bruciature date sotto l'ingranditore. Mancano se non ce ne sono.
+    var mask: PrintMask?
+    /// Segnata a matita rossa sul foglio dei provini.
+    var marked: Bool?
+    /// Appunto a matita sul foglio dei provini.
+    var note: String?
+
+    /// La posa è verticale sul negativo, anche se la stampa ne ha ritagliato un pezzo di un'altra forma.
+    var frameIsTall: Bool {
+        guard let crop, !crop.isFull else { return height >= width }
+        return Double(height) / max(crop.h, 1e-6) >= Double(width) / max(crop.w, 1e-6)
+    }
 }
 
 /// Archivio su disco di rullini e fotografie.
@@ -245,6 +259,26 @@ final class Library: ObservableObject {
         shots[i].inPhotos = true
         persist()
     }
+
+    /// Il segno a matita rossa sul provino: messo o tolto.
+    func setMarked(_ id: UUID, _ on: Bool) {
+        guard let i = shots.firstIndex(where: { $0.id == id }), (shots[i].marked == true) != on else { return }
+        shots[i].marked = on ? true : nil
+        persist()
+    }
+
+    /// L'appunto a matita di una posa. Vuoto = cancellato.
+    func setNote(_ id: UUID, _ text: String) {
+        guard let i = shots.firstIndex(where: { $0.id == id }) else { return }
+        let clean = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.noteLimit))
+        let new: String? = clean.isEmpty ? nil : clean
+        guard shots[i].note != new else { return }
+        shots[i].note = new
+        persist()
+    }
+
+    /// Un appunto a matita sta in una riga.
+    nonisolated static let noteLimit = 60
 
     func delete(_ shot: Shot) {
         try? FileManager.default.removeItem(at: url(shot.file))

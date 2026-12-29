@@ -1,5 +1,6 @@
 import CoreGraphics
 import ImageIO
+import Metal
 import Photos
 import UIKit
 import UniformTypeIdentifiers
@@ -25,6 +26,16 @@ struct PrintJob {
     var border: BorderStyle
     var dateStamp: Bool
     var flash = false
+    /// Ristampa: la parte del negativo che finisce sul foglio (fotografia dritta). Vuoto = tutto.
+    var crop: PrintCrop? = nil
+    /// Ristampa: mascherature e bruciature (fotografia dritta). Vuoto = nessuna.
+    var mask: PrintMask? = nil
+
+    /// Il ritaglio che conta davvero: niente, se sul foglio c'è tutto il negativo.
+    var activeCrop: PrintCrop? {
+        guard let crop, !crop.isFull else { return nil }
+        return crop.clamped()
+    }
 }
 
 struct DevelopedPhoto {
@@ -49,6 +60,8 @@ enum DarkroomError: LocalizedError {
 /// (la luce passata dall'ottica), poi il negativo viene sviluppato e stampato.
 actor Darkroom {
     private var engine: FilmEngine?
+    /// Il negativo che sta sul banco di ristampa, già pronto per i provini.
+    private var bench: (id: UUID, texture: MTLTexture)?
     /// Lato lungo della fotografia finita, in pixel.
     static let outputLong = 3840.0
 
@@ -135,18 +148,86 @@ actor Darkroom {
         let g = job.geometry
         let info = SourceInfo(width: g.srcW, height: g.srcH, tanHalfLong: g.tanHalfLong)
         let over = g.over.count == 4 ? SIMD4<Float>(g.over[0], g.over[1], g.over[2], g.over[3]) : SIMD4<Float>(0.5, 0.5, 0.5, 0.5)
-        let recipe = RecipeBuilder.build(job.setup, source: info, portrait: true, cropOverride: over)
-        let developed = try engine.develop(job.image, recipe: recipe, width: g.outW, height: g.outH)
+        var recipe = RecipeBuilder.build(job.setup, source: info, portrait: true, cropOverride: over)
+        // ritaglio e mascherature sono pensati sulla fotografia dritta: il motore la rende com'è sul negativo
+        let back = Self.turnBack(g.rotation)
+        recipe.mask = job.mask.flatMap { $0.isNeutral ? nil : $0.rotated(clockwise: back) }
+        var width = g.outW, height = g.outH
+        let crop = job.activeCrop
+        if let crop {
+            let e = crop.rotated(clockwise: back)
+            recipe.window = [Float(e.x + e.w / 2), Float(e.y + e.h / 2), Float(e.w), Float(e.h)]
+            (width, height) = Self.size(of: e, outW: g.outW, outH: g.outH)
+        }
+        let source = try texture(for: job, engine: engine)
+        let developed = try engine.develop(texture: source, recipe: recipe, width: width, height: height)
 
         // raddrizzamento, datario, cornice
         let upright = Self.rotate(developed, clockwise: g.rotation)
         let finished = FrameDecor.decorate(upright, job: job)
 
         guard let jpeg = Self.encode(finished, job: job) else { throw DarkroomError.encode }
-        // la miniatura dei provini è senza cornice: la striscia la disegna il foglio dei provini
-        let thumb = Self.thumbnail(job.setup.film.category == .instant ? finished : upright, maxPixel: 480)
+        // la miniatura dei provini è senza cornice: la striscia la disegna il foglio dei provini.
+        // E mostra sempre tutto il negativo: il ritaglio, lì sopra, è un segno a matita.
+        var small = job.setup.film.category == .instant ? finished : upright
+        if crop != nil {
+            var whole = recipe
+            whole.window = [0.5, 0.5, 1, 1]
+            let k = 480 / Double(max(g.outW, g.outH))
+            let tw = max(8, Int((Double(g.outW) * k).rounded())), th = max(8, Int((Double(g.outH) * k).rounded()))
+            small = Self.rotate(try engine.develop(texture: source, recipe: whole, width: tw, height: th), clockwise: g.rotation)
+        }
+        let thumb = Self.thumbnail(small, maxPixel: 480)
         return DevelopedPhoto(jpeg: jpeg, thumb: thumb ?? jpeg, width: finished.width, height: finished.height)
     }
+
+    private func texture(for job: PrintJob, engine: FilmEngine) throws -> MTLTexture {
+        guard let t = engine.texture(from: job.image) else { throw EngineError.texture }
+        return t
+    }
+
+    /// Di quanto si gira, in senso orario, la fotografia dritta per riaverla com'è sul negativo.
+    static func turnBack(_ rotation: Int) -> Int { (360 - ((rotation % 360) + 360) % 360) % 360 }
+
+    /// La misura in pixel della stampa di una parte del negativo. Ingrandendo non si inventa dettaglio:
+    /// la stampa si fa un po' più grande di quello che il negativo dà, perché la grana resti incisa, e non oltre.
+    static func size(of window: PrintCrop, outW: Int, outH: Int) -> (Int, Int) {
+        let nw = window.w * Double(outW), nh = window.h * Double(outH)
+        let natural = max(nw, nh, 1)
+        let long = min(Double(max(outW, outH)), max(1600, natural * 1.5))
+        let k = long / natural
+        return (max(16, Int((nw * k).rounded())), max(16, Int((nh * k).rounded())))
+    }
+
+    // MARK: - Banco di ristampa
+
+    /// Un provino di stampa: tutto il fotogramma, piccolo, dritto e senza cornice, con la carta, il viraggio,
+    /// l'esposizione e le mascherature del momento. Il ritaglio non c'è: lo disegna il banco.
+    /// - Parameter id: il negativo sul banco. Finché è lo stesso, non lo si ricarica.
+    func proof(_ job: PrintJob, id: UUID, long: Int = 900) throws -> CGImage {
+        let engine = try self.engine ?? FilmEngine()
+        self.engine = engine
+        let g = job.geometry
+        let source: MTLTexture
+        if let bench, bench.id == id {
+            source = bench.texture
+        } else {
+            guard let t = engine.texture(from: job.image, maxLong: long * 2) else { throw EngineError.texture }
+            bench = (id, t)
+            source = t
+        }
+        let info = SourceInfo(width: g.srcW, height: g.srcH, tanHalfLong: g.tanHalfLong)
+        let over = g.over.count == 4 ? SIMD4<Float>(g.over[0], g.over[1], g.over[2], g.over[3]) : SIMD4<Float>(0.5, 0.5, 0.5, 0.5)
+        var recipe = RecipeBuilder.build(job.setup, source: info, portrait: true, cropOverride: over)
+        recipe.mask = job.mask.flatMap { $0.isNeutral ? nil : $0.rotated(clockwise: Self.turnBack(g.rotation)) }
+        let k = Double(long) / Double(max(g.outW, g.outH, 1))
+        let w = max(8, Int((Double(g.outW) * k).rounded())), h = max(8, Int((Double(g.outH) * k).rounded()))
+        let developed = try engine.develop(texture: source, recipe: recipe, width: w, height: h)
+        return Self.rotate(developed, clockwise: g.rotation)
+    }
+
+    /// Il banco di ristampa si sgombera.
+    func clearBench() { bench = nil }
 
     // MARK: - Negativi
 

@@ -1353,6 +1353,10 @@ enum Selftest {
             check(false, "controllo fotocamera: manca la macchina di prova")
         }
 
+        // 5k · il banco di ristampa: ritaglio, mascherature, segni a matita, dittico e telaietto
+        print("— banco di ristampa")
+        await bench(state, check: check, expose: expose)
+
         // 6 · l'archivio regge il riavvio, e una fotografia si può buttare
         print("— archivio")
         let again = Library()

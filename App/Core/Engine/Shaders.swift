@@ -40,6 +40,7 @@ struct LensU {
     float4 aid;         // fuoco a mano nel mirino: x = aiuto (1 stigmometro e microprismi, 2 telemetro), y = scarto, z = sfocatura del vetro
     float4 aidGeom;     // stigmometro: x = raggio del cerchio spezzato, y = della corona; telemetro: xy = semilati del riquadro; zw = com'è girato (1,0 dritto)
     float4 source;      // x = quanto rendere allo scatto prima di tutto (tempi veri), y = livello oltre il quale le alte luci non si riaprono più
+    float4 win;         // ristampa: la parte del fotogramma che si stampa (xy = centro, zw = lati; tutto = 0.5, 0.5, 1, 1)
 };
 
 // ex: x = quanto riaprire le alte luci, y = luce da rendere allo scatto, z = livello oltre il quale non si riapre più
@@ -65,7 +66,9 @@ fragment float4 fs_lens(VOut in [[stage_in]],
                         texture2d<float> src [[texture(0)]],
                         sampler s [[sampler(0)]],
                         constant LensU &u [[buffer(0)]]) {
-    float2 p = float2(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0) * u.aspectFlip.zw;
+    // sotto l'ingranditore si può stampare solo una parte del negativo: l'ottica resta quella di tutto il fotogramma
+    float2 fuv = u.win.xy + (in.uv - 0.5) * u.win.zw;
+    float2 p = float2(fuv.x * 2.0 - 1.0, 1.0 - fuv.y * 2.0) * u.aspectFlip.zw;
     float2 asp = u.aspectFlip.xy;
     float2 pa = p * asp;
     float r2 = dot(pa, pa);
@@ -76,7 +79,7 @@ fragment float4 fs_lens(VOut in [[stage_in]],
     float ghost = 0.0;
     if (u.aid.x > 0.5) {
         // senza le specchiature del mirino: l'aiuto sta fermo al centro
-        float2 q0 = float2(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0) * asp;
+        float2 q0 = float2(fuv.x * 2.0 - 1.0, 1.0 - fuv.y * 2.0) * asp;
         // a telefono girato l'aiuto resta dritto per chi guarda: «destra» e «alto» della macchina, sullo schermo
         float2 right = float2(u.aidGeom.z, -u.aidGeom.w);
         float2 up = float2(u.aidGeom.w, u.aidGeom.z);
@@ -129,7 +132,7 @@ fragment float4 fs_lens(VOut in [[stage_in]],
     float vig = exp2(-u.optics.w * (0.6 * r2 + 0.4 * r2 * r2));
     float3 gain = u.gain.rgb;
     if (u.grad.a > 0.0) {
-        float2 p0 = float2(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0);
+        float2 p0 = float2(fuv.x * 2.0 - 1.0, 1.0 - fuv.y * 2.0);
         float t = dot(p0, u.gradGeom.xy);
         float w = smoothstep(-u.gradGeom.z, u.gradGeom.z, t - 0.05) * u.grad.a;
         gain *= mix(float3(1.0), u.grad.rgb, w);
@@ -214,12 +217,13 @@ struct FilmU {
     float4 latOver;
     float4 grain;      // ampiezza, passo in pixel, cromaticità, peso della grana grossa
     float4 seed;
-    float4 misc;       // x = normalizzazione di stampa (stop)
+    float4 misc;       // x = normalizzazione di stampa (stop), y = stop a fondo scala delle mascherature (0 = nessuna)
     float4 leakA0;     // origine xy, direzione xy
     float4 leakB0;     // profondità, larghezza, intensità, calore
     float4 leakA1;
     float4 leakB1;
     float4 star;       // x = intensità dei raggi del cross screen
+    float4 win;        // ristampa: la parte del fotogramma che si stampa (xy = centro, zw = lati)
 };
 
 static inline float3 hn3(float3 t) {
@@ -249,6 +253,7 @@ fragment float4 fs_film(VOut in [[stage_in]],
                         texture3d<float> lut [[texture(3)]],
                         texture2d<float> grainTex [[texture(4)]],
                         texture2d<float> starTex [[texture(5)]],
+                        texture2d<float> maskTex [[texture(6)]],
                         sampler sLin [[sampler(0)]],
                         sampler sRep [[sampler(1)]],
                         constant FilmU &u [[buffer(0)]]) {
@@ -265,7 +270,9 @@ fragment float4 fs_film(VOut in [[stage_in]],
 
     float3 halo = haloTex.sample(sLin, in.uv).rgb;
     s += u.halo.rgb * dot(halo, float3(0.45, 0.45, 0.10)) * u.halo.a;
-    s += leak(in.uv, u.leakA0, u.leakB0, u.seed) + leak(in.uv, u.leakA1, u.leakB1, u.seed);
+    // infiltrazioni e mascherature stanno sul fotogramma intero, anche quando se ne stampa una parte
+    float2 fuv = u.win.xy + (in.uv - 0.5) * u.win.zw;
+    s += leak(fuv, u.leakA0, u.leakB0, u.seed) + leak(fuv, u.leakA1, u.leakB1, u.seed);
 
     float3 e = float3(dot(u.pre0.rgb, s), dot(u.pre1.rgb, s), dot(u.pre2.rgb, s));
     e = max(e, float3(1e-6));
@@ -284,6 +291,8 @@ fragment float4 fs_film(VOut in [[stage_in]],
     x += (fine + coarse * u.grain.w) * u.grain.x;
 
     x -= u.misc.x;
+    // mascherature e bruciature: la luce data in più o in meno al foglio, zona per zona (128 = niente)
+    if (u.misc.y > 0.0) x += (maskTex.sample(sLin, fuv).r * 255.0 - 128.0) / 127.0 * u.misc.y;
     float3 t = saturate((x - (\(lutMin))) / \(lutRange));
     float3 col = lut.sample(sLin, t * \(lutScale) + \(lutBias)).rgb;
     return float4(col, 1.0);

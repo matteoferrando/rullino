@@ -7,8 +7,15 @@ enum FrameDecor {
         let s = job.setup
         var out = image
         let instant = s.film.category == .instant
+        let crop = instant ? nil : job.activeCrop
         if job.dateStamp, s.camera.dateBack, !instant {
-            out = dateStamp(out, date: job.date)
+            // la data sta sul negativo, nel suo angolo: stampandone una parte può restare fuori dal foglio
+            var whole: CGRect?
+            if let crop {
+                let fw = CGFloat(out.width) / CGFloat(crop.w), fh = CGFloat(out.height) / CGFloat(crop.h)
+                whole = CGRect(x: -CGFloat(crop.x) * fw, y: -CGFloat(crop.y) * fh, width: fw, height: fh)
+            }
+            out = dateStamp(out, date: job.date, whole: whole)
         }
         if instant {
             return instantCard(out, format: s.format, rotation: job.geometry.rotation)
@@ -16,7 +23,8 @@ enum FrameDecor {
         switch job.border {
         case .none: return out
         case .white: return paperBorder(out)
-        case .film: return filmBorder(out, film: s.film, format: s.format, frame: job.frame)
+        // di una stampa ritagliata il bordo della pellicola non si vede più
+        case .film: return crop == nil ? filmBorder(out, film: s.film, format: s.format, frame: job.frame) : out
         }
     }
 
@@ -40,18 +48,21 @@ enum FrameDecor {
     ]
 
     /// Cifre a sette segmenti arancioni nell'angolo, come i dorsi datari degli anni '80 e '90.
-    static func dateStamp(_ image: CGImage, date: Date) -> CGImage {
+    /// - Parameter whole: dove sta il fotogramma intero rispetto a questa immagine, quando se ne stampa solo una parte.
+    static func dateStamp(_ image: CGImage, date: Date, whole: CGRect? = nil) -> CGImage {
         let size = CGSize(width: image.width, height: image.height)
+        let full = whole ?? CGRect(origin: .zero, size: size)
         let cal = Calendar(identifier: .gregorian)
         let c = cal.dateComponents([.year, .month, .day], from: date)
         let text = String(format: "'%02d %2d %2d", (c.year ?? 2000) % 100, c.month ?? 1, c.day ?? 1)
         return canvas(size) { ctx, size in
             put(image, in: CGRect(origin: .zero, size: size))
-            let h = min(size.width, size.height) * 0.030
+            let short = min(full.width, full.height)
+            let h = short * 0.030
             let w = h * 0.56, gap = h * 0.26, t = h * 0.13
             let total = CGFloat(text.count) * (w + gap) - gap
-            var x = size.width - total - min(size.width, size.height) * 0.07
-            let y = size.height - h - min(size.width, size.height) * 0.06
+            var x = full.maxX - total - short * 0.07
+            let y = full.maxY - h - short * 0.06
             ctx.setBlendMode(.screen)
             ctx.setShadow(offset: .zero, blur: t * 2.2, color: UIColor(red: 1, green: 0.30, blue: 0.02, alpha: 0.95).cgColor)
             ctx.setFillColor(UIColor(red: 1.0, green: 0.60, blue: 0.20, alpha: 0.95).cgColor)
@@ -136,6 +147,34 @@ enum FrameDecor {
             ("▸ \(frame)" as NSString).draw(at: CGPoint(x: side + w * 0.80, y: bottom), withAttributes: attrs)
         } ?? base
         return portrait ? Darkroom.rotate(framed, clockwise: 90) : framed
+    }
+
+    // MARK: - Dittico
+
+    /// Due pose del mezzo formato stampate insieme, come stanno sulla pellicola: una accanto all'altra,
+    /// col filo nero che le separa. Se la macchina era tenuta di traverso, una sopra l'altra.
+    static func diptych(_ first: CGImage, _ second: CGImage) -> CGImage? {
+        let stacked = first.width > first.height && second.width > second.height
+        if stacked {
+            let w = CGFloat(min(first.width, second.width))
+            let h1 = (CGFloat(first.height) * w / CGFloat(first.width)).rounded(), h2 = (CGFloat(second.height) * w / CGFloat(second.width)).rounded()
+            let gap = (w * 0.018).rounded()
+            return canvas(CGSize(width: w, height: h1 + gap + h2)) { ctx, size in
+                UIColor.black.setFill()
+                ctx.fill(CGRect(origin: .zero, size: size))
+                put(first, in: CGRect(x: 0, y: 0, width: w, height: h1))
+                put(second, in: CGRect(x: 0, y: h1 + gap, width: w, height: h2))
+            }
+        }
+        let h = CGFloat(min(first.height, second.height))
+        let w1 = (CGFloat(first.width) * h / CGFloat(first.height)).rounded(), w2 = (CGFloat(second.width) * h / CGFloat(second.height)).rounded()
+        let gap = (h * 0.018).rounded()
+        return canvas(CGSize(width: w1 + gap + w2, height: h)) { ctx, size in
+            UIColor.black.setFill()
+            ctx.fill(CGRect(origin: .zero, size: size))
+            put(first, in: CGRect(x: 0, y: 0, width: w1, height: h))
+            put(second, in: CGRect(x: w1 + gap, y: 0, width: w2, height: h))
+        }
     }
 
     // MARK: - Istantanee

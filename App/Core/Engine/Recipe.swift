@@ -120,6 +120,12 @@ public struct Recipe: Sendable {
     public var fovLimited: Bool = false
     /// Ritaglio nel sorgente: (x, y, larghezza, altezza) in frazioni 0…1, origine in alto a sinistra.
     public var cropRect: SIMD4<Double> = [0, 0, 1, 1]
+    /// Ristampa: la parte del fotogramma che finisce sul foglio (xy = centro, zw = lati, in frazioni del fotogramma
+    /// così come lo rende il motore). Ottica, infiltrazioni e grana restano quelle di tutto il fotogramma:
+    /// stampandone una parte, la grana si ingrandisce con lei.
+    public var window: SIMD4<Float> = [0.5, 0.5, 1, 1]
+    /// Ristampa: mascherature e bruciature, già girate come il motore rende il fotogramma. Vuoto = nessuna.
+    public var mask: PrintMask? = nil
 
     public init() {}
 }

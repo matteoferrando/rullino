@@ -6,11 +6,8 @@ extension AppState {
     /// Sviluppa e stampa un negativo. Se `old` c'è, la nuova stampa prende il suo posto.
     @discardableResult
     func printFrame(_ n: Negative, image: CGImage?, development: Development, printStops: Double, border: BorderStyle,
-                            replacing old: Shot?, keepsNegative: Bool = true) async throws -> Shot {
-        // uno zoom va rimesso sulla focale che aveva allo scatto
-        guard let cam = catalog.camera(n.cameraID), let lens = catalog.lens(n.lensID)?.at(focal: n.focal), let film = Films.get(n.filmID) else {
-            throw DarkroomError.lostNegative
-        }
+                            replacing old: Shot?, keepsNegative: Bool = true,
+                            crop: PrintCrop? = nil, mask: PrintMask? = nil) async throws -> Shot {
         let source: CGImage
         if let image {
             source = image
@@ -21,19 +18,14 @@ extension AppState {
             }
             source = loaded
         }
-        var s = ShotSetup(camera: cam, lens: lens, film: film, format: Formats.get(n.formatID), aperture: n.aperture)
-        s.exposureDelta = n.delta
-        s.eiStops = log2(Double(n.ei) / Double(max(film.iso, 1)))
-        s.development = development
-        s.expired = n.expired
-        s.filters = n.filters.compactMap { Filters.get($0) }
-        s.leak = n.leak
-        s.seed = n.seed
-        s.uprightRotation = Double(n.geometry.rotation)
-        s.printStops = printStops
-        s.sourceLift = n.lift ?? 0
-        let job = PrintJob(image: source, geometry: n.geometry, setup: s, frame: n.frame, date: n.date, aperture: n.aperture,
-                           shutter: n.shutter, ei: n.ei, border: border, dateStamp: settings.dateStamp, flash: n.flash ?? false)
+        guard var job = printJob(n, image: source, development: development, printStops: printStops, border: border) else {
+            throw DarkroomError.lostNegative
+        }
+        // un'istantanea non passa dall'ingranditore
+        if job.setup.film.category != .instant {
+            job.crop = crop.flatMap { $0.isFull ? nil : $0.clamped() }
+            job.mask = mask.flatMap { $0.isNeutral ? nil : $0 }
+        }
         let result = try await develop(job)
 
         let folder = Library.folder(for: n.rollID)
@@ -52,8 +44,36 @@ extension AppState {
         shot.flash = n.flash
         shot.double = n.double
         shot.focal = n.focal
+        shot.crop = job.activeCrop
+        shot.mask = job.mask
+        // il segno e l'appunto stanno sul provino, non sulla stampa: restano
+        // (si leggono dall'archivio: chi ristampa può avere in mano una copia di prima che venissero messi)
+        let kept = old.flatMap { o in library.shots.first { s in s.id == o.id } } ?? old
+        shot.marked = kept?.marked
+        shot.note = kept?.note
         if old != nil { library.replace(shot) } else { library.add(shot) }
         return shot
+    }
+
+    /// Tutto quello che serve alla camera oscura per stampare questo negativo.
+    func printJob(_ n: Negative, image source: CGImage, development: Development, printStops: Double, border: BorderStyle) -> PrintJob? {
+        // uno zoom va rimesso sulla focale che aveva allo scatto
+        guard let cam = catalog.camera(n.cameraID), let lens = catalog.lens(n.lensID)?.at(focal: n.focal), let film = Films.get(n.filmID) else {
+            return nil
+        }
+        var s = ShotSetup(camera: cam, lens: lens, film: film, format: Formats.get(n.formatID), aperture: n.aperture)
+        s.exposureDelta = n.delta
+        s.eiStops = log2(Double(n.ei) / Double(max(film.iso, 1)))
+        s.development = development
+        s.expired = n.expired
+        s.filters = n.filters.compactMap { Filters.get($0) }
+        s.leak = n.leak
+        s.seed = n.seed
+        s.uprightRotation = Double(n.geometry.rotation)
+        s.printStops = printStops
+        s.sourceLift = n.lift ?? 0
+        return PrintJob(image: source, geometry: n.geometry, setup: s, frame: n.frame, date: n.date, aperture: n.aperture,
+                        shutter: n.shutter, ei: n.ei, border: border, dateStamp: settings.dateStamp, flash: n.flash ?? false)
     }
 
     /// Sviluppa una posa. In secondo piano iOS toglie la scheda grafica: se lo sviluppo fallisce,
@@ -165,8 +185,10 @@ extension AppState {
         watchLab()
     }
 
-    /// Ristampa una fotografia dal suo negativo: altra carta, altro viraggio, più chiara o più scura.
-    func reprint(_ shot: Shot, grade: Int, toning: Toning, printStops: Double, border: BorderStyle) async -> Bool {
+    /// Ristampa una fotografia dal suo negativo: altra carta, altro viraggio, più chiara o più scura,
+    /// tutta o in parte, con le sue mascherature.
+    func reprint(_ shot: Shot, grade: Int, toning: Toning, printStops: Double, border: BorderStyle,
+                 crop: PrintCrop? = nil, mask: PrintMask? = nil) async -> Bool {
         guard let id = shot.negativeID, let n = library.negative(id) else {
             notice = DarkroomError.lostNegative.errorDescription
             return false
@@ -177,7 +199,8 @@ extension AppState {
         developing += 1
         defer { developing -= 1 }
         do {
-            try await printFrame(n, image: nil, development: dev, printStops: printStops, border: border, replacing: shot)
+            try await printFrame(n, image: nil, development: dev, printStops: printStops, border: border, replacing: shot,
+                                 crop: crop, mask: mask)
             refreshLastPrint()
             return true
         } catch {
@@ -212,6 +235,20 @@ extension AppState {
                 library.markInPhotos(shot.id)
             }
         }
+    }
+
+    // MARK: - Matita rossa
+
+    /// Segna (o non segna più) una posa a matita rossa sul foglio dei provini.
+    func mark(_ id: UUID, _ on: Bool) {
+        library.setMarked(id, on)
+        objectWillChange.send()
+    }
+
+    /// L'appunto a matita di una posa.
+    func note(_ id: UUID, _ text: String) {
+        library.setNote(id, text)
+        objectWillChange.send()
     }
 
     /// Butta via una fotografia e aggiorna il provino che spunta dal dorso.

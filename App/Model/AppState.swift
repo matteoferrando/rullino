@@ -111,7 +111,15 @@ final class AppState: ObservableObject {
     /// Nelle prove: immagine fissa al posto del mirino, per poter fotografare la schermata.
     @Published var debugFinder: UIImage?
     @Published var debugViewerRequest = 0
+    /// Nelle prove: la fotografia da aprire nel visore (vuoto = l'ultima).
+    var debugViewerShot: UUID?
     @Published var debugReprintRequest = 0
+    /// Nelle prove: il banco di ristampa già al lavoro («ritaglio», «maschere»).
+    @Published var debugBench: String?
+    /// Nelle prove: il foglio dei provini con la matita in mano («matita») o con le sole pose segnate («segnate»).
+    @Published var debugProvini: String?
+    /// Nelle prove: il lentino sopra la fotografia del visore.
+    @Published var debugLoupe = false
     @Published var debugKitsRequest = 0
     var debugNoteAnchor: String?
     #endif

@@ -37,6 +37,10 @@ public final class FilmEngine {
     private let grainTexture: MTLTexture
     private let lutTexture: MTLTexture
     private var lutKey: Int?
+    /// Mascherature: una sola cella neutra quando non ce ne sono.
+    private let plainMask: MTLTexture
+    private var maskTexture: MTLTexture?
+    private var maskKey: PrintMask?
     private var textureCache: CVMetalTextureCache?
     private var targets: [String: Targets] = [:]
 
@@ -45,12 +49,12 @@ public final class FilmEngine {
     private static let grainSigma: Float = 36.0 / 255.0
 
     // Devono rispecchiare le struct Metal in Shaders.swift.
-    private struct LensU { var crop, aspectFlip, optics, soft, gain, grad, gradGeom, aid, aidGeom, source: SIMD4<Float> }
+    private struct LensU { var crop, aspectFlip, optics, soft, gain, grad, gradGeom, aid, aidGeom, source, win: SIMD4<Float> }
     private struct VecU { var p: SIMD4<Float> }
     private struct VecU2 { var p, q: SIMD4<Float> }
     private struct FilmU {
         var mix, halo, pre0, pre1, pre2, latUnder, latOver, grain, seed, misc: SIMD4<Float>
-        var leakA0, leakB0, leakA1, leakB1, star: SIMD4<Float>
+        var leakA0, leakB0, leakA1, leakB1, star, win: SIMD4<Float>
     }
 
     private final class Targets {
@@ -103,6 +107,8 @@ public final class FilmEngine {
         ld.usage = .shaderRead
         guard let lt = dev.makeTexture(descriptor: ld) else { throw EngineError.texture }
         lutTexture = lt
+        guard let pm = Self.maskTexture(PrintMask(w: 1, h: 1), device: dev) else { throw EngineError.texture }
+        plainMask = pm
         CVMetalTextureCacheCreate(nil, nil, dev, nil, &textureCache)
         setLook(FilmLook())
     }
@@ -178,6 +184,28 @@ public final class FilmEngine {
         lutKey = key
     }
 
+    private static func maskTexture(_ mask: PrintMask, device: MTLDevice) -> MTLTexture? {
+        guard mask.isValid else { return nil }
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r8Unorm, width: mask.w, height: mask.h, mipmapped: false)
+        d.usage = .shaderRead
+        guard let t = device.makeTexture(descriptor: d) else { return nil }
+        [UInt8](mask.cells).withUnsafeBytes { p in
+            t.replace(region: MTLRegionMake2D(0, 0, mask.w, mask.h), mipmapLevel: 0, withBytes: p.baseAddress!, bytesPerRow: mask.w)
+        }
+        return t
+    }
+
+    /// La texture delle mascherature di questa ricetta: si rifà solo quando cambiano.
+    private func mask(for r: Recipe) -> (texture: MTLTexture, reach: Float) {
+        guard let m = r.mask, !m.isNeutral else { return (plainMask, 0) }
+        if m != maskKey || maskTexture == nil {
+            maskTexture = Self.maskTexture(m, device: device)
+            maskKey = m
+        }
+        guard let t = maskTexture else { return (plainMask, 0) }
+        return (t, Float(PrintMask.reach))
+    }
+
     /// Libera i buffer intermedi di uno slot (dopo uno scatto ad alta risoluzione).
     public func releaseTargets(slot: String) { targets[slot] = nil }
 
@@ -202,8 +230,7 @@ public final class FilmEngine {
     }
 
     /// Texture in virgola mobile da un'immagine che porta luce oltre il bianco: i valori restano quelli, lineari.
-    private func wideTexture(from image: CGImage) -> MTLTexture? {
-        let w = image.width, h = image.height
+    private func wideTexture(from image: CGImage, width w: Int, height h: Int) -> MTLTexture? {
         let info = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.floatComponents.rawValue | CGBitmapInfo.byteOrder16Little.rawValue
         guard w > 0, h > 0, let space = CGColorSpace(name: CGColorSpace.extendedLinearSRGB),
               let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 16, bytesPerRow: w * 8, space: space, bitmapInfo: info),
@@ -218,9 +245,11 @@ public final class FilmEngine {
     }
 
     /// Texture (lettura lineare) da un'immagine: sRGB a 8 bit, oppure in virgola mobile se porta luce oltre il bianco.
-    public func texture(from image: CGImage) -> MTLTexture? {
-        if Self.isWide(image), let wide = wideTexture(from: image) { return wide }
-        let w = image.width, h = image.height
+    /// - Parameter maxLong: se l'immagine è più grande, la texture si fa di questa misura sul lato lungo.
+    public func texture(from image: CGImage, maxLong: Int? = nil) -> MTLTexture? {
+        let k = maxLong.map { min(1, Double($0) / Double(max(image.width, image.height, 1))) } ?? 1
+        let w = max(1, Int((Double(image.width) * k).rounded())), h = max(1, Int((Double(image.height) * k).rounded()))
+        if Self.isWide(image), let wide = wideTexture(from: image, width: w, height: h) { return wide }
         guard w > 0, h > 0, let space = CGColorSpace(name: CGColorSpace.sRGB),
               let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space,
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
@@ -300,8 +329,15 @@ public final class FilmEngine {
         ensure(&t.scene, w, h, mip: true)
         guard let scene = t.scene else { throw EngineError.texture }
 
+        // ristampa di una parte del negativo: quanto misurerebbe in pixel il fotogramma intero a questo ingrandimento
+        let win = SIMD4<Float>(r.window.x, r.window.y, min(max(r.window.z, 0.01), 1), min(max(r.window.w, 0.01), 1))
+        let fullW = Float(w) / win.z, fullH = Float(h) / win.w
+        let fullLong = max(fullW, fullH)
+        // le sfocature sono frazioni del fotogramma intero: sul foglio crescono con l'ingrandimento
+        let enlarge = fullLong / Float(max(w, h))
+
         // 1 · ottica
-        let halfDiagPx = Float(w * w + h * h).squareRoot() / 2
+        let halfDiagPx = (fullW * fullW + fullH * fullH).squareRoot() / 2
         let blurPx = ((r.softBase * r.softBase + r.viewBlur * r.viewBlur).squareRoot() + r.softCorner) * halfDiagPx
         let swirlPx = r.swirl * halfDiagPx
         let reach = max(blurPx, swirlPx)
@@ -316,7 +352,8 @@ public final class FilmEngine {
                        aid: [r.aidKind, r.aidOffset, r.viewBlur, 0],
                        aidGeom: [r.aidSize.x, r.aidSize.y, r.aidTurn.x, r.aidTurn.y],
                        // uno scatto in virgola mobile porta già la luce delle sue alte luci: lì non c'è da indovinarla
-                       source: [max(r.sourceGain, 0.01), source.pixelFormat == .rgba16Float ? Self.wideKnee : 1, 0, 0])
+                       source: [max(r.sourceGain, 0.01), source.pixelFormat == .rgba16Float ? Self.wideKnee : 1, 0, 0],
+                       win: win)
         pass(cb, to: scene, pipeline: try pipeline("fs_lens", format: Self.hdr)) { e in
             e.setFragmentTexture(source, index: 0)
             e.setFragmentBytes(&lu, length: MemoryLayout<LensU>.stride, index: 0)
@@ -327,8 +364,8 @@ public final class FilmEngine {
         }
 
         // 2 · buffer sfocati per diffusione e alone
-        try blurChain(cb, scene: scene, a: &t.softA, b: &t.softB, sigmaFrac: r.softSigma, threshold: -1, mip: true)
-        try blurChain(cb, scene: scene, a: &t.haloA, b: &t.haloB, sigmaFrac: r.haloSigma, threshold: r.haloThreshold, mip: false)
+        try blurChain(cb, scene: scene, a: &t.softA, b: &t.softB, sigmaFrac: r.softSigma * enlarge, threshold: -1, mip: true)
+        try blurChain(cb, scene: scene, a: &t.haloA, b: &t.haloB, sigmaFrac: r.haloSigma * enlarge, threshold: r.haloThreshold, mip: false)
         guard let soft = t.softA, let halo = t.haloA else { throw EngineError.texture }
 
         // 2b · raggi del cross screen
@@ -338,7 +375,7 @@ public final class FilmEngine {
             let k = min(1, 900 / long)
             ensure(&t.star, Int(Float(w) * k), Int(Float(h) * k), mip: false)
             if let st = t.star {
-                var su = VecU2(p: [r.starThreshold, r.starLength, Float(r.starRays / 2), r.starAngle],
+                var su = VecU2(p: [r.starThreshold, r.starLength * enlarge, Float(r.starRays / 2), r.starAngle],
                                q: [long / Float(w), long / Float(h), max(0, log2(1 / k)) + 0.7, r.starStrength * 5])
                 pass(cb, to: st, pipeline: try pipeline("fs_star", format: Self.hdr)) { e in
                     e.setFragmentTexture(scene, index: 0)
@@ -349,7 +386,7 @@ public final class FilmEngine {
         }
 
         // 3 · pellicola. La grana ha una dimensione fisica: si converte in pixel dell'immagine corrente.
-        var pitch = r.grainSizeFrac * Float(max(w, h))
+        var pitch = r.grainSizeFrac * fullLong
         var amount = r.grainAmount / Self.grainSigma
         if pitch < 1 {
             amount *= max(pitch, 0.35)
@@ -357,15 +394,17 @@ public final class FilmEngine {
         } else {
             amount *= 1 + 0.45 * min(pitch - 1, 1.2)
         }
+        let masking = mask(for: r)
         var fu = FilmU(mix: [r.mist, r.veil, 1, r.bypass ? 1 : 0],
                        halo: [r.haloColor.x, r.haloColor.y, r.haloColor.z, r.haloStrength],
                        pre0: SIMD4(r.preMix[0], 0), pre1: SIMD4(r.preMix[1], 0), pre2: SIMD4(r.preMix[2], 0),
                        latUnder: SIMD4(r.latUnder, 0), latOver: SIMD4(r.latOver, 0),
                        grain: [amount, pitch, r.grainChroma, r.grainCoarse],
                        seed: r.seed,
-                       misc: [r.norm, 0, 0, 0],
+                       misc: [r.norm, masking.reach, 0, 0],
                        leakA0: r.leakA[0], leakB0: r.leakB[0], leakA1: r.leakA[1], leakB1: r.leakB[1],
-                       star: [r.starRays >= 2 ? 1 : 0, 0, 0, 0])
+                       star: [r.starRays >= 2 ? 1 : 0, 0, 0, 0],
+                       win: win)
         pass(cb, to: target, pipeline: try pipeline("fs_film", format: target.pixelFormat)) { e in
             e.setFragmentTexture(scene, index: 0)
             e.setFragmentTexture(soft, index: 1)
@@ -373,6 +412,7 @@ public final class FilmEngine {
             e.setFragmentTexture(self.lutTexture, index: 3)
             e.setFragmentTexture(self.grainTexture, index: 4)
             e.setFragmentTexture(starTex, index: 5)
+            e.setFragmentTexture(masking.texture, index: 6)
             e.setFragmentBytes(&fu, length: MemoryLayout<FilmU>.stride, index: 0)
         }
     }
@@ -380,6 +420,11 @@ public final class FilmEngine {
     /// Sviluppa un'immagine fissa alla risoluzione indicata e la restituisce come `CGImage` sRGB.
     public func develop(_ image: CGImage, recipe: Recipe, width: Int, height: Int) throws -> CGImage {
         guard let source = texture(from: image) else { throw EngineError.texture }
+        return try develop(texture: source, recipe: recipe, width: width, height: height)
+    }
+
+    /// Come sopra, da una texture già pronta: i provini di stampa si rifanno a ogni ritocco, il negativo si carica una volta sola.
+    public func develop(texture source: MTLTexture, recipe: Recipe, width: Int, height: Int) throws -> CGImage {
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: width, height: height, mipmapped: false)
         d.usage = [.renderTarget, .shaderRead]
         d.storageMode = .shared
