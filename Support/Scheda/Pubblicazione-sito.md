@@ -38,6 +38,8 @@ Letto sulla documentazione di Cloudflare il 29 dicembre 2026.
 
    Si apre su `http://localhost:8787`, con intestazioni, rimandi e pagina 404 veri.
 
+   Questa prova è stata fatta il 29 dicembre 2026 con Wrangler 4.177.0 sul commit `36818a2`, e ha dato i risultati della tabella più sotto: 200 sulle sei pagine con le intestazioni di sicurezza, 307 da `/privacy.html` a `/privacy`, 301 dai rimandi di `_redirects`, pagina 404 italiana e inglese a ogni profondità, cache di un anno sulle immagini, 404 per `/_headers`, `/_redirects` e per i file fuori da `pubblico`. Aperte in un browser, le pagine non hanno fatto richieste ad altri siti, non hanno messo cookie e non hanno dato errori in console (a parte il 404 delle pagine 404, che è voluto). Restano da vedere soltanto sul sito vero: il certificato, il rimando da `http` a `https`, la riga `X-Robots-Tag` per gli indirizzi `workers.dev` e l'eventuale cookie di Cloudflare.
+
 ## Pubblicare
 
 Tre strade. Danno lo stesso risultato.
