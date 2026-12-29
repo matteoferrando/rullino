@@ -1,0 +1,90 @@
+/* La copertina da 1200 × 630 per le anteprime dei collegamenti. Non fa parte del sito pubblicato. */
+
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 1200px; height: 630px; overflow: hidden; background: #ece4d2; }
+
+.copertina {
+  position: relative;
+  width: 1200px;
+  height: 630px;
+  overflow: hidden;
+  background-color: #ece4d2;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .47  0 0 0 0 .42  0 0 0 .09 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+  color: #1d1b18;
+}
+
+.testo {
+  position: absolute;
+  left: 72px;
+  top: 64px;
+  width: 660px;
+}
+.insegna {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 4px solid #1d1b18;
+  font: 700 22px/1 "Futura-Bold", Futura, sans-serif;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+.insegna b {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #f58f21;
+  box-shadow: inset 0 0 0 3px #1d1b18;
+}
+h1 {
+  margin-top: 34px;
+  font: 800 92px/0.92 "Futura-CondensedExtraBold", Futura, sans-serif;
+  letter-spacing: -0.005em;
+}
+.riga {
+  margin-top: 24px;
+  font: 400 27px/1.3 "AmericanTypewriter", "American Typewriter", serif;
+  color: #5f5a50;
+  text-wrap: balance;
+}
+
+/* il telefono sporge dal bordo della pellicola, un po' ruotato, come posato sul tavolo */
+.telefono {
+  position: absolute;
+  right: 84px;
+  top: 58px;
+  width: 316px;
+  transform: rotate(4deg);
+  transform-origin: 50% 30%;
+}
+.telefono img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 7px solid #0b0b0a;
+  border-radius: 42px;
+  background: #0b0b0a;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14), 0 26px 50px -16px rgb(0 0 0 / 0.55), 0 5px 12px rgb(0 0 0 / 0.28);
+}
+
+/* il bordo del negativo: perforazioni e scritte arancioni */
+.bordo {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 74px;
+  padding: 0 72px 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 92px;
+  background-color: #0b0b0a;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='44' height='30'><rect x='11' y='4' width='22' height='22' rx='4' fill='%23ece4d2'/></svg>");
+  background-repeat: repeat-x;
+  background-position: 6px 6px;
+  font: 700 19px/1 "DINCondensed-Bold", "DIN Condensed", sans-serif;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #f29e33;
+}
+.bordo span { padding-bottom: 7px; }

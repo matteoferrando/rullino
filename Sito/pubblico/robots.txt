@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://rullino.matteoferrando.com/sitemap.xml

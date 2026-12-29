@@ -1,0 +1,735 @@
+/* Rullino Fotografico — il sito.
+   L'idea: il foglietto d'istruzioni che sta nella scatola del rullino. Carta, inchiostro e un solo rosso,
+   come il Corredo dell'app; una striscia di pellicola mezzo formato porta le schermate.
+   Nessuno script, nessuna risorsa presa da altri siti. */
+
+:root {
+  /* i colori sono quelli dell'app (App/UI/Materials.swift) */
+  --carta: #ece4d2;
+  --carta-ombra: #dfd6c2;
+  --carta-chiara: #f4eede;
+  --inchiostro: #1d1b18;
+  --inchiostro-lieve: #5f5a50;
+  --rosso: #b92818;
+  --arancio: #f58f21;
+  --sul-disco: #1d1b18;
+  --pellicola: #0b0b0a;
+  --bordo-pellicola: #f29e33;
+  --smalto: #ede8d9;
+  --filo: rgb(29 27 24 / 0.24);
+  --ombra: rgb(29 27 24 / 0.28);
+  --grana: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .11  0 0 0 0 .1  0 0 0 0 .09  0 0 0 .07 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+  --fori: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='29' height='18'><rect x='7.5' y='3' width='14' height='11' rx='2.6' fill='%23ece4d2'/></svg>");
+
+  /* i caratteri dell'app dove ci sono già (iPhone, iPad, Mac); altrove i più vicini che ogni sistema ha di suo */
+  --manifesto: "Rullino Manifesto", Impact, Haettenschweiler, "Roboto Condensed", "Arial Narrow", sans-serif-condensed, sans-serif;
+  --etichetta: "Rullino Etichetta", "Century Gothic", "Avenir Next", "Trebuchet MS", "Segoe UI", Roboto, sans-serif;
+  --battuta: "Rullino Battuta", "American Typewriter", Rockwell, "Courier New", "Cutive Mono", Courier, monospace;
+  --ghiera: "Rullino Ghiera", "DIN Condensed", "Bahnschrift Condensed", "Roboto Condensed", "Arial Narrow", sans-serif-condensed, sans-serif;
+
+  --margine: clamp(20px, 5vw, 44px);
+  --colonna: 1080px;
+  color-scheme: light;
+}
+
+/* al buio: la camera oscura. Corpo macchina nero, incisioni a smalto, il rosso della luce di sicurezza */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --carta: #141311;
+    --carta-ombra: #1d1b18;
+    --carta-chiara: #1b1917;
+    --inchiostro: #ede8d9;
+    --inchiostro-lieve: #aaa497;
+    --rosso: #f0593f;
+    --filo: rgb(237 232 217 / 0.24);
+    --ombra: rgb(0 0 0 / 0.6);
+    --pellicola: #2b2723;
+    --grana: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .93  0 0 0 0 .91  0 0 0 0 .85  0 0 0 .035 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+    --fori: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='29' height='18'><rect x='7.5' y='3' width='14' height='11' rx='2.6' fill='%23141311'/></svg>");
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --carta: #141311;
+  --carta-ombra: #1d1b18;
+  --carta-chiara: #1b1917;
+  --inchiostro: #ede8d9;
+  --inchiostro-lieve: #aaa497;
+  --rosso: #f0593f;
+  --filo: rgb(237 232 217 / 0.24);
+  --ombra: rgb(0 0 0 / 0.6);
+  --pellicola: #2b2723;
+  --grana: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .93  0 0 0 0 .91  0 0 0 0 .85  0 0 0 .035 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+  --fori: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='29' height='18'><rect x='7.5' y='3' width='14' height='11' rx='2.6' fill='%23141311'/></svg>");
+  color-scheme: dark;
+}
+
+/* Futura, American Typewriter e DIN sono già su iPhone, iPad e Mac, e qui si chiamano per nome.
+   Il sito non porta con sé nessun file di caratteri: altrove si usano quelli del sistema, scelti sopra. */
+@font-face {
+  font-family: "Rullino Manifesto";
+  font-weight: 800;
+  src: local("Futura-CondensedExtraBold"), local("Futura Condensed ExtraBold");
+}
+@font-face {
+  font-family: "Rullino Etichetta";
+  font-weight: 500;
+  src: local("Futura-Medium"), local("Futura Medium");
+}
+@font-face {
+  font-family: "Rullino Etichetta";
+  font-weight: 700;
+  src: local("Futura-Bold"), local("Futura Bold");
+}
+@font-face {
+  font-family: "Rullino Battuta";
+  font-weight: 400;
+  src: local("AmericanTypewriter"), local("American Typewriter");
+}
+@font-face {
+  font-family: "Rullino Ghiera";
+  font-weight: 700;
+  src: local("DINCondensed-Bold"), local("DIN Condensed Bold");
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+body {
+  margin: 0;
+  background-color: var(--carta);
+  background-image: var(--grana);
+  color: var(--inchiostro);
+  font-family: var(--battuta);
+  font-size: 17px;
+  line-height: 1.58;
+  overflow-wrap: break-word;
+}
+
+img { max-width: 100%; height: auto; display: block; }
+
+a {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-color: var(--rosso);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+a:hover { color: var(--rosso); }
+:focus-visible { outline: 2px solid var(--rosso); outline-offset: 3px; }
+
+p { margin: 0; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+
+.dentro {
+  width: 100%;
+  max-width: calc(var(--colonna) + 2 * var(--margine));
+  margin-inline: auto;
+  padding-inline: var(--margine);
+}
+
+.salta {
+  position: absolute;
+  left: -200vw;
+}
+.salta:focus {
+  left: var(--margine);
+  top: 10px;
+  z-index: 5;
+  background: var(--inchiostro);
+  color: var(--carta);
+  padding: 8px 12px;
+  font: 700 13px/1.2 var(--etichetta);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* ——— Testata ——— */
+
+.testata {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px 26px;
+  padding-block: 22px 14px;
+  border-bottom: 2px solid var(--inchiostro);
+}
+.testata nav { grid-column: 1 / -1; grid-row: 2; }
+.lingua {
+  grid-column: 2;
+  grid-row: 1;
+  margin-bottom: 3px;
+  padding: 6px 9px 5px;
+  border: 1.5px solid var(--inchiostro);
+  font: 700 11px/1 var(--etichetta);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.lingua:hover { background: var(--inchiostro); color: var(--carta); }
+@media (min-width: 760px) {
+  .testata { grid-template-columns: minmax(0, 1fr) auto auto; padding-bottom: 16px; }
+  .testata nav { grid-column: 2; grid-row: 1; }
+  .lingua { grid-column: 3; margin-bottom: 4px; }
+}
+.marca {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.marca b {
+  font: 800 34px/0.9 var(--manifesto);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+.marca span {
+  font: 700 11px/1 var(--etichetta);
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+}
+.marca:hover { color: inherit; }
+.marca:hover b { color: var(--rosso); }
+@media (max-width: 440px) {
+  .testata { column-gap: 14px; }
+  .marca { gap: 7px; }
+  .marca b { font-size: 30px; }
+  .marca span { font-size: 9.5px; letter-spacing: 0.2em; }
+  .lingua { padding-inline: 7px; letter-spacing: 0.13em; font-size: 10.5px; }
+}
+@media (max-width: 350px) {
+  .marca span { display: none; }
+}
+
+.voci {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: 700 12px/1.3 var(--etichetta);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.voci a {
+  display: inline-block;
+  padding-block: 6px;
+  text-decoration: none;
+}
+.voci a:hover, .voci a[aria-current="page"] {
+  text-decoration-line: underline;
+  text-decoration-color: var(--rosso);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.45em;
+}
+.voci a[aria-current="page"] { color: inherit; }
+
+/* ——— Apertura ——— */
+
+.apertura {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 36px;
+  padding-block: clamp(34px, 7vw, 72px) clamp(44px, 7vw, 76px);
+  align-items: center;
+}
+@media (min-width: 860px) {
+  .apertura { grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); gap: 56px; }
+}
+
+.incisione {
+  font: 700 17px/1.2 var(--ghiera);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--inchiostro-lieve);
+}
+
+.apertura h1 {
+  margin-top: 14px;
+  font: 800 clamp(46px, 10.4vw, 104px)/0.92 var(--manifesto);
+  letter-spacing: -0.005em;
+}
+.apertura .sommario {
+  margin-top: 22px;
+  max-width: 34em;
+  font-size: clamp(17px, 2.1vw, 20px);
+  line-height: 1.55;
+}
+
+.stato {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px 26px;
+  margin-top: 32px;
+}
+.timbro {
+  display: inline-block;
+  padding: 10px 16px 9px;
+  border: 2.5px solid var(--rosso);
+  outline: 1px solid var(--rosso);
+  outline-offset: 3px;
+  color: var(--rosso);
+  font: 700 14px/1.15 var(--etichetta);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  transform: rotate(-2.2deg);
+  margin: 4px 6px;
+}
+.stato p {
+  flex: 1 1 15em;
+  max-width: 24em;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--inchiostro-lieve);
+}
+
+/* una schermata dell'app, nel suo telefono */
+.telefono {
+  margin: 0;
+  justify-self: center;
+  width: min(300px, 74%);
+}
+.telefono img {
+  width: 100%;
+  border-radius: 13% / 6%;
+  border: 5px solid #0b0b0a;
+  background: #0b0b0a;
+  box-shadow: 0 1px 0 1px rgb(255 255 255 / 0.12) inset, 0 22px 38px -16px var(--ombra), 0 3px 8px var(--ombra);
+}
+@media (min-width: 860px) {
+  .apertura .telefono { width: min(320px, 100%); transform: rotate(2.4deg); }
+}
+
+/* ——— La striscia di pellicola ——— */
+
+.striscia {
+  background: var(--pellicola);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: #4a463f var(--pellicola);
+  border-block: 1px solid var(--filo);
+}
+.striscia ol {
+  display: flex;
+  gap: 16px;
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  padding: 30px max(var(--margine), calc((100vw - 1150px) / 2));
+  list-style: none;
+  justify-content: flex-start;
+  background-image: var(--fori), var(--fori);
+  background-repeat: repeat-x, repeat-x;
+  background-position: left 6px top 5px, left 6px bottom 5px;
+}
+@media (min-width: 1190px) {
+  .striscia ol { justify-content: center; }
+}
+.striscia li {
+  scroll-snap-align: center;
+  flex: 0 0 auto;
+  width: 214px;
+}
+.striscia figure { margin: 0; }
+.striscia .numero {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  height: 26px;
+  padding-inline: 2px;
+  font: 700 17px/26px var(--ghiera);
+  letter-spacing: 0.1em;
+  color: var(--bordo-pellicola);
+}
+.striscia .numero i {
+  font-style: normal;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  opacity: 0.75;
+}
+.striscia img {
+  width: 100%;
+  border-radius: 3px;
+  background: #151412;
+}
+.striscia figcaption {
+  padding-top: 9px;
+  min-height: 46px;
+  font: 700 11px/1.35 var(--etichetta);
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: var(--smalto);
+}
+
+/* ——— Sezioni ——— */
+
+.sezione { padding-block: clamp(48px, 8vw, 88px) 0; }
+.sezione:last-of-type { padding-bottom: clamp(48px, 8vw, 88px); }
+
+/* i titoli come sul libretto dell'app: una parola da manifesto, il resto battuto a macchina */
+.titolo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 16px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--inchiostro);
+  font: 800 clamp(40px, 7.4vw, 62px)/0.95 var(--manifesto);
+  text-transform: uppercase;
+  letter-spacing: 0.005em;
+}
+.titolo span {
+  font: 400 clamp(16px, 2.4vw, 19px)/1.3 var(--battuta);
+  padding-bottom: 0.2em;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--inchiostro-lieve);
+}
+
+.attacco {
+  margin-top: 22px;
+  max-width: 38em;
+}
+
+/* ——— Il libretto: i passi numerati ——— */
+
+.libretto {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+  margin-top: 8px;
+  align-items: start;
+}
+@media (min-width: 860px) {
+  .libretto { grid-template-columns: minmax(0, 1fr) 270px; gap: 64px; }
+}
+.passi {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: passo;
+}
+.passi li {
+  counter-increment: passo;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  column-gap: 16px;
+  padding-block: 15px;
+  border-bottom: 1px solid var(--filo);
+}
+.passi li::before {
+  content: counter(passo);
+  width: 30px;
+  height: 30px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--arancio);
+  box-shadow: 0 0 0 1.5px var(--sul-disco) inset;
+  color: var(--sul-disco);
+  font: 700 14px/30px var(--etichetta);
+  text-align: center;
+}
+.passi b {
+  display: block;
+  font: 700 14px/1.5 var(--etichetta);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.passi li::before { grid-row: 1 / span 2; }
+.passi b { grid-column: 2; padding-top: 5px; }
+.passi span { display: block; grid-column: 2; margin-top: 3px; }
+@media (min-width: 620px) {
+  .passi li { grid-template-columns: 34px 9.2em minmax(0, 1fr); align-items: baseline; }
+  .passi li::before { grid-row: auto; align-self: start; }
+  .passi b { padding-top: 0; }
+  .passi span { grid-column: 3; margin-top: 0; }
+}
+.libretto .telefono { width: min(250px, 66%); }
+@media (min-width: 860px) {
+  .libretto .telefono { width: 100%; margin-top: 22px; transform: rotate(-1.6deg); }
+}
+
+/* ——— Le voci del catalogo ——— */
+
+.voci-catalogo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 56px;
+  margin-top: 8px;
+}
+@media (min-width: 760px) {
+  .voci-catalogo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.voci-catalogo article {
+  padding-block: 22px 24px;
+  border-bottom: 1px solid var(--filo);
+}
+.voci-catalogo h3 {
+  font: 800 28px/1.05 var(--manifesto);
+  letter-spacing: 0.005em;
+}
+.voci-catalogo p { margin-top: 9px; max-width: 34em; }
+
+/* ——— Dati tecnici: righe coi puntini, come sui foglietti ——— */
+
+.dati {
+  margin: 8px 0 0;
+  max-width: 760px;
+}
+.dati div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding-block: 11px;
+  border-bottom: 1px solid var(--filo);
+}
+.dati dt {
+  font: 700 13px/1.5 var(--etichetta);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+.dati div::after {
+  content: "";
+  order: 1;
+  flex: 1 1 24px;
+  min-width: 24px;
+  align-self: flex-end;
+  margin-bottom: 0.42em;
+  border-bottom: 2px dotted var(--inchiostro-lieve);
+}
+.dati dd {
+  order: 2;
+  margin: 0;
+  text-align: right;
+  max-width: 100%;
+}
+@media (max-width: 520px) {
+  .dati div::after { display: none; }
+  .dati dt { flex: 1 0 100%; }
+  .dati dd { text-align: left; }
+}
+@media (min-width: 900px) {
+  .dati { max-width: none; columns: 2; column-gap: 56px; }
+  .dati div { break-inside: avoid; }
+}
+
+/* ——— Gratis ——— */
+
+.gratis {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px 56px;
+  margin-top: 26px;
+  align-items: start;
+}
+@media (min-width: 760px) {
+  .gratis { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
+}
+.gratis .cartello {
+  font: 800 clamp(54px, 11vw, 96px)/0.9 var(--manifesto);
+  color: var(--rosso);
+}
+.gratis .cartello small {
+  display: block;
+  margin-top: 12px;
+  font: 700 13px/1.5 var(--etichetta);
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: var(--inchiostro);
+}
+.gratis p + p { margin-top: 14px; }
+
+.nota {
+  margin-top: 30px;
+  padding: 20px 22px 22px;
+  border: 1.5px solid var(--inchiostro);
+  max-width: 46em;
+}
+.nota h2, .nota h3 {
+  font: 700 13px/1.4 var(--etichetta);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.nota p { margin-top: 8px; font-size: 16px; }
+
+/* la nota di chi ha fatto l'app: un foglio battuto a macchina */
+.lettera {
+  margin-top: 30px;
+  max-width: 36em;
+  padding: clamp(22px, 4vw, 34px) clamp(20px, 4.4vw, 38px) clamp(20px, 3.6vw, 30px);
+  background: var(--carta-chiara);
+  border: 1px solid var(--filo);
+  box-shadow: 0 14px 26px -20px rgb(0 0 0 / 0.5);
+  font: 400 clamp(17px, 2.1vw, 19px)/1.62 var(--battuta);
+}
+.lettera p + p { margin-top: 1em; }
+.lettera .firma {
+  margin-top: 1.5em;
+  text-align: right;
+  letter-spacing: 0.04em;
+}
+@media (min-width: 720px) {
+  .lettera { transform: rotate(-0.5deg); transform-origin: 0 0; }
+}
+
+/* ——— Pagine di testo: privacy e assistenza ——— */
+
+.pagina { padding-block: clamp(30px, 6vw, 60px) clamp(48px, 8vw, 88px); }
+.pagina h1 {
+  font: 800 clamp(44px, 9vw, 84px)/0.94 var(--manifesto);
+  letter-spacing: 0;
+}
+.pagina .data {
+  margin-top: 20px;
+  font: 700 16px/1.3 var(--ghiera);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--inchiostro-lieve);
+}
+.pagina .attacco { font-size: clamp(17px, 2.1vw, 20px); }
+
+/* la pagina che non c'è: le uscite, come voci di un indice */
+.uscite {
+  margin-top: 34px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 14px;
+}
+.uscite a {
+  display: inline-block;
+  padding: 11px 16px 9px;
+  border: 2px solid currentColor;
+  font: 700 15px/1 var(--etichetta);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+.uscite li:first-child a {
+  background: var(--inchiostro);
+  border-color: var(--inchiostro);
+  color: var(--carta);
+}
+.uscite a:hover { border-color: var(--rosso); color: var(--rosso); background: none; }
+.testo { max-width: 44em; }
+.testo > p { margin-top: 18px; }
+
+.righe {
+  margin: 30px 0 0;
+  max-width: 50em;
+  border-top: 2px solid var(--inchiostro);
+}
+.righe div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px 28px;
+  padding-block: 16px 18px;
+  border-bottom: 1px solid var(--filo);
+}
+@media (min-width: 700px) {
+  .righe div { grid-template-columns: 11.5em minmax(0, 1fr); }
+}
+.righe dt {
+  font: 700 13px/1.7 var(--etichetta);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.righe dd { margin: 0; }
+.righe dd p + p { margin-top: 10px; }
+
+.domande {
+  margin: 30px 0 0;
+  padding: 0;
+  list-style: none;
+  max-width: 46em;
+  border-top: 2px solid var(--inchiostro);
+  counter-reset: domanda;
+}
+.domande li {
+  counter-increment: domanda;
+  padding-block: 20px 22px;
+  border-bottom: 1px solid var(--filo);
+}
+.domande h2 {
+  font: 800 clamp(25px, 4.4vw, 30px)/1.08 var(--manifesto);
+  letter-spacing: 0.005em;
+}
+.domande h2::before {
+  content: counter(domanda, decimal-leading-zero);
+  display: block;
+  margin-bottom: 5px;
+  font: 700 17px/1.2 var(--ghiera);
+  letter-spacing: 0.1em;
+  color: var(--rosso);
+}
+.domande p { margin-top: 10px; }
+@media (min-width: 620px) {
+  .domande li { padding-left: 62px; position: relative; }
+  .domande h2::before { position: absolute; left: 0; top: 24px; margin: 0; font-size: 22px; }
+}
+.percorso {
+  font: 700 0.82em/1.4 var(--etichetta);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .percorso { white-space: normal; }
+}
+
+/* ——— Piede ——— */
+
+.piede {
+  margin-top: clamp(20px, 4vw, 40px);
+  border-top: 2px solid var(--inchiostro);
+  background: var(--carta-ombra);
+  background-image: var(--grana);
+}
+.piede .dentro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 26px 56px;
+  padding-block: 34px 44px;
+}
+@media (min-width: 760px) {
+  .piede .dentro { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+}
+.piede p {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--inchiostro-lieve);
+  max-width: 44em;
+}
+.piede p + p { margin-top: 10px; }
+.piede ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: 700 12px/1.3 var(--etichetta);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.piede li + li { margin-top: 4px; }
+.piede li a { display: inline-block; padding-block: 7px; text-decoration: none; }
+.piede li a:hover { text-decoration: underline; text-decoration-color: var(--rosso); text-decoration-thickness: 2px; text-underline-offset: 0.45em; }
+.piede .serie {
+  margin-top: 18px;
+  font: 700 15px/1.3 var(--ghiera);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}

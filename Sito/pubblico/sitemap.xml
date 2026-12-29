@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://rullino.matteoferrando.com/</loc>
+    <xhtml:link rel="alternate" hreflang="it" href="https://rullino.matteoferrando.com/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://rullino.matteoferrando.com/en/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://rullino.matteoferrando.com/en/"/>
+  </url>
+  <url>
+    <loc>https://rullino.matteoferrando.com/en/</loc>
+    <xhtml:link rel="alternate" hreflang="it" href="https://rullino.matteoferrando.com/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://rullino.matteoferrando.com/en/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://rullino.matteoferrando.com/en/"/>
+  </url>
+  <url>
+    <loc>https://rullino.matteoferrando.com/assistenza</loc>
+    <xhtml:link rel="alternate" hreflang="it" href="https://rullino.matteoferrando.com/assistenza"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://rullino.matteoferrando.com/en/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://rullino.matteoferrando.com/en/support"/>
+  </url>
+  <url>
+    <loc>https://rullino.matteoferrando.com/en/support</loc>
+    <xhtml:link rel="alternate" hreflang="it" href="https://rullino.matteoferrando.com/assistenza"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://rullino.matteoferrando.com/en/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://rullino.matteoferrando.com/en/support"/>
+  </url>
+  <url>
+    <loc>https://rullino.matteoferrando.com/privacy</loc>
+    <xhtml:link rel="alternate" hreflang="it" href="https://rullino.matteoferrando.com/privacy"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://rullino.matteoferrando.com/en/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://rullino.matteoferrando.com/en/privacy"/>
+  </url>
+  <url>
+    <loc>https://rullino.matteoferrando.com/en/privacy</loc>
+    <xhtml:link rel="alternate" hreflang="it" href="https://rullino.matteoferrando.com/privacy"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://rullino.matteoferrando.com/en/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://rullino.matteoferrando.com/en/privacy"/>
+  </url>
+</urlset>

@@ -1,0 +1,13 @@
+# Rimandi. Cloudflare legge questo file e non lo serve come pagina.
+# La lingua non si sceglie qui: il file non sa leggere la lingua del browser.
+# La scelgono i motori di ricerca (hreflang nelle pagine e nella mappa) e il collegamento in alto a destra.
+# Qui stanno solo gli indirizzi che qualcuno può scrivere a mano o a memoria.
+
+/it / 301
+/it/privacy /privacy 301
+/it/assistenza /assistenza 301
+/supporto /assistenza 301
+/support /en/support 301
+/en/assistenza /en/support 301
+/en/assistance /en/support 301
+/en/home /en/ 301
