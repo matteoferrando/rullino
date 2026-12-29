@@ -2,7 +2,16 @@
 
 Il sito va su **`https://rullino.matteoferrando.com`**, servito da Cloudflare, dove la zona `matteoferrando.com` c'è già.
 
-**Oggi non è pubblicato niente.** Nel repository c'è tutto quello che serve: le pagine in `Sito/pubblico/` e la configurazione in `Sito/wrangler.jsonc`.
+**Il sito è in linea dal 29 dicembre 2026**, pubblicato dal Mac con Wrangler (strada A, più sotto). Le pagine stanno in `Sito/pubblico/` e la configurazione in `Sito/wrangler.jsonc`: per aggiornarlo si cambia lì e si ripete `npx wrangler deploy`.
+
+Controllato subito dopo la pubblicazione, con i comandi della sezione «Controlli dopo la pubblicazione»:
+
+- 200 sulle sei pagine, su `robots.txt` e `sitemap.xml`, con politica dei contenuti, `nosniff`, `referrer-policy: no-referrer`, permessi spenti e HSTS;
+- 307 da `/privacy.html` a `/privacy`, 301 da `/support` a `/en/support` e da `/it` alla home;
+- 404 per gli indirizzi sbagliati (anche sotto `/en/`) e per `/_headers`, `/_redirects`, `/wrangler.jsonc`;
+- immagini con cache di un anno; nessun `set-cookie` in nessuna risposta.
+
+**Resta una cosa, nel pannello di Cloudflare:** `http://rullino.matteoferrando.com` risponde senza rimandare a `https://`. Chi ha già visitato il sito viene portato su `https` dal browser (c'è HSTS), ma il rimando vero si accende nella zona: **SSL/TLS › Edge Certificates › Always Use HTTPS**. Vale per tutta la zona `matteoferrando.com`, quindi lo decide chi la gestisce; in alternativa, una regola di rimando solo per questo indirizzo (**Rules › Redirect Rules**).
 
 ## Che cosa consiglia Cloudflare oggi
 

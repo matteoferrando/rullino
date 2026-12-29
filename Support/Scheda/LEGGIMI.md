@@ -24,7 +24,7 @@ La base di quanto già deciso resta `Support/AppStore.md` (nome, sottotitoli, pa
 
 ## L'ordine del lavoro
 
-1. **Mettere in linea il sito** su `rullino.matteoferrando.com` (vedi `Pubblicazione-sito.md`): Apple apre gli indirizzi di assistenza e privacy durante la revisione. Finché non c'è, restano buoni quelli di GitHub, che funzionano già.
+1. ~~Mettere in linea il sito~~ **Fatto il 29 dicembre 2026:** il sito risponde su `rullino.matteoferrando.com` (vedi `Pubblicazione-sito.md`, con i controlli fatti e l'unica cosa rimasta nel pannello di Cloudflare). Apple apre gli indirizzi di assistenza e privacy durante la revisione: ora si possono mettere quelli del sito.
 2. **Stato di commerciante (DSA)**: va dichiarato una volta per l'account, prima del primo invio. È una dichiarazione tua: vedi `questionari.md`.
 3. **Informazioni sull'app**: nome, sottotitolo, categoria, diritti sui contenuti, classificazione per età (`it.md`, `en.md`, `questionari.md`).
 4. **Privacy dell'app**: indirizzo dell'informativa ed etichetta «Dati non raccolti» (`questionari.md`).
