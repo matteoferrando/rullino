@@ -21,5 +21,10 @@ let package = Package(
             dependencies: ["RullinoCore"],
             path: "Tools/render"
         ),
+        .testTarget(
+            name: "RullinoCoreTests",
+            dependencies: ["RullinoCore"],
+            path: "Tests/RullinoCoreTests"
+        ),
     ]
 )

@@ -13,7 +13,7 @@ public final class Catalog: @unchecked Sendable {
     private let lensByID: [String: Lens]
     private let lensesByMount: [String: [Lens]]
 
-    private static var bundle: Bundle {
+    static var bundle: Bundle {
         #if SWIFT_PACKAGE
         return Bundle.module
         #else
@@ -70,7 +70,7 @@ public final class Catalog: @unchecked Sendable {
     }
 
     /// Le usa e getta escono dalla fabbrica già cariche: ognuna con la sua pellicola.
-    private static let preloaded: [String: String] = [
+    static let preloaded: [String: String] = [
         "kodak-funsaver": "max800", "fujifilm-quicksnap": "superia400",
         "ilford-hp5-single-use": "hp5", "lomography-simple-use": "lomo400",
     ]

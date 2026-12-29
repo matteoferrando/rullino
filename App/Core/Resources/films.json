@@ -1,0 +1,1219 @@
+[
+  {
+    "id": "portra160", "brand": "Kodak", "name": "Portra 160", "iso": 160, "category": "colorNegative",
+    "types": ["135", "120", "4x5", "8x10"], "process": "C‑41",
+    "blurb": "Grana finissima e incarnati delicati: il negativo da ritratto in luce abbondante.",
+    "base": "negative",
+    "look": {
+      "contrast": 1.04,
+      "chOffset": [0.25, 0.15, 0.03],
+      "expSat": 1.08,
+      "saturation": 0.95,
+      "highlightTint": [0.01, 0.004, -0.008],
+      "hue": {"orange": [-2, 1.04, 0.02], "green": [-10, 0.85, 0], "blue": [-5, 0.92, 0]},
+      "acutance": 0.88
+    }
+  },
+  {
+    "id": "portra400", "brand": "Kodak", "name": "Portra 400", "iso": 400, "category": "colorNegative",
+    "types": ["135", "120", "4x5", "8x10"], "process": "C‑41",
+    "blurb": "Calda, morbida, perdona quasi tutto: sovraesposta di uno stop dà i pastelli che tutti cercano.",
+    "base": "negative",
+    "look": {
+      "latOverRGB": [0.4, 0, -0.6],
+      "contrast": 1.07,
+      "chOffset": [0.28, 0.16, 0],
+      "expSat": 1.12,
+      "saturation": 0.98,
+      "shadowTint": [0, 0.004, 0.004],
+      "highlightTint": [0.012, 0.005, -0.01],
+      "hue": {"orange": [-3, 1.05, 0.02], "yellow": [-2, 1.02, 0], "green": [-12, 0.84, 0], "blue": [-6, 0.94, 0]}
+    }
+  },
+  {
+    "id": "portra800", "brand": "Kodak", "name": "Portra 800", "iso": 800, "category": "colorNegative",
+    "types": ["135", "120"], "process": "C‑41",
+    "blurb": "Più contrasto e più grana delle sorelle, ombre calde: la Portra per la sera.",
+    "base": "negative",
+    "look": {
+      "contrast": 1.13,
+      "chOffset": [0.31, 0.15, 0.01],
+      "expSat": 1.18,
+      "shadowTint": [0.008, 0, -0.004],
+      "hue": {"orange": [-2, 1.05, 0.01], "green": [-10, 0.9, 0]}
+    }
+  },
+  {
+    "id": "ektar100", "brand": "Kodak", "name": "Ektar 100", "iso": 100, "category": "colorNegative",
+    "types": ["135", "120", "4x5", "8x10"], "process": "C‑41",
+    "blurb": "Il negativo più saturo e nitido: cieli turchesi, rossi accesi, grana quasi invisibile.",
+    "base": "negative",
+    "look": {
+      "contrast": 1.25,
+      "black": 0.022,
+      "chOffset": [0.19, 0.15, 0.19],
+      "expSat": 1.38,
+      "saturation": 1.05,
+      "hue": {"red": [2, 1.1, 0], "orange": [4, 1, 0], "green": [4, 1.06, 0], "cyan": [-6, 1.1, 0], "blue": [-10, 1.12, -0.04]},
+      "grain": 0.076,
+      "grainSize": 0.01785,
+      "acutance": 0.95
+    }
+  },
+  {
+    "id": "gold200", "brand": "Kodak", "name": "Gold 200", "iso": 200, "category": "colorNegative",
+    "types": ["135", "120"], "process": "C‑41",
+    "blurb": "Il giallo dorato delle vacanze anni '90: calda, nostalgica, sempre un po' solare.",
+    "base": "negative",
+    "look": {
+      "contrast": 1.14,
+      "chOffset": [0.35, 0.2, -0.11],
+      "expSat": 1.2,
+      "highlightTint": [0.022, 0.012, -0.02],
+      "hue": {"yellow": [-4, 1.12, 0.02], "green": [-8, 0.95, 0], "blue": [-4, 0.95, 0]}
+    }
+  },
+  {
+    "id": "colorplus200", "brand": "Kodak", "name": "ColorPlus 200", "iso": 200, "category": "colorNegative",
+    "types": ["135"], "process": "C‑41",
+    "blurb": "Economica e vintage: rossi caldi, neri un po' velati, grana che si fa notare.",
+    "base": "negative",
+    "look": {
+      "black": 0.045,
+      "chOffset": [0.39, 0.15, -0.05],
+      "expSat": 1.14,
+      "shadowTint": [0.01, 0, -0.004],
+      "hue": {"red": [0, 1.08, 0], "green": [-6, 0.9, 0]},
+      "grain": 0.14421001
+    }
+  },
+  {
+    "id": "ultramax400", "brand": "Kodak", "name": "UltraMax 400", "iso": 400, "category": "colorNegative",
+    "types": ["135"], "process": "C‑41",
+    "blurb": "Tuttofare vivace: colori pieni, blu e rossi decisi, contrasto allegro.",
+    "base": "negative",
+    "look": {
+      "contrast": 1.18,
+      "chOffset": [0.29, 0.17, 0.03],
+      "expSat": 1.3,
+      "hue": {"red": [0, 1.1, 0], "green": [-4, 1, 0], "blue": [-4, 1.12, 0]},
+      "grain": 0.18208082
+    }
+  },
+  {
+    "id": "proimage100", "brand": "Kodak", "name": "Pro Image 100", "iso": 100, "category": "colorNegative",
+    "types": ["135"], "process": "C‑41",
+    "blurb": "Pensata per i climi caldi: neutra‑calda, pelle piacevole, saturazione misurata.",
+    "base": "negative",
+    "look": {
+      "contrast": 1.09,
+      "chOffset": [0.25, 0.17, 0.05],
+      "expSat": 1.14,
+      "hue": {"orange": [-2, 1.04, 0.02]}
+    }
+  },
+  {
+    "id": "pro400h", "brand": "Fujifilm", "name": "Pro 400H", "iso": 400, "category": "colorNegative",
+    "types": ["135", "120"], "process": "C‑41", "discontinued": true,
+    "blurb": "Pastelli ariosi, verdi menta e ombre azzurre: la pellicola dei matrimoni, fuori produzione dal 2021.",
+    "base": "negative",
+    "look": {
+      "latOverRGB": [-0.5, 0.3, 0.2],
+      "contrast": 1,
+      "black": 0.045,
+      "chOffset": [0.09, 0.2, 0.21],
+      "expSat": 1.06,
+      "saturation": 0.92,
+      "shadowTint": [-0.008, 0.008, 0.012],
+      "highlightTint": [0.004, 0.006, 0],
+      "hue": {"orange": [2, 0.96, 0.02], "yellow": [6, 0.95, 0], "green": [14, 0.86, 0.02], "blue": [-4, 0.92, 0]}
+    }
+  },
+  {
+    "id": "superia400", "brand": "Fujifilm", "name": "Superia X‑TRA 400", "iso": 400, "category": "colorNegative",
+    "types": ["135"], "process": "C‑41",
+    "blurb": "Verdi intensi, ombre fredde tendenti al verde e un filo di magenta nelle luci: Fuji da supermercato.",
+    "base": "negative",
+    "look": {
+      "contrast": 1.16,
+      "chOffset": [0.1, 0.25, 0.17],
+      "expSat": 1.22,
+      "shadowTint": [-0.01, 0.012, 0.004],
+      "highlightTint": [0.01, -0.004, 0.006],
+      "hue": {"red": [-4, 1.06, 0], "green": [8, 1.12, 0], "blue": [4, 1.02, 0]},
+      "grain": 0.18208082
+    }
+  },
+  {
+    "id": "fuji200", "brand": "Fujifilm", "name": "Fujicolor 200", "iso": 200, "category": "colorNegative",
+    "types": ["135"], "process": "C‑41",
+    "blurb": "Fresca e pulita, verdi vivi e toni freddi: la quotidiana di casa Fuji.",
+    "base": "negative",
+    "look": {
+      "chOffset": [0.12, 0.22, 0.18],
+      "expSat": 1.14,
+      "shadowTint": [-0.006, 0.008, 0.004],
+      "hue": {"green": [8, 1.06, 0]}
+    }
+  },
+  {
+    "id": "natura1600", "brand": "Fujifilm", "name": "Natura 1600", "iso": 1600, "category": "colorNegative",
+    "types": ["135"], "process": "C‑41", "discontinued": true,
+    "blurb": "Luce ambiente senza flash: grana grossa, ombre verdi, atmosfera notturna giapponese.",
+    "base": "negative",
+    "look": {
+      "black": 0.05,
+      "chOffset": [0.11, 0.25, 0.17],
+      "shadowTint": [-0.012, 0.014, 0.006],
+      "hue": {"green": [6, 1.05, 0]}
+    }
+  },
+  {
+    "id": "reala100", "brand": "Fujifilm", "name": "Reala 100", "iso": 100, "category": "colorNegative",
+    "types": ["135", "120"], "process": "C‑41", "discontinued": true,
+    "blurb": "Colori fedeli e grana fine, la più naturale delle Fuji.",
+    "base": "negative",
+    "look": {
+      "contrast": 1.06,
+      "chOffset": [0.13, 0.18, 0.17],
+      "expSat": 1.12,
+      "acutance": 0.9
+    }
+  },
+  {
+    "id": "vista200", "brand": "Agfa", "name": "Vista 200", "iso": 200, "category": "colorNegative",
+    "types": ["135"], "process": "C‑41", "discontinued": true,
+    "blurb": "Rossi caldi e saturi, contrasto brillante: molto amata, oggi introvabile.",
+    "base": "negative",
+    "look": {
+      "contrast": 1.16,
+      "chOffset": [0.27, 0.15, 0.09],
+      "expSat": 1.28,
+      "hue": {"red": [-2, 1.14, 0], "orange": [-2, 1.06, 0]}
+    }
+  },
+  {
+    "id": "lomo100", "brand": "Lomography", "name": "Color Negative 100", "iso": 100, "category": "colorNegative",
+    "types": ["135", "120"], "process": "C‑41",
+    "blurb": "Colori carichi e contrasto alto per le giornate di sole.",
+    "base": "negative",
+    "look": {
+      "contrast": 1.16,
+      "chOffset": [0.23, 0.17, 0.09],
+      "expSat": 1.3
+    }
+  },
+  {
+    "id": "lomo400", "brand": "Lomography", "name": "Color Negative 400", "iso": 400, "category": "colorNegative",
+    "types": ["135", "120"], "process": "C‑41",
+    "blurb": "Satura e calda, grana presente: fatta per sbagliare con stile.",
+    "base": "negative",
+    "look": {
+      "contrast": 1.15,
+      "chOffset": [0.25, 0.17, 0.07],
+      "expSat": 1.28,
+      "grain": 0.18208082
+    }
+  },
+  {
+    "id": "lomo800", "brand": "Lomography", "name": "Color Negative 800", "iso": 800, "category": "colorNegative",
+    "types": ["135", "120"], "process": "C‑41",
+    "blurb": "Per la poca luce: calda, granulosa, colori ancora pieni.",
+    "base": "negative",
+    "look": {
+      "contrast": 1.12,
+      "chOffset": [0.29, 0.17, 0.05],
+      "expSat": 1.22
+    }
+  },
+  {
+    "id": "tiger200", "brand": "Lomography", "name": "Color Tiger 200", "iso": 200, "category": "colorNegative",
+    "types": ["110"], "process": "C‑41",
+    "blurb": "Il negativo colore per le cartucce 110: vivace e sgranato per forza di formato.",
+    "base": "negative",
+    "look": {
+      "contrast": 1.14,
+      "chOffset": [0.25, 0.17, 0.07],
+      "expSat": 1.26
+    }
+  },
+  {
+    "id": "phoenix200", "brand": "Harman", "name": "Phoenix 200", "iso": 200, "category": "colorNegative",
+    "types": ["135", "120"], "process": "C‑41",
+    "blurb": "La prima colore di Harman: contrasto duro, aloni rossi, grana grossa, tutto tranne che neutra.",
+    "base": "negative",
+    "look": {
+      "latUnder": 3.5,
+      "latOver": 5,
+      "contrast": 1.32,
+      "black": 0.03,
+      "chOffset": [0.37, 0.11, -0.03],
+      "expSat": 1.25,
+      "highlightTint": [0.02, 0.008, -0.01],
+      "hue": {"yellow": [-6, 1.15, 0], "green": [-14, 1.05, 0]},
+      "grain": 0.21318002,
+      "grainSize": 0.032487,
+      "halation": 0.7,
+      "halationRadius": 0.3,
+      "acutance": 0.7
+    }
+  },
+  {
+    "id": "wolfen500", "brand": "ORWO", "name": "Wolfen NC500", "iso": 500, "category": "colorNegative",
+    "types": ["135"], "process": "C‑41",
+    "blurb": "Colori desaturati e verdastri, aria da cinema dell'Est: volutamente imperfetta.",
+    "base": "negative",
+    "look": {
+      "contrast": 1.08,
+      "black": 0.05,
+      "chOffset": [0.13, 0.23, 0.09],
+      "saturation": 0.72,
+      "shadowTint": [-0.008, 0.012, 0],
+      "grain": 0.21720453,
+      "halation": 0.35
+    }
+  },
+  {
+    "id": "solaris200", "brand": "Ferrania", "name": "Solaris 200", "iso": 200, "category": "colorNegative",
+    "types": ["135"], "process": "C‑41", "discontinued": true,
+    "blurb": "La pellicola italiana delle foto di famiglia: pastello caldo, un po' sbiadito, molto anni '90.",
+    "base": "negative",
+    "look": {
+      "contrast": 1.08,
+      "black": 0.045,
+      "chOffset": [0.25, 0.18, 0.07],
+      "expSat": 1.1,
+      "hue": {"green": [-4, 0.92, 0]}
+    }
+  },
+  {
+    "id": "max800", "brand": "Kodak", "name": "Max 800 (usa e getta)", "iso": 800, "category": "colorNegative",
+    "types": ["135"], "process": "C‑41",
+    "blurb": "L'emulsione delle usa e getta: grana grossa, colori caldi, contrasto deciso.",
+    "base": "negative",
+    "look": {
+      "contrast": 1.14,
+      "chOffset": [0.3, 0.15, 0.05],
+      "expSat": 1.2,
+      "grain": 0.24034669
+    }
+  },
+  {
+    "id": "vision50d", "brand": "Kodak", "name": "Vision3 50D", "iso": 50, "category": "colorNegative",
+    "types": ["135"], "process": "ECN‑2",
+    "blurb": "Negativo cinema per luce diurna: latitudine enorme, colori neutri, grana quasi assente.",
+    "base": "negative",
+    "look": {
+      "latOver": 10,
+      "contrast": 0.99,
+      "chOffset": [0.18, 0.15, 0.12],
+      "expSat": 1.1,
+      "saturation": 0.96,
+      "halation": 0.08,
+      "acutance": 0.92
+    }
+  },
+  {
+    "id": "vision250d", "brand": "Kodak", "name": "Vision3 250D", "iso": 250, "category": "colorNegative",
+    "types": ["135"], "process": "ECN‑2",
+    "blurb": "La luce diurna del cinema contemporaneo: morbida, ampia, facile da scansionare.",
+    "base": "negative",
+    "look": {
+      "latOver": 10,
+      "contrast": 1,
+      "chOffset": [0.21, 0.16, 0.1],
+      "expSat": 1.1,
+      "hue": {"green": [-6, 0.9, 0]},
+      "halation": 0.08
+    }
+  },
+  {
+    "id": "vision500t", "brand": "Kodak", "name": "Vision3 500T", "iso": 500, "category": "colorNegative",
+    "types": ["135"], "process": "ECN‑2",
+    "blurb": "Bilanciata per il tungsteno: di giorno vira al blu, di notte rende neon e lampioni come al cinema.",
+    "base": "negative",
+    "look": {
+      "latOver": 10,
+      "contrast": 1.02,
+      "chOffset": [-0.19, 0.13, 0.45],
+      "shadowTint": [-0.012, 0.006, 0.016],
+      "hue": {"red": [-4, 1.05, 0], "cyan": [0, 1.1, 0]}
+    }
+  },
+  {
+    "id": "cs50d", "brand": "CineStill", "name": "50D", "iso": 50, "category": "colorNegative",
+    "types": ["135", "120"], "process": "C‑41",
+    "blurb": "Vision3 50D senza strato anti‑alone: finissima, con il bagliore rosso attorno alle luci.",
+    "base": "negative",
+    "look": {
+      "latOver": 10,
+      "contrast": 1.02,
+      "chOffset": [0.18, 0.15, 0.12],
+      "expSat": 1.12,
+      "halation": 0.75,
+      "halationRadius": 0.3,
+      "acutance": 0.9
+    }
+  },
+  {
+    "id": "cs400d", "brand": "CineStill", "name": "400D", "iso": 400, "category": "colorNegative",
+    "types": ["135", "120"], "process": "C‑41",
+    "blurb": "Pastello, morbida, aloni generosi: luce diurna con un velo di sogno.",
+    "base": "negative",
+    "look": {
+      "contrast": 1,
+      "black": 0.045,
+      "chOffset": [0.23, 0.17, 0.09],
+      "expSat": 1.1,
+      "hue": {"green": [-6, 0.9, 0]},
+      "halation": 0.8,
+      "halationRadius": 0.3
+    }
+  },
+  {
+    "id": "cs800t", "brand": "CineStill", "name": "800T", "iso": 800, "category": "colorNegative",
+    "types": ["135", "120"], "process": "C‑41",
+    "blurb": "La notte al neon: ombre ciano, luci con l'alone rosso, colori da film.",
+    "base": "negative",
+    "look": {
+      "contrast": 1.03,
+      "chOffset": [-0.19, 0.13, 0.45],
+      "shadowTint": [-0.012, 0.006, 0.016],
+      "hue": {"red": [-4, 1.05, 0], "cyan": [0, 1.1, 0]},
+      "halation": 0.95,
+      "halationRadius": 0.32
+    }
+  },
+  {
+    "id": "eterna250d", "brand": "Fujifilm", "name": "Eterna 250D", "iso": 250, "category": "colorNegative",
+    "types": ["135"], "process": "ECN‑2", "discontinued": true,
+    "blurb": "Il negativo cinema Fuji: poca saturazione, verdi morbidi, contrasto basso.",
+    "base": "negative",
+    "look": {
+      "latOver": 10,
+      "contrast": 0.96,
+      "chOffset": [0.12, 0.19, 0.15],
+      "saturation": 0.82,
+      "shadowTint": [-0.004, 0.006, 0.004],
+      "halation": 0.08
+    }
+  },
+  {
+    "id": "velvia50", "brand": "Fujifilm", "name": "Velvia 50", "iso": 50, "category": "slide",
+    "types": ["135", "120", "4x5"], "process": "E‑6",
+    "blurb": "Saturazione estrema e neri d'inchiostro: paesaggi più veri del vero, pelle da evitare.",
+    "base": "slide",
+    "look": {
+      "contrast": 1.5,
+      "black": 0.004,
+      "chOffset": [0.3, 0.2, 0.28],
+      "expSat": 1.5,
+      "saturation": 1.08,
+      "shadowTint": [0.004, -0.004, 0.008],
+      "hue": {"red": [0, 1.1, 0], "orange": [4, 1, 0], "green": [6, 1.12, -0.03], "blue": [4, 1.1, -0.04]}
+    }
+  },
+  {
+    "id": "velvia100", "brand": "Fujifilm", "name": "Velvia 100", "iso": 100, "category": "slide",
+    "types": ["135", "120", "4x5"], "process": "E‑6",
+    "blurb": "Velvia con uno stop in più: appena meno violenta, stessi colori da cartolina.",
+    "base": "slide",
+    "look": {
+      "contrast": 1.46,
+      "chOffset": [0.3, 0.21, 0.27],
+      "expSat": 1.42,
+      "saturation": 1.05,
+      "hue": {"red": [0, 1.1, 0], "green": [4, 1.1, -0.02], "blue": [4, 1.08, -0.03]}
+    }
+  },
+  {
+    "id": "provia100f", "brand": "Fujifilm", "name": "Provia 100F", "iso": 100, "category": "slide",
+    "types": ["135", "120", "4x5", "8x10"], "process": "E‑6",
+    "blurb": "La diapositiva neutra: colori fedeli appena freddi, grana finissima.",
+    "base": "slide",
+    "look": {
+      "contrast": 1.36,
+      "chOffset": [0.22, 0.25, 0.3],
+      "hue": {"blue": [0, 1.05, 0]}
+    }
+  },
+  {
+    "id": "astia100f", "brand": "Fujifilm", "name": "Astia 100F", "iso": 100, "category": "slide",
+    "types": ["135", "120"], "process": "E‑6", "discontinued": true,
+    "blurb": "La diapositiva morbida da ritratto: contrasto basso, pelle rispettata.",
+    "base": "slide",
+    "look": {
+      "contrast": 1.25,
+      "shoulder": 3.6,
+      "expSat": 1.12,
+      "hue": {"orange": [-2, 1, 0.02]}
+    }
+  },
+  {
+    "id": "e100", "brand": "Kodak", "name": "Ektachrome E100", "iso": 100, "category": "slide",
+    "types": ["135", "120", "4x5", "8x10"], "process": "E‑6",
+    "blurb": "Pulita, luminosa, blu e ciano ben presenti: la diapositiva Kodak tornata nel 2018.",
+    "base": "slide",
+    "look": {
+      "contrast": 1.36,
+      "chOffset": [0.22, 0.25, 0.31],
+      "hue": {"cyan": [0, 1.05, 0], "blue": [-4, 1.06, 0]}
+    }
+  },
+  {
+    "id": "kodachrome64", "brand": "Kodak", "name": "Kodachrome 64", "iso": 64, "category": "slide",
+    "types": ["135"], "process": "K‑14", "discontinued": true,
+    "blurb": "Rossi e gialli che saltano fuori, blu profondi, nitidezza unica: non si può più sviluppare dal 2010.",
+    "base": "slide",
+    "look": {
+      "contrast": 1.48,
+      "black": 0.004,
+      "chOffset": [0.3, 0.24, 0.22],
+      "expSat": 1.3,
+      "shadowTint": [-0.004, 0, 0.01],
+      "highlightTint": [0.012, 0.006, -0.006],
+      "hue": {"red": [-2, 1.18, -0.02], "yellow": [-4, 1.1, 0], "green": [-6, 0.92, -0.04], "blue": [6, 1.08, -0.06]},
+      "acutance": 0.97
+    }
+  },
+  {
+    "id": "kodachrome25", "brand": "Kodak", "name": "Kodachrome 25", "iso": 25, "category": "slide",
+    "types": ["135"], "process": "K‑14", "discontinued": true,
+    "blurb": "La più fine delle Kodachrome: dettaglio da grande formato su 35mm.",
+    "base": "slide",
+    "look": {
+      "contrast": 1.52,
+      "black": 0.004,
+      "chOffset": [0.3, 0.24, 0.22],
+      "expSat": 1.3,
+      "highlightTint": [0.012, 0.006, -0.006],
+      "hue": {"red": [-2, 1.18, -0.02], "yellow": [-4, 1.1, 0], "green": [-6, 0.92, -0.04], "blue": [6, 1.08, -0.06]},
+      "acutance": 1
+    }
+  },
+  {
+    "id": "precisa100", "brand": "Agfa", "name": "CT Precisa 100", "iso": 100, "category": "slide",
+    "types": ["135"], "process": "E‑6", "discontinued": true,
+    "blurb": "Blu intensi e resa fredda: famosa soprattutto sviluppata in cross‑process.",
+    "base": "slide",
+    "look": {
+      "contrast": 1.38,
+      "chOffset": [0.2, 0.25, 0.36],
+      "hue": {"blue": [0, 1.12, 0]}
+    }
+  },
+  {
+    "id": "t64", "brand": "Fujifilm", "name": "Fujichrome T64", "iso": 64, "category": "slide",
+    "types": ["135", "120", "4x5"], "process": "E‑6", "discontinued": true,
+    "blurb": "Diapositiva al tungsteno per luci da studio: di giorno è blu elettrico.",
+    "base": "slide",
+    "look": {
+      "contrast": 1.38,
+      "chOffset": [-0.11, 0.23, 0.57]
+    }
+  },
+  {
+    "id": "trix400", "brand": "Kodak", "name": "Tri‑X 400", "iso": 400, "category": "blackWhite",
+    "types": ["135", "120", "4x5"], "process": "B/N",
+    "blurb": "Il bianco e nero del reportage: grana ruvida, neri pieni, carattere inconfondibile.",
+    "base": "bw",
+    "look": {
+      "bwMix": [0.3, 0.5, 0.2],
+      "contrast": 1.28,
+      "black": 0.015,
+      "toe": 2.6,
+      "grain": 0.23173922,
+      "halation": 0.15
+    }
+  },
+  {
+    "id": "tmax100", "brand": "Kodak", "name": "T‑Max 100", "iso": 100, "category": "blackWhite",
+    "types": ["135", "120", "4x5"], "process": "B/N",
+    "blurb": "Grana tabulare finissima e toni lisci: precisione più che carattere.",
+    "base": "bw-tabular",
+    "look": {
+      "bwMix": [0.26, 0.52, 0.22],
+      "contrast": 1.2,
+      "acutance": 0.95
+    }
+  },
+  {
+    "id": "tmax400", "brand": "Kodak", "name": "T‑Max 400", "iso": 400, "category": "blackWhite",
+    "types": ["135", "120", "4x5"], "process": "B/N",
+    "blurb": "400 ISO con la grana di una 100: moderna, nitida, tonalità ampia.",
+    "base": "bw-tabular",
+    "look": {
+      "contrast": 1.2,
+      "acutance": 0.92
+    }
+  },
+  {
+    "id": "tmax3200", "brand": "Kodak", "name": "T‑Max P3200", "iso": 3200, "category": "blackWhite",
+    "types": ["135"], "process": "B/N",
+    "blurb": "Per fotografare al buio: grana enorme, ombre velate, atmosfera garantita.",
+    "base": "bw-tabular",
+    "look": {
+      "latUnder": 4,
+      "contrast": 1.22,
+      "black": 0.035
+    }
+  },
+  {
+    "id": "plusx125", "brand": "Kodak", "name": "Plus‑X 125", "iso": 125, "category": "blackWhite",
+    "types": ["135", "120"], "process": "B/N", "discontinued": true,
+    "blurb": "Classica a media sensibilità, toni argentei: fuori produzione dal 2011.",
+    "base": "bw",
+    "look": {
+      "contrast": 1.2
+    }
+  },
+  {
+    "id": "doublex", "brand": "Kodak", "name": "Double‑X 5222", "iso": 250, "category": "blackWhite",
+    "types": ["135"], "process": "B/N",
+    "blurb": "Il negativo del cinema in bianco e nero: grigi profondi, alone leggero, resa da film d'autore.",
+    "base": "bw",
+    "look": {
+      "contrast": 1.24,
+      "black": 0.03,
+      "toe": 2,
+      "halation": 0.3
+    }
+  },
+  {
+    "id": "hp5", "brand": "Ilford", "name": "HP5 Plus", "iso": 400, "category": "blackWhite",
+    "types": ["135", "120", "4x5", "8x10"], "process": "B/N",
+    "blurb": "Più morbida della Tri‑X, latitudine enorme, si tira senza paura fino a 1600.",
+    "base": "bw",
+    "look": {
+      "bwMix": [0.28, 0.5, 0.22],
+      "contrast": 1.14,
+      "black": 0.025,
+      "halation": 0.18
+    }
+  },
+  {
+    "id": "fp4", "brand": "Ilford", "name": "FP4 Plus", "iso": 125, "category": "blackWhite",
+    "types": ["135", "120", "4x5", "8x10"], "process": "B/N",
+    "blurb": "Grana fine e mezzi toni ricchi: la classica per la luce buona.",
+    "base": "bw"
+  },
+  {
+    "id": "delta100", "brand": "Ilford", "name": "Delta 100", "iso": 100, "category": "blackWhite",
+    "types": ["135", "120", "4x5", "8x10"], "process": "B/N",
+    "blurb": "Nitidezza chirurgica e grana minima, toni puliti.",
+    "base": "bw-tabular",
+    "look": {
+      "contrast": 1.2,
+      "acutance": 0.95
+    }
+  },
+  {
+    "id": "delta400", "brand": "Ilford", "name": "Delta 400", "iso": 400, "category": "blackWhite",
+    "types": ["135", "120"], "process": "B/N",
+    "blurb": "La 400 moderna di Ilford: più fine e contrastata della HP5.",
+    "base": "bw-tabular",
+    "look": {
+      "contrast": 1.2
+    }
+  },
+  {
+    "id": "delta3200", "brand": "Ilford", "name": "Delta 3200", "iso": 3200, "category": "blackWhite",
+    "types": ["135", "120"], "process": "B/N",
+    "blurb": "Grana grossa e morbida, contrasto basso: concerti, interni, notte.",
+    "base": "bw-tabular",
+    "look": {
+      "contrast": 1.12,
+      "black": 0.04,
+      "grain": 0.42687014
+    }
+  },
+  {
+    "id": "panf50", "brand": "Ilford", "name": "Pan F Plus 50", "iso": 50, "category": "blackWhite",
+    "types": ["135", "120"], "process": "B/N",
+    "blurb": "Lentissima, finissima, contrasto alto: dettaglio e neri profondi.",
+    "base": "bw",
+    "look": {
+      "contrast": 1.32,
+      "grain": 0.076467805,
+      "acutance": 0.97
+    }
+  },
+  {
+    "id": "xp2", "brand": "Ilford", "name": "XP2 Super", "iso": 400, "category": "blackWhite",
+    "types": ["135", "120"], "process": "C‑41",
+    "blurb": "Bianco e nero cromogeno: niente grana d'argento, luci che non bruciano mai.",
+    "base": "bw",
+    "look": {
+      "latOver": 10,
+      "contrast": 1.08,
+      "shoulder": 2.3,
+      "tone": [0.003, 0, -0.003],
+      "grain": 0.0869022,
+      "grainSize": 0.035685726
+    }
+  },
+  {
+    "id": "sfx200", "brand": "Ilford", "name": "SFX 200", "iso": 200, "category": "blackWhite",
+    "types": ["135", "120"], "process": "B/N",
+    "blurb": "Sensibilità estesa al rosso: con un filtro rosso i cieli diventano neri e il fogliame chiaro.",
+    "base": "bw",
+    "look": {
+      "bwMix": [0.5, 0.38, 0.12],
+      "infrared": 0.55,
+      "contrast": 1.2,
+      "grain": 0.18810003,
+      "halation": 0.3
+    }
+  },
+  {
+    "id": "ortho80", "brand": "Ilford", "name": "Ortho Plus 80", "iso": 80, "category": "blackWhite",
+    "types": ["135", "120", "4x5"], "process": "B/N",
+    "blurb": "Ortocromatica: cieca al rosso, labbra e pelle scure, cieli chiari.",
+    "base": "bw",
+    "look": {
+      "bwMix": [0.04, 0.58, 0.38],
+      "contrast": 1.3,
+      "grain": 0.092307374
+    }
+  },
+  {
+    "id": "kentmere100", "brand": "Kentmere", "name": "Pan 100", "iso": 100, "category": "blackWhite",
+    "types": ["135", "120"], "process": "B/N",
+    "blurb": "Economica e onesta, con un filo di alone attorno alle luci.",
+    "base": "bw",
+    "look": {
+      "contrast": 1.14,
+      "grain": 0.1425,
+      "halation": 0.3
+    }
+  },
+  {
+    "id": "kentmere400", "brand": "Kentmere", "name": "Pan 400", "iso": 400, "category": "blackWhite",
+    "types": ["135", "120"], "process": "B/N",
+    "blurb": "La 400 da tutti i giorni: grana visibile, luci che fioriscono.",
+    "base": "bw",
+    "look": {
+      "contrast": 1.14,
+      "grain": 0.22760102,
+      "halation": 0.3
+    }
+  },
+  {
+    "id": "acros100", "brand": "Fujifilm", "name": "Neopan Acros 100 II", "iso": 100, "category": "blackWhite",
+    "types": ["135", "120"], "process": "B/N",
+    "blurb": "Grana tra le più fini, neri densi, nitidezza altissima: perfetta per le lunghe esposizioni.",
+    "base": "bw-tabular",
+    "look": {
+      "bwMix": [0.22, 0.58, 0.2],
+      "contrast": 1.26,
+      "black": 0.012,
+      "grain": 0.07873125,
+      "acutance": 0.97
+    }
+  },
+  {
+    "id": "neopan400", "brand": "Fujifilm", "name": "Neopan 400", "iso": 400, "category": "blackWhite",
+    "types": ["135", "120"], "process": "B/N", "discontinued": true,
+    "blurb": "Contrasto pulito e neri netti, la 400 giapponese.",
+    "base": "bw",
+    "look": {
+      "contrast": 1.24
+    }
+  },
+  {
+    "id": "neopan1600", "brand": "Fujifilm", "name": "Neopan 1600", "iso": 1600, "category": "blackWhite",
+    "types": ["135"], "process": "B/N", "discontinued": true,
+    "blurb": "Contrasto duro e grana secca: la strada giapponese di notte.",
+    "base": "bw",
+    "look": {
+      "contrast": 1.34,
+      "toe": 2.8
+    }
+  },
+  {
+    "id": "apx100", "brand": "Agfa", "name": "APX 100", "iso": 100, "category": "blackWhite",
+    "types": ["135", "120"], "process": "B/N",
+    "blurb": "Grigi lunghi e delicati, scuola tedesca.",
+    "base": "bw"
+  },
+  {
+    "id": "apx400", "brand": "Agfa", "name": "APX 400", "iso": 400, "category": "blackWhite",
+    "types": ["135"], "process": "B/N",
+    "blurb": "Grana classica e contrasto medio.",
+    "base": "bw",
+    "look": {
+      "contrast": 1.16,
+      "grain": 0.2172555
+    }
+  },
+  {
+    "id": "retro80s", "brand": "Rollei", "name": "Retro 80S", "iso": 80, "category": "blackWhite",
+    "types": ["135", "120"], "process": "B/N",
+    "blurb": "Sensibile fino al vicino infrarosso: contrasto alto, pelle luminosa, cieli scuri.",
+    "base": "bw",
+    "look": {
+      "bwMix": [0.48, 0.4, 0.12],
+      "infrared": 0.5,
+      "contrast": 1.36,
+      "grain": 0.092307374
+    }
+  },
+  {
+    "id": "rpx25", "brand": "Rollei", "name": "RPX 25", "iso": 25, "category": "blackWhite",
+    "types": ["135", "120", "4x5"], "process": "B/N",
+    "blurb": "25 ISO: grana invisibile, nitidezza estrema, serve il cavalletto.",
+    "base": "bw",
+    "look": {
+      "contrast": 1.3,
+      "acutance": 0.98
+    }
+  },
+  {
+    "id": "rpx400", "brand": "Rollei", "name": "RPX 400", "iso": 400, "category": "blackWhite",
+    "types": ["135", "120"], "process": "B/N",
+    "blurb": "Classica 400 dalla grana piena.",
+    "base": "bw"
+  },
+  {
+    "id": "ir400", "brand": "Rollei", "name": "Infrared 400", "iso": 400, "category": "blackWhite",
+    "types": ["135", "120", "4x5"], "process": "B/N",
+    "blurb": "Infrarosso: con il filtro R72 dà fogliame bianco, cieli neri, pelle di cera e luci che sbavano.",
+    "base": "bw",
+    "look": {
+      "bwMix": [0.46, 0.42, 0.12],
+      "infrared": 1,
+      "contrast": 1.35,
+      "halation": 0.5,
+      "halationRadius": 0.4
+    }
+  },
+  {
+    "id": "fomapan100", "brand": "Foma", "name": "Fomapan 100 Classic", "iso": 100, "category": "blackWhite",
+    "types": ["135", "120", "4x5", "8x10"], "process": "B/N",
+    "blurb": "Vecchia scuola: grana evidente per una 100 e luci che si allargano.",
+    "base": "bw",
+    "look": {
+      "contrast": 1.2,
+      "grain": 0.15437499,
+      "halation": 0.45
+    }
+  },
+  {
+    "id": "fomapan200", "brand": "Foma", "name": "Fomapan 200 Creative", "iso": 200, "category": "blackWhite",
+    "types": ["135", "120", "4x5"], "process": "B/N",
+    "blurb": "Via di mezzo boema, toni morbidi.",
+    "base": "bw",
+    "look": {
+      "contrast": 1.16,
+      "grain": 0.1802625,
+      "halation": 0.4
+    }
+  },
+  {
+    "id": "fomapan400", "brand": "Foma", "name": "Fomapan 400 Action", "iso": 400, "category": "blackWhite",
+    "types": ["135", "120", "4x5"], "process": "B/N",
+    "blurb": "Grana grossa, neri velati e aloni: sembra uscita dagli anni '60.",
+    "base": "bw",
+    "look": {
+      "contrast": 1.16,
+      "black": 0.03,
+      "grain": 0.25863752,
+      "halation": 0.5
+    }
+  },
+  {
+    "id": "retropan320", "brand": "Foma", "name": "Retropan 320 Soft", "iso": 320, "category": "blackWhite",
+    "types": ["135", "120"], "process": "B/N",
+    "blurb": "Contrasto bassissimo e grana larga, per stampe morbide d'altri tempi.",
+    "base": "bw",
+    "look": {
+      "contrast": 1,
+      "black": 0.04,
+      "grain": 0.24598506,
+      "halation": 0.4
+    }
+  },
+  {
+    "id": "cms20", "brand": "Adox", "name": "CMS 20 II", "iso": 20, "category": "blackWhite",
+    "types": ["135", "120", "4x5"], "process": "B/N",
+    "blurb": "La pellicola più nitida al mondo: nessuna grana, contrasto altissimo.",
+    "base": "bw",
+    "look": {
+      "contrast": 1.5,
+      "grain": 0.031163022,
+      "acutance": 1
+    }
+  },
+  {
+    "id": "silvermax", "brand": "Adox", "name": "Silvermax 100", "iso": 100, "category": "blackWhite",
+    "types": ["135"], "process": "B/N", "discontinued": true,
+    "blurb": "Tanto argento e una scala tonale lunghissima.",
+    "base": "bw",
+    "look": {
+      "latOver": 10,
+      "contrast": 1.1,
+      "shoulder": 2.3
+    }
+  },
+  {
+    "id": "pancro400", "brand": "Bergger", "name": "Pancro 400", "iso": 400, "category": "blackWhite",
+    "types": ["135", "120", "4x5", "8x10"], "process": "B/N",
+    "blurb": "Doppia emulsione francese: morbida, granulosa, latitudine ampia.",
+    "base": "bw",
+    "look": {
+      "contrast": 1.08,
+      "grain": 0.23794651
+    }
+  },
+  {
+    "id": "streetpan", "brand": "JCH", "name": "StreetPan 400", "iso": 400, "category": "blackWhite",
+    "types": ["135", "120"], "process": "B/N",
+    "blurb": "Nata per la sorveglianza: rosso esteso, contrasto alto, neri decisi.",
+    "base": "bw",
+    "look": {
+      "bwMix": [0.45, 0.4, 0.15],
+      "contrast": 1.34
+    }
+  },
+  {
+    "id": "p30", "brand": "Ferrania", "name": "P30", "iso": 80, "category": "blackWhite",
+    "types": ["135", "120"], "process": "B/N",
+    "blurb": "Il bianco e nero del cinema italiano: neri profondissimi, grana finissima, contrasto da Fellini.",
+    "base": "bw",
+    "look": {
+      "contrast": 1.42,
+      "black": 0.008,
+      "toe": 3,
+      "grain": 0.092307374
+    }
+  },
+  {
+    "id": "orto50", "brand": "Ferrania", "name": "Orto 50", "iso": 50, "category": "blackWhite",
+    "types": ["135"], "process": "B/N",
+    "blurb": "Ortocromatica italiana: rossi scuri, incarnati drammatici.",
+    "base": "bw",
+    "look": {
+      "bwMix": [0.03, 0.57, 0.4],
+      "contrast": 1.34,
+      "grain": 0.076467805
+    }
+  },
+  {
+    "id": "berlin400", "brand": "Lomography", "name": "Berlin Kino 400", "iso": 400, "category": "blackWhite",
+    "types": ["135", "120"], "process": "B/N",
+    "blurb": "Ispirata al cinema tedesco: grigi morbidi e grana presente.",
+    "base": "bw",
+    "look": {
+      "contrast": 1.15,
+      "grain": 0.23794651,
+      "halation": 0.25
+    }
+  },
+  {
+    "id": "fantome8", "brand": "Lomography", "name": "Fantôme Kino 8", "iso": 8, "category": "blackWhite",
+    "types": ["135"], "process": "B/N",
+    "blurb": "8 ISO: contrasto estremo, pochi grigi, ombre che spariscono.",
+    "base": "bw",
+    "look": {
+      "latUnder": 3,
+      "contrast": 1.7,
+      "toe": 3.2,
+      "shoulder": 3.6
+    }
+  },
+  {
+    "id": "orca100", "brand": "Lomography", "name": "Orca 100", "iso": 100, "category": "blackWhite",
+    "types": ["110"], "process": "B/N",
+    "blurb": "Il bianco e nero per le cartucce 110.",
+    "base": "bw",
+    "look": {
+      "contrast": 1.2,
+      "grain": 0.15437499,
+      "halation": 0.4
+    }
+  },
+  {
+    "id": "scala50", "brand": "Adox", "name": "Scala 50", "iso": 50, "category": "blackWhite",
+    "types": ["135"], "process": "B/N invertibile",
+    "blurb": "Diapositiva in bianco e nero: neri assoluti e luci cristalline, nessun margine d'errore.",
+    "base": "bw",
+    "look": {
+      "latOver": 5,
+      "norm": 0,
+      "contrast": 1.5,
+      "black": 0.004,
+      "white": 0.995,
+      "shoulder": 4,
+      "chOffset": [0.25, 0.25, 0.25],
+      "grain": 0.071969695
+    }
+  },
+  {
+    "id": "hie", "brand": "Kodak", "name": "High‑Speed Infrared HIE", "iso": 400, "category": "blackWhite",
+    "types": ["135"], "process": "B/N", "discontinued": true,
+    "blurb": "Infrarosso senza strato anti‑alone: luci che esplodono in un bagliore lattiginoso.",
+    "base": "bw",
+    "look": {
+      "bwMix": [0.46, 0.42, 0.12],
+      "infrared": 1,
+      "contrast": 1.3,
+      "grain": 0.33105603,
+      "halation": 0.7,
+      "halationRadius": 0.45
+    }
+  },
+  {
+    "id": "techpan", "brand": "Kodak", "name": "Technical Pan", "iso": 25, "category": "blackWhite",
+    "types": ["135", "120"], "process": "B/N", "discontinued": true,
+    "blurb": "Nata per usi scientifici: grana nulla, rosso esteso, contrasto durissimo.",
+    "base": "bw",
+    "look": {
+      "bwMix": [0.42, 0.42, 0.16],
+      "contrast": 1.5,
+      "grain": 0.04089187,
+      "acutance": 1
+    }
+  },
+  {
+    "id": "pol600", "brand": "Polaroid", "name": "Color 600", "iso": 640, "category": "instant",
+    "types": ["600", "itype"], "process": "Integrale",
+    "blurb": "La Polaroid di oggi: colori lattiginosi, ombre bluastre, luci calde e nessuna certezza.",
+    "base": "instant",
+    "look": {
+      "chOffset": [0.2, 0.23, 0.03],
+      "saturation": 0.85,
+      "shadowTint": [0, 0.012, 0.03],
+      "highlightTint": [0.03, 0.02, -0.02],
+      "hue": {"red": [4, 0.95, 0], "green": [-8, 0.85, 0], "blue": [-10, 0.8, 0]}
+    }
+  },
+  {
+    "id": "polsx70", "brand": "Polaroid", "name": "Color SX‑70", "iso": 160, "category": "instant",
+    "types": ["sx70"], "process": "Integrale",
+    "blurb": "Più lenta e più morbida della 600: toni caldi e pastello, serve tanta luce.",
+    "base": "instant",
+    "look": {
+      "contrast": 1.16,
+      "chOffset": [0.23, 0.23, 0.01],
+      "saturation": 0.88,
+      "shadowTint": [0.004, 0.01, 0.026],
+      "highlightTint": [0.032, 0.022, -0.022],
+      "hue": {"green": [-8, 0.85, 0], "blue": [-10, 0.8, 0]}
+    }
+  },
+  {
+    "id": "polbw600", "brand": "Polaroid", "name": "B&W 600", "iso": 640, "category": "instant",
+    "types": ["600", "itype"], "process": "Integrale",
+    "blurb": "Bianco e nero istantaneo dal contrasto forte e dai neri caldi.",
+    "base": "instant",
+    "look": {
+      "kind": "bw",
+      "contrast": 1.32,
+      "black": 0.06,
+      "white": 0.93,
+      "tone": [0.01, 0.002, -0.012],
+      "grainChroma": 0
+    }
+  },
+  {
+    "id": "polbwsx70", "brand": "Polaroid", "name": "B&W SX‑70", "iso": 160, "category": "instant",
+    "types": ["sx70"], "process": "Integrale",
+    "blurb": "Bianco e nero per SX‑70: morbido, con i grigi che virano al seppia.",
+    "base": "instant",
+    "look": {
+      "kind": "bw",
+      "contrast": 1.25,
+      "black": 0.06,
+      "white": 0.93,
+      "tone": [0.014, 0.004, -0.016],
+      "grainChroma": 0
+    }
+  },
+  {
+    "id": "timezero", "brand": "Polaroid", "name": "Time‑Zero (d'epoca)", "iso": 150, "category": "instant",
+    "types": ["sx70"], "process": "Integrale", "discontinued": true,
+    "blurb": "L'originale degli anni '80, sbiadita dal tempo: neri marroni, luci gialle.",
+    "base": "instant",
+    "look": {
+      "contrast": 1.1,
+      "black": 0.09,
+      "chOffset": [0.25, 0.21, -0.05],
+      "saturation": 0.75,
+      "shadowTint": [0.014, 0.006, 0],
+      "highlightTint": [0.035, 0.025, -0.03]
+    }
+  },
+  {
+    "id": "instaxmini", "brand": "Fujifilm", "name": "Instax Mini Color", "iso": 800, "category": "instant",
+    "types": ["instax-mini"], "process": "Integrale",
+    "blurb": "Nitida e fredda per un'istantanea: contrasto alto, luci che bruciano in fretta.",
+    "base": "instant",
+    "look": {
+      "latUnder": 3,
+      "latOver": 3,
+      "norm": 0.2,
+      "contrast": 1.3,
+      "black": 0.04,
+      "white": 0.97,
+      "chOffset": [0.12, 0.18, 0.23],
+      "expSat": 1.15,
+      "saturation": 1,
+      "shadowTint": [-0.004, 0.004, 0.012],
+      "hue": {"orange": [-2, 1.05, 0.02], "green": [6, 1.05, 0]},
+      "grainSize": 0.04,
+      "acutance": 0.5
+    }
+  },
+  {
+    "id": "instaxsquare", "brand": "Fujifilm", "name": "Instax Square Color", "iso": 800, "category": "instant",
+    "types": ["instax-square"], "process": "Integrale",
+    "blurb": "Lo stesso carattere Instax in formato quadrato.",
+    "base": "instant",
+    "look": {
+      "latUnder": 3,
+      "latOver": 3,
+      "norm": 0.2,
+      "contrast": 1.3,
+      "black": 0.04,
+      "white": 0.97,
+      "chOffset": [0.12, 0.18, 0.23],
+      "expSat": 1.15,
+      "saturation": 1,
+      "shadowTint": [-0.004, 0.004, 0.012],
+      "hue": {"orange": [-2, 1.05, 0.02], "green": [6, 1.05, 0]},
+      "grainSize": 0.04,
+      "acutance": 0.5
+    }
+  },
+  {
+    "id": "instaxwide", "brand": "Fujifilm", "name": "Instax Wide Color", "iso": 800, "category": "instant",
+    "types": ["instax-wide"], "process": "Integrale",
+    "blurb": "Instax grande e orizzontale: più superficie, stessi colori freschi.",
+    "base": "instant",
+    "look": {
+      "latUnder": 3,
+      "latOver": 3,
+      "norm": 0.2,
+      "contrast": 1.3,
+      "black": 0.04,
+      "white": 0.97,
+      "chOffset": [0.12, 0.18, 0.23],
+      "expSat": 1.15,
+      "saturation": 1,
+      "shadowTint": [-0.004, 0.004, 0.012],
+      "hue": {"orange": [-2, 1.05, 0.02], "green": [6, 1.05, 0]},
+      "grainSize": 0.04,
+      "acutance": 0.5
+    }
+  },
+  {
+    "id": "instaxmono", "brand": "Fujifilm", "name": "Instax Mini Monochrome", "iso": 800, "category": "instant",
+    "types": ["instax-mini"], "process": "Integrale",
+    "blurb": "Instax in bianco e nero: contrasto secco e grigi freddi.",
+    "base": "instant",
+    "look": {
+      "kind": "bw",
+      "contrast": 1.35,
+      "black": 0.05,
+      "white": 0.96,
+      "tone": [-0.004, 0, 0.006],
+      "grainChroma": 0,
+      "acutance": 0.5
+    }
+  },
+  {
+    "id": "fp100c", "brand": "Fujifilm", "name": "FP‑100C", "iso": 100, "category": "instant",
+    "types": ["pack"], "process": "A strappo", "discontinued": true,
+    "blurb": "L'ultima pack film a colori: pulita, satura, verdi freddi. Fuori produzione dal 2016.",
+    "base": "instant",
+    "look": {
+      "latUnder": 4,
+      "latOver": 4,
+      "norm": 0.2,
+      "contrast": 1.25,
+      "black": 0.03,
+      "white": 0.97,
+      "chOffset": [0.13, 0.21, 0.19],
+      "expSat": 1.2,
+      "saturation": 1,
+      "grainSize": 0.03,
+      "acutance": 0.7
+    }
+  },
+  {
+    "id": "fp3000b", "brand": "Fujifilm", "name": "FP‑3000B", "iso": 3200, "category": "instant",
+    "types": ["pack"], "process": "A strappo", "discontinued": true,
+    "blurb": "Pack film bianco e nero da 3200 ISO: neri vellutati, stampe pronte in 15 secondi.",
+    "base": "instant",
+    "look": {
+      "kind": "bw",
+      "contrast": 1.35,
+      "black": 0.03,
+      "white": 0.97,
+      "grain": 0.12,
+      "grainSize": 0.03,
+      "grainChroma": 0,
+      "acutance": 0.7
+    }
+  },
+  {
+    "id": "lomopurple", "brand": "Lomography", "name": "LomoChrome Purple", "iso": 400, "category": "special",
+    "types": ["135", "120", "110"], "process": "C‑41",
+    "blurb": "I verdi diventano viola, i blu virano al verde acqua, i rossi restano rossi.",
+    "base": "negative",
+    "look": {
+      "preMix": [1, 0.3, -0.3, 0.2, -0.1, 0.9, 0, 1.2, -0.2],
+      "contrast": 1.12,
+      "expSat": 1.1,
+      "grain": 0.19863363
+    }
+  },
+  {
+    "id": "lomoturquoise", "brand": "Lomography", "name": "LomoChrome Turquoise", "iso": 400, "category": "special",
+    "types": ["135", "120", "110"], "process": "C‑41",
+    "blurb": "Pelle turchese e cieli arancio: i colori caldi e freddi si scambiano di posto.",
+    "base": "negative",
+    "look": {
+      "preMix": [0.1, 0.2, 0.7, 0.3, 0.7, 0, 0.9, 0.3, -0.2],
+      "contrast": 1.12,
+      "grain": 0.19863363
+    }
+  },
+  {
+    "id": "lomometropolis", "brand": "Lomography", "name": "LomoChrome Metropolis", "iso": 400, "category": "special",
+    "types": ["135", "120", "110"], "process": "C‑41",
+    "blurb": "Colori spenti, contrasto forte, toni da città sotto un cielo di piombo.",
+    "base": "negative",
+    "look": {
+      "contrast": 1.26,
+      "black": 0.03,
+      "chOffset": [0.19, 0.21, 0.05],
+      "saturation": 0.55,
+      "shadowTint": [-0.006, 0.002, 0.01],
+      "grain": 0.19863363
+    }
+  },
+  {
+    "id": "redscale", "brand": "Lomography", "name": "Redscale XR 50‑200", "iso": 100, "category": "special",
+    "types": ["135", "120", "110"], "process": "C‑41",
+    "blurb": "Pellicola caricata al contrario: tutto diventa rosso, arancio e giallo.",
+    "base": "negative",
+    "look": {
+      "contrast": 1.2,
+      "chOffset": [1.15, 0.05, -2.05],
+      "saturation": 0.85,
+      "grain": 0.133
+    }
+  },
+  {
+    "id": "aerochrome", "brand": "Kodak", "name": "Aerochrome III 1443", "iso": 400, "category": "special",
+    "types": ["135", "120"], "process": "E‑6", "discontinued": true,
+    "blurb": "Infrarosso a falsi colori: la vegetazione diventa rosa e magenta. Leggendaria e introvabile.",
+    "base": "slide",
+    "look": {
+      "preMix": [0.2, 1.6, -0.8, 1, 0, 0, 0, 1, 0],
+      "contrast": 1.3,
+      "expSat": 1.2
+    }
+  }
+]

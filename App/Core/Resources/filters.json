@@ -1,0 +1,146 @@
+[
+  {
+    "id": "uv", "name": "UV", "group": "Protezione", "stops": 0, "rgb": [1, 0.99, 0.975],
+    "blurb": "Toglie un filo di foschia azzurra; di fatto un tappo trasparente che salva la lente frontale."
+  },
+  {
+    "id": "sky1b", "name": "Skylight 1B", "group": "Protezione", "stops": 0, "rgb": [1, 0.975, 0.95],
+    "blurb": "Appena rosato: scalda le ombre in montagna e al mare. Per anni è rimasto avvitato su ogni obiettivo."
+  },
+  {
+    "id": "pl", "name": "Polarizzatore", "group": "Polarizzatore", "stops": 1.7, "rgb": [1, 1, 1], "polar": 1,
+    "blurb": "Ruotandolo si spengono i riflessi: cielo blu profondo, nuvole in rilievo, fogliame più saturo. Costa quasi due stop."
+  },
+  {
+    "id": "81a", "name": "81A riscaldante", "group": "Conversione colore", "stops": 0.33, "rgb": [1, 0.93, 0.8],
+    "blurb": "Scalda leggermente: ombre aperte e cieli coperti meno freddi."
+  },
+  {
+    "id": "81c", "name": "81C riscaldante forte", "group": "Conversione colore", "stops": 0.5, "rgb": [1, 0.88, 0.68],
+    "blurb": "Luce da tardo pomeriggio anche a mezzogiorno."
+  },
+  {
+    "id": "82a", "name": "82A raffreddante", "group": "Conversione colore", "stops": 0.33, "rgb": [0.86, 0.94, 1],
+    "blurb": "Toglie il giallo dell'alba e del tramonto, pelle più neutra."
+  },
+  {
+    "id": "85b", "name": "85B ambra", "group": "Conversione colore", "stops": 0.67, "rgb": [1, 0.72, 0.42],
+    "blurb": "Porta una pellicola al tungsteno alla luce diurna."
+  },
+  {
+    "id": "80a", "name": "80A blu", "group": "Conversione colore", "stops": 2, "rgb": [0.3, 0.52, 1],
+    "blurb": "Raffredda la luce delle lampadine per le pellicole diurne."
+  },
+  {
+    "id": "fld", "name": "FL‑D", "group": "Conversione colore", "stops": 1, "rgb": [1, 0.7, 0.92],
+    "blurb": "Magenta: toglie il verde dei neon. Al tramonto regala cieli viola."
+  },
+  {
+    "id": "y8", "name": "Giallo (K2 · n° 8)", "group": "Bianco e nero", "stops": 1, "rgb": [1, 0.95, 0.22],
+    "blurb": "Il classico: cieli un po' più scuri, nuvole staccate."
+  },
+  {
+    "id": "y15", "name": "Giallo scuro (G · n° 15)", "group": "Bianco e nero", "stops": 1.33, "rgb": [1, 0.82, 0.1],
+    "blurb": "Cieli più decisi del K2, foschia tagliata: da paesaggio."
+  },
+  {
+    "id": "o21", "name": "Arancio (n° 21)", "group": "Bianco e nero", "stops": 1.67, "rgb": [1, 0.62, 0.06],
+    "blurb": "Cieli drammatici, pelle più chiara e liscia."
+  },
+  {
+    "id": "r25", "name": "Rosso (A · n° 25)", "group": "Bianco e nero", "stops": 3, "rgb": [1, 0.16, 0.02],
+    "blurb": "Cielo quasi nero, contrasto fortissimo."
+  },
+  {
+    "id": "r29", "name": "Rosso scuro (F · n° 29)", "group": "Bianco e nero", "stops": 4, "rgb": [1, 0.06, 0],
+    "blurb": "Ancora più del 25: cieli d'inchiostro, effetto notte in pieno giorno."
+  },
+  {
+    "id": "g11", "name": "Giallo‑verde (X1 · n° 11)", "group": "Bianco e nero", "stops": 2, "rgb": [0.42, 1, 0.18],
+    "blurb": "Schiarisce il fogliame, incarnati più densi: il filtro da ritratto all'aperto."
+  },
+  {
+    "id": "g58", "name": "Verde (n° 58)", "group": "Bianco e nero", "stops": 3, "rgb": [0.1, 1, 0.1],
+    "blurb": "Separa i verdi tra loro, labbra e rossi molto scuri."
+  },
+  {
+    "id": "b47", "name": "Blu (C5 · n° 47)", "group": "Bianco e nero", "stops": 2.67, "rgb": [0.08, 0.3, 1],
+    "blurb": "Resa da lastra antica: cieli bianchi, pelle scura e segnata, foschia in evidenza."
+  },
+  {
+    "id": "r72", "name": "Infrarosso R72", "group": "Bianco e nero", "stops": 5, "rgb": [1, 0.03, 0], "infrared": true,
+    "blurb": "Quasi nero a occhio nudo: con una pellicola infrarossa dà fogliame bianco e cieli neri. Sulle altre, poco o niente."
+  },
+  {
+    "id": "nd2", "name": "ND 0.3 (1 stop)", "group": "Densità neutra", "stops": 1, "rgb": [1, 1, 1],
+    "blurb": "Uno stop in meno: quanto basta per aprire il diaframma al sole."
+  },
+  {
+    "id": "nd4", "name": "ND 0.6 (2 stop)", "group": "Densità neutra", "stops": 2, "rgb": [1, 1, 1],
+    "blurb": "Due stop: pellicole rapide in piena luce."
+  },
+  {
+    "id": "nd8", "name": "ND 0.9 (3 stop)", "group": "Densità neutra", "stops": 3, "rgb": [1, 1, 1],
+    "blurb": "Tre stop: tempi lenti o diaframmi aperti in pieno sole."
+  },
+  {
+    "id": "nd64", "name": "ND 1.8 (6 stop)", "group": "Densità neutra", "stops": 6, "rgb": [1, 1, 1],
+    "blurb": "Sei stop in meno per le lunghe esposizioni di giorno."
+  },
+  {
+    "id": "gnd", "name": "Grigio digradante", "group": "Digradanti", "stops": 0, "rgb": [1, 1, 1], "grad": [0.25, 0.25, 0.25],
+    "blurb": "Due stop in meno solo sul cielo: tiene insieme nuvole e terra senza bruciare nulla."
+  },
+  {
+    "id": "gtob", "name": "Tabacco digradante", "group": "Digradanti", "stops": 0, "rgb": [1, 1, 1], "grad": [0.62, 0.36, 0.16],
+    "blurb": "Il cielo color tabacco delle pubblicità e delle copertine anni '80."
+  },
+  {
+    "id": "gblue", "name": "Blu digradante", "group": "Digradanti", "stops": 0, "rgb": [1, 1, 1], "grad": [0.28, 0.46, 0.95],
+    "blurb": "Rimette il blu in un cielo slavato."
+  },
+  {
+    "id": "gsun", "name": "Tramonto digradante", "group": "Digradanti", "stops": 0, "rgb": [1, 0.9, 0.78], "grad": [0.95, 0.42, 0.12],
+    "blurb": "Arancio in alto che sfuma in ambra: un tramonto dove non c'era."
+  },
+  {
+    "id": "soft1", "name": "Diffusore n° 1", "group": "Diffusione", "stops": 0, "rgb": [1, 1, 1], "mist": 0.45,
+    "blurb": "Il flou da ritratto: pelle levigata e luci con un alone leggero, senza perdere il fuoco."
+  },
+  {
+    "id": "mist14", "name": "Black Mist 1/4", "group": "Diffusione", "stops": 0, "rgb": [1, 1, 1], "mist": 0.3, "veil": 0.15,
+    "blurb": "Alone morbido attorno alle luci, contrasto appena abbassato."
+  },
+  {
+    "id": "mist1", "name": "Black Mist 1", "group": "Diffusione", "stops": 0, "rgb": [1, 1, 1], "mist": 0.8, "veil": 0.35,
+    "blurb": "Diffusione marcata, luci che fioriscono: atmosfera da cinema."
+  },
+  {
+    "id": "fog", "name": "Nebbia (Fog 2)", "group": "Diffusione", "stops": 0, "rgb": [1, 1, 1], "mist": 0.55, "veil": 1,
+    "blurb": "Velo lattiginoso su tutto il fotogramma: nebbia mattutina a comando."
+  },
+  {
+    "id": "calza", "name": "Calza di nylon", "group": "Diffusione", "stops": 0.3, "rgb": [1, 0.95, 0.88], "mist": 0.6, "star": 4, "veil": 0.25,
+    "blurb": "Il trucco dei direttori della fotografia: una calza tesa davanti alla lente. Flou caldo e piccole croci sulle luci."
+  },
+  {
+    "id": "star4", "name": "Cross screen 4 raggi", "group": "Effetti", "stops": 0, "rgb": [1, 1, 1], "star": 4,
+    "blurb": "Ogni luce puntiforme diventa una stella a quattro punte: lampioni, candele, riflessi sull'acqua."
+  },
+  {
+    "id": "star6", "name": "Cross screen 6 raggi", "group": "Effetti", "stops": 0, "rgb": [1, 1, 1], "star": 6,
+    "blurb": "Stelle a sei punte, da vetrina di Natale e da copertina di disco."
+  },
+  {
+    "id": "star8", "name": "Cross screen 8 raggi", "group": "Effetti", "stops": 0, "rgb": [1, 1, 1], "star": 8,
+    "blurb": "Otto punte: l'effetto più vistoso, da usare con parsimonia."
+  },
+  {
+    "id": "vaselina", "name": "Vaselina sul bordo", "group": "Effetti", "stops": 0, "rgb": [1, 1, 1], "mist": 0.12, "corner": 1,
+    "blurb": "Un velo di vaselina spalmato sui bordi di un filtro UV: centro nitido, contorno che si scioglie."
+  },
+  {
+    "id": "sepia", "name": "Seppia", "group": "Effetti", "stops": 0.67, "rgb": [1, 0.8, 0.56],
+    "blurb": "Tinta bruna su tutto: l'idea anni '70 della foto d'epoca."
+  }
+]

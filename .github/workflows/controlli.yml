@@ -1,0 +1,31 @@
+# A ogni modifica: il motore si compila, il catalogo è coerente e i test passano.
+# L'app per iPhone non si compila qui: serve la firma, che resta sul Mac di chi pubblica.
+name: Controlli
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: controlli-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pacchetto:
+    name: Motore, catalogo e test
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Versione di Swift
+        run: swift --version
+      - name: Compila
+        run: swift build
+      - name: Catalogo coerente
+        run: swift run rullino-render --check
+      - name: Test
+        run: swift test

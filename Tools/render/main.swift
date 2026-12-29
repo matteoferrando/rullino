@@ -5,6 +5,8 @@
 // Opzioni: --camera ID  --lens ID  --aperture N  --delta STOP  --push N  --expired 0..1
 //          --cross  --leak 0..1  --filters id,id  --cell PIXEL  --cols N  --portrait  --phone MM
 //          --list (elenca gli id delle pellicole)
+//          --check (controlla la coerenza del catalogo: esce con 1 se trova qualcosa)
+//          --catalog-export CARTELLA (riscrive films.json, filters.json e developers.json in bella copia)
 //          --sounds CARTELLA (scrive i rumori della meccanica come file WAV, con durata e livelli)
 
 import Foundation
@@ -38,6 +40,19 @@ if flags.contains("list") {
     for f in Films.all { print("\(f.id)\t\(f.fullName)\tISO \(f.iso)\t\(f.category.title)") }
     print("\(catalog.cameras.count) fotocamere, \(catalog.lenses.count) ottiche, \(Films.all.count) pellicole")
     exit(0)
+}
+
+if let dir = opts["catalog-export"] {
+    do { try CatalogData.exportAll(to: URL(fileURLWithPath: dir)) } catch { fail(String(describing: error)) }
+    print("Catalogo riscritto in \(dir)")
+    exit(0)
+}
+if flags.contains("check") {
+    let problems = catalog.problems()
+    for p in problems { print("✗ " + p) }
+    print("\(catalog.cameras.count) fotocamere, \(catalog.lenses.count) ottiche, \(Films.all.count) pellicole, \(Filters.all.count) filtri, "
+          + "\(Developers.all.count) bagni: " + (problems.isEmpty ? "catalogo coerente" : "\(problems.count) cose da sistemare"))
+    exit(problems.isEmpty ? 0 : 1)
 }
 
 if let dir = opts["sounds"] {

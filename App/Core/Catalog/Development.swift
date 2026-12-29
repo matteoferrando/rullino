@@ -96,63 +96,9 @@ public struct Development: Hashable, Sendable, Codable {
 }
 
 public enum Developers {
-    public static let all: [Developer] = [
-        // ── Bianco e nero ──
-        Developer(id: "d76", name: "D‑76 / ID‑11", maker: "Kodak · Ilford", family: .bw, dilution: "stock", minutes: 7.5, celsius: 20,
-                  blurb: "Il riferimento dal 1927: grana fine, piena sensibilità, toni equilibrati. Se non sai cosa usare, usa questo."),
-        Developer(id: "d76-11", name: "D‑76 / ID‑11", maker: "Kodak · Ilford", family: .bw, dilution: "1+1", minutes: 10.5, celsius: 20,
-                  grain: 1.08, acutance: 0.04, compensating: 0.1,
-                  blurb: "Diluito e usato una volta sola: un po' più nitido, grana appena più visibile, luci meglio trattenute."),
-        Developer(id: "rodinal25", name: "Rodinal", maker: "Agfa · Adox", family: .bw, dilution: "1+25", minutes: 7, celsius: 20,
-                  grain: 1.38, grainSize: 1.08, acutance: 0.10, contrast: 1.05, speed: -0.3,
-                  blurb: "La formula del 1891, ancora in commercio: grana secca e ben disegnata, nitidezza altissima. Con le pellicole rapide la grana si vede eccome."),
-        Developer(id: "rodinal50", name: "Rodinal", maker: "Agfa · Adox", family: .bw, dilution: "1+50", minutes: 13, celsius: 20,
-                  grain: 1.28, grainSize: 1.06, acutance: 0.13, speed: -0.3, compensating: 0.25,
-                  blurb: "Più diluito: stessa incisione, contrasto più morbido e luci che non scappano."),
-        Developer(id: "hc110b", name: "HC‑110", maker: "Kodak", family: .bw, dilution: "dil. B (1+31)", minutes: 5.5, celsius: 20,
-                  grain: 1.05, contrast: 1.05,
-                  blurb: "Lo sciroppo di Ansel Adams: tempi corti, neri puliti, alte luci brillanti. Dura anni nella bottiglia."),
-        Developer(id: "xtol", name: "XTOL", maker: "Kodak", family: .bw, dilution: "stock", minutes: 7.5, celsius: 20,
-                  grain: 0.85, grainSize: 0.95, acutance: 0.03, speed: 0.3,
-                  blurb: "Il più moderno: grana finissima, nitido e con un terzo di stop di sensibilità in più."),
-        Developer(id: "ddx", name: "Ilfotec DD‑X", maker: "Ilford", family: .bw, dilution: "1+4", minutes: 9, celsius: 20,
-                  grain: 0.95, speed: 0.4,
-                  blurb: "Fatto per le Delta e per tirare: ombre piene anche a sensibilità spinte."),
-        Developer(id: "microphen", name: "Microphen", maker: "Ilford", family: .bw, dilution: "stock", minutes: 7, celsius: 20,
-                  grain: 1.12, contrast: 1.03, speed: 0.6,
-                  blurb: "Il rivelatore del tiraggio: guadagna più di mezzo stop reale, al prezzo di un po' di grana."),
-        Developer(id: "perceptol", name: "Perceptol", maker: "Ilford", family: .bw, dilution: "stock", minutes: 12, celsius: 20,
-                  grain: 0.68, grainSize: 0.9, acutance: -0.05, contrast: 0.97, speed: -0.8,
-                  blurb: "Grana finissima, quasi invisibile: ma si mangia quasi uno stop, la pellicola va esposta di più."),
-        Developer(id: "tmaxdev", name: "T‑Max Developer", maker: "Kodak", family: .bw, dilution: "1+4", minutes: 6.5, celsius: 20,
-                  grain: 1.05, contrast: 1.04, speed: 0.4,
-                  blurb: "Energico, per le pellicole a grani tabulari e le alte sensibilità: ombre aperte, contrasto vivo."),
-        Developer(id: "diafine", name: "Diafine", maker: "Acufine", family: .bw, dilution: "due bagni A + B", minutes: 6, celsius: 21,
-                  fixedTime: true, grain: 1.1, acutance: 0.05, contrast: 0.88, speed: 0.9, compensating: 0.6,
-                  blurb: "Tre minuti nel bagno A, tre nel B, a qualunque temperatura: quasi uno stop in più e luci impossibili da bruciare."),
-        Developer(id: "pyro", name: "PMK Pyro", maker: "Formulary", family: .bw, dilution: "1+2+100", minutes: 13, celsius: 20,
-                  grain: 0.85, acutance: 0.13, speed: -0.3, compensating: 0.5, stain: [0.012, 0.006, -0.012],
-                  blurb: "Rivelatore tannante al pirogallolo: macchia il negativo di giallo‑verde, maschera la grana e scolpisce i bordi. Luci setose."),
-        Developer(id: "caffenol", name: "Caffenol C‑M", maker: "fatto in casa", family: .bw, dilution: "caffè solubile, soda, vitamina C", minutes: 15, celsius: 20,
-                  grain: 1.18, contrast: 0.95, fog: 0.022, stain: [0.014, 0.004, -0.014],
-                  blurb: "Caffè solubile, soda Solvay e vitamina C: funziona davvero. Velo di base, toni bruni, grana un po' sporca e molto fascino."),
-        Developer(id: "df96", name: "Df96 monobagno", maker: "CineStill", family: .bw, dilution: "pronto all'uso", minutes: 4, celsius: 24,
-                  fixedTime: true, grain: 1.22, acutance: -0.03, contrast: 1.08,
-                  blurb: "Sviluppo e fissaggio in un bagno solo: comodissimo, ma grana più grossa e nessun controllo sul contrasto."),
-        Developer(id: "dektol", name: "Dektol (da carta)", maker: "Kodak", family: .bw, dilution: "1+9", minutes: 3, celsius: 20,
-                  grain: 1.75, grainSize: 1.2, acutance: 0.08, contrast: 1.42, speed: 0.3, fog: 0.008,
-                  blurb: "Sviluppare un negativo nel rivelatore per la carta: contrasto brutale e grana da reportage anni '60."),
+    public static let all: [Developer] = CatalogData.developers(CatalogData.objects("developers"))
 
-        // ── Colore ──
-        Developer(id: "c41", name: "C‑41", maker: "trattamento negativo colore", family: .c41, dilution: "kit", minutes: 3.25, celsius: 37.8,
-                  blurb: "Il trattamento di ogni laboratorio: 3 minuti e 15 a 37,8 °C, con mezzo grado di tolleranza."),
-        Developer(id: "e6", name: "E‑6", maker: "trattamento invertibile", family: .e6, dilution: "kit a 6 bagni", minutes: 6, celsius: 38,
-                  blurb: "Il trattamento delle diapositive: primo sviluppo, inversione, sviluppo colore. Non perdona errori di temperatura."),
-        Developer(id: "ecn2", name: "ECN‑2", maker: "trattamento cinematografico", family: .ecn2, dilution: "kit", minutes: 3, celsius: 41.1,
-                  blurb: "Il bagno per cui nascono le pellicole da cinema: contrasto basso e colori puliti, pensati per essere poi lavorati."),
-    ]
-
-    private static let byID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
+    private static let byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     public static func get(_ id: String) -> Developer? { byID[id] }
 
     /// Famiglia chimica per cui la pellicola è nata; nil = non si sviluppa (istantanee, Kodachrome).

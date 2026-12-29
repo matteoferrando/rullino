@@ -141,6 +141,11 @@ enum Selftest {
         let orphans = cat.lenses.filter { !mounted.contains($0.id) }.map(\.id)
         check(orphans.isEmpty, "ottiche che nessuna fotocamera può montare: \(orphans)")
 
+        // 1b · i file del catalogo: niente refusi, niente voci orfane
+        print("— coerenza del catalogo")
+        let problems = cat.problems()
+        check(problems.isEmpty, "catalogo: " + problems.joined(separator: " · "))
+
         // 2 · ogni pellicola, con i suoi sviluppi
         print("— pellicole e sviluppi")
         for film in Films.all {
