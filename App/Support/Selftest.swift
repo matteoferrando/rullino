@@ -1171,6 +1171,82 @@ enum Selftest {
             check(false, "latitudine: la scena di prova non si costruisce")
         }
 
+        // 5i · la macchina coricata: comandi, mirino e stampa girano dalla stessa parte
+        print("— macchina coricata")
+        do {
+            // il tocco sul mirino largo torna al punto giusto del mirino in piedi
+            let finder = CGSize(width: 300, height: 200), stood = CGSize(width: 200, height: 300)
+            let corner = Quarter.upright(.zero, in: finder, quarter: 1), other = Quarter.upright(.zero, in: finder, quarter: -1)
+            check(corner.point == CGPoint(x: 200, y: 0) && corner.size == stood, "coricata: l'angolo in alto a sinistra finisce in \(corner.point)")
+            check(other.point == CGPoint(x: 0, y: 300) && other.size == stood, "coricata dall'altra parte: l'angolo in alto a sinistra finisce in \(other.point)")
+            check(Quarter.upright(CGPoint(x: 150, y: 100), in: finder, quarter: 1).point == CGPoint(x: 100, y: 150), "coricata: il centro non resta al centro")
+            check(Quarter.upright(CGPoint(x: 40, y: 30), in: finder, quarter: 0).point == CGPoint(x: 40, y: 30), "in piedi: il tocco viene spostato")
+        }
+        if let cam = cat.camera("nikon-fm2"), let film = Films.get("portra400") {
+            state.select(camera: cam)
+            let wait = state.settings.developWhenFinished, border = state.settings.border
+            state.settings.developWhenFinished = false
+            state.settings.border = .none
+            func ready() {
+                if state.roll.isFinished { state.load(film: film) }
+                if state.needsWind { state.wind() }
+            }
+            /// La luce delle sedici caselle del quadrato centrale della stampa.
+            func squares(_ image: CGImage) -> [Double] {
+                let w = Double(image.width), h = Double(image.height), side = min(w, h)
+                let x0 = (w - side) / 2 / w, y0 = (h - side) / 2 / h, sx = side / w / 4, sy = side / h / 4
+                return (0..<16).map { i in
+                    Latitude.light(image, CGRect(x: x0 + Double(i % 4) * sx, y: y0 + Double(i / 4) * sy, width: sx, height: sy)) ?? -1
+                }
+            }
+            func apart(_ a: [Double], _ b: [Double]) -> Double { zip(a, b).map { abs($0 - $1) }.reduce(0, +) / Double(max(a.count, 1)) }
+            state.debugTurn(0)
+            check(state.quarter == 0, "in piedi la macchina risulta coricata")
+            ready()
+            let tall = await expose("in piedi").flatMap { state.library.image($0)?.cgImage }
+            check(tall.map { $0.height > $0.width } == true, "in piedi la stampa non è per l'alto")
+            for side in [1, -1] {
+                let name = side > 0 ? "coricata" : "coricata dall'altra parte"
+                state.debugTurn(side)
+                check(state.quarter == side, "\(name): la macchina non si corica (\(state.quarter))")
+                ready()
+                let wide = await expose(name).flatMap { state.library.image($0)?.cgImage }
+                check(wide.map { $0.width > $0.height } == true, "\(name): la stampa non è per il lungo")
+                if let tall, let wide, wide.width > wide.height {
+                    // il quadrato al centro è lo stesso pezzo di mondo: deve combaciare dritto, non capovolto
+                    let a = squares(tall), b = squares(wide)
+                    let straight = apart(a, b), upsideDown = apart(a, b.reversed())
+                    check(straight < 0.05 && straight < upsideDown * 0.5,
+                          "\(name): la stampa non è dritta (scarto \(straight) dritta, \(upsideDown) capovolta)")
+                }
+                // spento nelle Note, i comandi restano in piedi; a libretto aperto anche
+                state.settings.wideBody = false
+                check(state.quarter == 0, "\(name): con l'interruttore spento la macchina si corica lo stesso")
+                state.settings.wideBody = true
+            }
+            // lo stigmometro e il pozzetto seguono la macchina
+            var setup = ShotSetup(camera: cam, lens: state.lens, film: film, format: Formats.get("135"), aperture: 8)
+            setup.focusAid = .split
+            setup.focusError = 0.4
+            let source = SourceInfo(width: 600, height: 800, tanHalfLong: 0.6)
+            check(RecipeBuilder.build(setup, source: source, portrait: true).aidTurn == SIMD2<Float>(1, 0), "in piedi lo stigmometro è girato")
+            setup.finderQuarter = 1
+            check(RecipeBuilder.build(setup, source: source, portrait: true).aidTurn == SIMD2<Float>(0, 1), "coricata: lo stigmometro non gira con la macchina")
+            if let tlr = cat.cameras.first(where: { $0.viewfinder == "waist" }) {
+                var mirrored = ShotSetup(camera: tlr, lens: state.lens, film: film, format: Formats.get("66"), aperture: 8)
+                mirrored.mirrorFinder = true
+                check(RecipeBuilder.build(mirrored, source: source, portrait: true).flip == SIMD2<Float>(-1, 1), "pozzetto in piedi: non scambia destra e sinistra")
+                mirrored.finderQuarter = -1
+                check(RecipeBuilder.build(mirrored, source: source, portrait: true).flip == SIMD2<Float>(1, -1), "pozzetto coricato: lo scambio non segue chi guarda")
+            }
+            state.debugTurn(0)
+            ready()
+            state.settings.developWhenFinished = wait
+            state.settings.border = border
+        } else {
+            check(false, "coricata: manca la macchina di prova")
+        }
+
         // 6 · l'archivio regge il riavvio, e una fotografia si può buttare
         print("— archivio")
         let again = Library()

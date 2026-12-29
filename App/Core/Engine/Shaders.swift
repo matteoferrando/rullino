@@ -38,7 +38,7 @@ struct LensU {
     float4 grad;        // filtro digradante: rgb = trasmissione in alto, a = intensità (0 = assente)
     float4 gradGeom;    // xy = direzione del cielo nel fotogramma, z = morbidezza del passaggio
     float4 aid;         // fuoco a mano nel mirino: x = aiuto (1 stigmometro e microprismi, 2 telemetro), y = scarto, z = sfocatura del vetro
-    float4 aidGeom;     // stigmometro: x = raggio del cerchio spezzato, y = della corona; telemetro: xy = semilati del riquadro
+    float4 aidGeom;     // stigmometro: x = raggio del cerchio spezzato, y = della corona; telemetro: xy = semilati del riquadro; zw = com'è girato (1,0 dritto)
     float4 source;      // x = quanto rendere allo scatto prima di tutto (tempi veri), y = livello oltre il quale le alte luci non si riaprono più
 };
 
@@ -76,12 +76,16 @@ fragment float4 fs_lens(VOut in [[stage_in]],
     float ghost = 0.0;
     if (u.aid.x > 0.5) {
         // senza le specchiature del mirino: l'aiuto sta fermo al centro
-        float2 q = float2(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0) * asp;
+        float2 q0 = float2(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0) * asp;
+        // a telefono girato l'aiuto resta dritto per chi guarda: «destra» e «alto» della macchina, sullo schermo
+        float2 right = float2(u.aidGeom.z, -u.aidGeom.w);
+        float2 up = float2(u.aidGeom.w, u.aidGeom.z);
+        float2 q = float2(dot(q0, right), dot(q0, up));
         if (u.aid.x < 1.5) {
             float rq = length(q);
             if (rq < u.aidGeom.x) {
                 // stigmometro: le due metà scorrono in versi opposti
-                pd.x += (q.y > 0.0 ? u.aid.y : -u.aid.y) / asp.x * u.aspectFlip.z;
+                pd += right * (q.y > 0.0 ? u.aid.y : -u.aid.y) / asp * u.aspectFlip.zw;
                 view = 0.0;
             } else if (rq < u.aidGeom.y) {
                 // microprismi: ogni piccolo prisma sposta il suo pezzetto d'immagine per conto suo
@@ -118,7 +122,7 @@ fragment float4 fs_lens(VOut in [[stage_in]],
         acc /= n;
     }
     if (ghost > 0.0) {
-        float2 pg = pd + float2(u.aid.y / asp.x * u.aspectFlip.z, 0.0);
+        float2 pg = pd + float2(u.aidGeom.z, -u.aidGeom.w) * u.aid.y / asp * u.aspectFlip.zw;
         float3 second = srcAt(src, s, u.crop, float3(u.soft.w, u.source.x, u.source.y), pg);
         acc = mix(acc, acc * 0.80 + second * float3(0.62, 0.52, 0.24), ghost);
     }

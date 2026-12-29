@@ -22,15 +22,26 @@ struct CameraScreen: View {
 
     var body: some View {
         let skin = Skin.of(state.camera)
+        // il telefono è coricato: la macchina si ridispone attorno al mirino largo
+        let quarter = state.quarter
         GeometryReader { geo in
-            VStack(spacing: 0) {
-                TopPlate(skin: skin, topInset: geo.safeAreaInsets.top) { state.openBag = .camera }
-                FinderHousing()
-                LensBarrel(openLens: { state.openBag = .lens }, openFilters: { state.openBag = .filters })
-                BodyDeck(skin: skin, openProvini: { state.showProvini = true }, openFilm: { state.openBag = .film },
-                         openDarkroom: { state.openBag = .darkroom })
+            if quarter == 0 {
+                VStack(spacing: 0) {
+                    TopPlate(skin: skin, topInset: geo.safeAreaInsets.top) { state.openBag = .camera }
+                    FinderHousing()
+                    LensBarrel(openLens: { state.openBag = .lens }, openFilters: { state.openBag = .filters })
+                    BodyDeck(skin: skin, openProvini: { state.showProvini = true }, openFilm: { state.openBag = .film },
+                             openDarkroom: { state.openBag = .darkroom })
+                }
+                .transition(.opacity)
+            } else {
+                Turned(quarter: quarter, insets: geo.safeAreaInsets) { left, right in
+                    WideCamera(skin: skin, quarter: quarter, left: left, right: right)
+                }
+                .transition(.opacity)
             }
         }
+        .animation(.easeInOut(duration: 0.22), value: quarter)
         .background(Ink.body.ignoresSafeArea())
         .background {
             // i tasti del volume e il Controllo Fotocamera scattano solo con la macchina in mano, non dentro il corredo
@@ -66,9 +77,10 @@ struct CameraScreen: View {
             Text(finishedMessage)
         }
         .paperSheet(isPresented: $state.showKits) { KitsSheet(welcome: true).environmentObject(state) }
-        .overlay(alignment: .top) { NoticeStrip() }
-        .overlay { LockedCard() }
-        .overlay(alignment: .top) { ExposureClock() }
+        // a macchina coricata avvisi e cartellini girano con lei: li porta `WideCamera`
+        .overlay(alignment: .top) { if quarter == 0 { NoticeStrip() } }
+        .overlay { if quarter == 0 { LockedCard() } }
+        .overlay(alignment: .top) { if quarter == 0 { ExposureClock() } }
         .overlayPreferenceValue(GuideKey.self) { anchors in
             if state.showGuide {
                 GeometryReader { geo in
@@ -96,8 +108,9 @@ extension CameraScreen {
 }
 
 /// L'otturatore è aperto: quanti secondi sono passati.
-private struct ExposureClock: View {
+struct ExposureClock: View {
     @EnvironmentObject private var state: AppState
+    var top: CGFloat = 108
 
     var body: some View {
         Group {
@@ -116,7 +129,7 @@ private struct ExposureClock: View {
                     .background(Ink.paper)
                     .rotationEffect(.degrees(1))
                     .shadow(color: .black.opacity(0.5), radius: 5, y: 3)
-                    .padding(.top, 108)
+                    .padding(.top, top)
                 }
                 .transition(.opacity)
             }
@@ -128,38 +141,59 @@ private struct ExposureClock: View {
 
 /// I comandi sulla spalla della macchina: flash, autoscatto, doppia esposizione.
 /// Ci sono solo quelli che la macchina in mano ha davvero.
-private struct AccessoryRow: View {
+struct AccessoryRow: View {
     @EnvironmentObject private var state: AppState
+    /// A macchina coricata stanno uno sopra l'altro, sul fianco.
+    var stacked = false
+    var gap: CGFloat = 9
+
+    /// Quanti ne ha la macchina in mano.
+    static func count(_ cam: Camera) -> Int {
+        (cam.canFlash ? 1 : 0) + (cam.hasSelfTimer ? 1 : 0) + (cam.allowsDouble ? 1 : 0)
+    }
 
     var body: some View {
         let cam = state.camera
         let flash = cam.canFlash, timer = cam.hasSelfTimer, double = cam.allowsDouble
-        let hardware = Skin.of(cam).hardware
-        if flash || timer || double {
+        if stacked {
+            VStack(spacing: gap) {
+                if flash { flashPiece }
+                if timer { timerPiece }
+                if double { doublePiece }
+            }
+        } else if flash || timer || double {
             HStack(spacing: 0) {
-                if flash {
-                    FlashPiece(label: "FLASH", on: state.flashOn,
-                               lamp: !state.flashOn ? .off : state.flashReady ? .ready : .charging,
-                               builtIn: cam.flash, hardware: hardware) { state.flashOn.toggle() }
-                }
+                if flash { flashPiece }
                 if flash && (timer || double) { Spacer(minLength: 4) }
-                if timer {
-                    TimerLever(label: "AUTOSCATTO", armed: state.selfTimer, countdown: state.countdown, hardware: hardware) {
-                        if state.countdown != nil { state.cancelTimer() } else { state.selfTimer.toggle() }
-                    }
-                }
+                if timer { timerPiece }
                 if timer && double { Spacer(minLength: 4) }
-                if double {
-                    DoubleLever(label: state.doublePending ? "DOPPIA · 2ª" : "DOPPIA", on: state.doubleExposure, hardware: hardware) {
-                        if !state.doubleExposure, !state.doublePending { state.notice = tr("Doppia esposizione: i prossimi due scatti finiscono sullo stesso fotogramma.\nChiudi di uno stop ciascuno, o verrà troppo chiara.") }
-                        state.doubleExposure.toggle()
-                    }
-                }
+                if double { doublePiece }
                 if !(flash && (timer || double)) && !(timer && double) { Spacer(minLength: 0) }
             }
             .padding(.horizontal, 14)
             .frame(height: 46)
             .padding(.top, 6)
+        }
+    }
+
+    private var hardware: Skin.Hardware { Skin.of(state.camera).hardware }
+
+    private var flashPiece: some View {
+        FlashPiece(label: "FLASH", on: state.flashOn,
+                   lamp: !state.flashOn ? .off : state.flashReady ? .ready : .charging,
+                   builtIn: state.camera.flash, hardware: hardware) { state.flashOn.toggle() }
+    }
+
+    private var timerPiece: some View {
+        TimerLever(label: "AUTOSCATTO", armed: state.selfTimer, countdown: state.countdown, hardware: hardware) {
+            if state.countdown != nil { state.cancelTimer() } else { state.selfTimer.toggle() }
+        }
+    }
+
+    private var doublePiece: some View {
+        DoubleLever(label: state.doublePending ? "DOPPIA · 2ª" : "DOPPIA", on: state.doubleExposure, hardware: hardware) {
+            if !state.doubleExposure, !state.doublePending { state.notice = tr("Doppia esposizione: i prossimi due scatti finiscono sullo stesso fotogramma.\nChiudi di uno stop ciascuno, o verrà troppo chiara.") }
+            state.doubleExposure.toggle()
         }
     }
 }
@@ -204,6 +238,7 @@ private struct BagSheet: ViewModifier {
 /// Sulla schermata di blocco c'è la macchina e basta: per tutto il resto, un cartellino manda all'app.
 struct LockedCard: View {
     @EnvironmentObject private var state: AppState
+    var top: CGFloat = 96
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -233,7 +268,7 @@ struct LockedCard: View {
                 .background(Ink.paper)
                 .rotationEffect(.degrees(-1))
                 .shadow(color: .black.opacity(0.55), radius: 8, y: 4)
-                .padding(.top, 96)
+                .padding(.top, top)
                 .padding(.horizontal, 24)
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
@@ -245,6 +280,9 @@ struct LockedCard: View {
 /// Avviso battuto a macchina su una striscia di carta.
 struct NoticeStrip: View {
     @EnvironmentObject private var state: AppState
+    var top: CGFloat = 70
+    /// A macchina coricata lo spazio è largo: l'avviso non si allunga da un capo all'altro.
+    var maxWidth: CGFloat? = nil
 
     var body: some View {
         Group {
@@ -257,9 +295,10 @@ struct NoticeStrip: View {
                     .background(Ink.paper)
                     .rotationEffect(.degrees(-1.2))
                     .shadow(color: .black.opacity(0.5), radius: 5, y: 3)
+                    .frame(maxWidth: maxWidth)
                     // un avviso lungo non deve toccare i bordi del telefono
                     .padding(.horizontal, 12)
-                    .padding(.top, 70)
+                    .padding(.top, top)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .task(id: text) {
                         try? await Task.sleep(nanoseconds: 3_200_000_000)
@@ -274,7 +313,7 @@ struct NoticeStrip: View {
 
 // MARK: - Calotta
 
-private struct TopPlate: View {
+struct TopPlate: View {
     @EnvironmentObject private var state: AppState
     let skin: Skin
     /// Altezza della fascia sopra la calotta, accanto all'obiettivo frontale del telefono.
@@ -284,17 +323,13 @@ private struct TopPlate: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 8) {
-                Button(action: openBag) { nameplate }
+                Button(action: openBag) { Nameplate(skin: skin) }
                     .buttonStyle(.plain)
                     .accessibilityLabel(tr("Fotocamera: %@. Cambia", Names.camera(state.camera)))
                     .guideSpot(.camera)
                 Spacer(minLength: 4)
-                modeControl.guideSpot(.mode)
-                if skin.redWindow {
-                    RedWindow(exposed: state.roll.exposed, total: state.roll.frames)
-                } else {
-                    FrameCounter(exposed: state.roll.exposed, total: state.roll.frames, hardware: skin.hardware, style: state.camera.counterStyle)
-                }
+                ModeControl(skin: skin).guideSpot(.mode)
+                CounterWindow(skin: skin)
             }
             .padding(.leading, 16)
             .padding(.trailing, 13)
@@ -307,80 +342,7 @@ private struct TopPlate: View {
         }
         .background(PlateSurface(skin: skin).ignoresSafeArea(edges: .top))
         .overlay(alignment: .top) { engraving }
-        .overlay(alignment: .bottom) { edge }
-    }
-
-    /// Marca e modello, incisi e riempiti di smalto.
-    @ViewBuilder private var nameplate: some View {
-        let lines = VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: Names.cameraBrand(state.camera).uppercased())
-                .font(.futura(19, bold: true))
-                .tracking(2.4)
-                .lineLimit(1)
-                .minimumScaleFactor(0.55)
-                .engraved(skin.ink, edge: skin.inkEdge)
-            HStack(spacing: 5) {
-                Din(Names.cameraModel(state.camera).uppercased(), size: 17, color: skin.accent, tracking: 1.2, shrink: true)
-                    .shadow(color: skin.inkEdge, radius: 0, x: 0, y: 0.8)
-                Triangle().fill(skin.ink.opacity(0.65)).frame(width: 7, height: 5).rotationEffect(.degrees(180))
-            }
-        }
-        if skin.plaque {
-            // targhetta d'ottone fissata con due ribattini
-            HStack(spacing: 7) {
-                Circle().fill(Color(red: 0.42, green: 0.30, blue: 0.10)).frame(width: 3, height: 3)
-                lines
-                Circle().fill(Color(red: 0.42, green: 0.30, blue: 0.10)).frame(width: 3, height: 3)
-            }
-            .padding(.horizontal, 7)
-            .padding(.vertical, 5)
-            .background(
-                RoundedRectangle(cornerRadius: 2.5)
-                    .fill(LinearGradient(colors: [Color(red: 0.93, green: 0.80, blue: 0.47), Color(red: 0.78, green: 0.61, blue: 0.28), Color(red: 0.62, green: 0.46, blue: 0.18)],
-                                         startPoint: .top, endPoint: .bottom))
-                    .overlay(Image(uiImage: Texture.brushed).resizable(resizingMode: .tile).opacity(0.7))
-                    .clipShape(RoundedRectangle(cornerRadius: 2.5))
-                    .overlay(RoundedRectangle(cornerRadius: 2.5).strokeBorder(.black.opacity(0.45), lineWidth: 0.7))
-                    .shadow(color: .black.opacity(0.5), radius: 1.5, y: 1.5)
-            )
-        } else {
-            lines
-        }
-    }
-
-    @ViewBuilder private var modeControl: some View {
-        let modes = state.availableModes
-        if modes.count > 1 {
-            ModeDial(modes: modes, selection: state.mode, label: { state.label(for: $0) }, hardware: skin.hardware) { state.select(mode: $0) }
-        } else {
-            Button {
-                withAnimation { state.notice = Self.note(for: modes[0], camera: state.camera) }
-            } label: {
-                Din(Self.badge(for: modes[0]), size: 12, color: skin.plateInk.opacity(0.85), tracking: 1.5)
-                    .padding(.horizontal, 6)
-                    .frame(height: 20)
-                    .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(skin.plateInk.opacity(0.55), lineWidth: 0.9))
-                    .shadow(color: skin.plateEdge, radius: 0, x: 0, y: 0.8)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(modes[0].title)
-        }
-    }
-
-    private static func badge(for mode: ExposureMode) -> String {
-        switch mode {
-        case .manual: return "MANUALE"
-        case .fixed: return "FISSA"
-        default: return "AUTOMATICA"
-        }
-    }
-
-    private static func note(for mode: ExposureMode, camera: Camera) -> String {
-        switch mode {
-        case .manual: return tr("La %@ è soltanto manuale.\nGli automatismi su ogni macchina si accendono in Corredo › Note.", Names.cameraModel(camera))
-        case .fixed: return "Un solo tempo e un solo diaframma:\nqui contano la luce e la pellicola."
-        default: return tr("La %@ fa tutto da sola.\nGli altri modi si accendono in Corredo › Note.", Names.cameraModel(camera))
-        }
+        .overlay(alignment: .bottom) { PlateEdge(skin: skin) }
     }
 
     /// Matricola e provenienza, incise accanto all'obiettivo frontale del telefono.
@@ -397,34 +359,6 @@ private struct TopPlate: View {
             .offset(y: -topInset + 2)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-        }
-    }
-
-    /// Lo spigolo inferiore della calotta.
-    @ViewBuilder private var edge: some View {
-        switch skin.plate {
-        case .chrome:
-            VStack(spacing: 0) {
-                Rectangle().fill(.white.opacity(0.55)).frame(height: 0.7)
-                Rectangle().fill(Color(white: 0.28)).frame(height: 1)
-                Rectangle().fill(.black).frame(height: 1.5)
-            }
-        case .paint:
-            VStack(spacing: 0) {
-                // la vernice consumata sullo spigolo lascia vedere l'ottone
-                LinearGradient(stops: [.init(color: Ink.brass.opacity(0.85), location: 0), .init(color: Ink.brass.opacity(0.12), location: 0.18),
-                                       .init(color: Ink.brass.opacity(0.45), location: 0.46), .init(color: Ink.brass.opacity(0.06), location: 0.7),
-                                       .init(color: Ink.brass.opacity(0.75), location: 1)], startPoint: .leading, endPoint: .trailing)
-                    .frame(height: 1)
-                Rectangle().fill(.black).frame(height: 1.5)
-            }
-        case .wood:
-            VStack(spacing: 0) {
-                LinearGradient(colors: [Color(red: 0.98, green: 0.86, blue: 0.52), Color(red: 0.62, green: 0.46, blue: 0.18)], startPoint: .top, endPoint: .bottom).frame(height: 3)
-                Rectangle().fill(.black).frame(height: 1.5)
-            }
-        default:
-            Rectangle().fill(.black.opacity(0.85)).frame(height: 1.5)
         }
     }
 
@@ -465,14 +399,17 @@ private struct TopPlate: View {
 
 // MARK: - Mirino
 
-private struct FinderHousing: View {
+struct FinderHousing: View {
     @EnvironmentObject private var state: AppState
+    /// Macchina coricata: +1 con la cima del telefono a sinistra, −1 a destra. Il fotogramma è per il lungo,
+    /// e gli accessori stanno sul fianco invece che qui sopra.
+    var quarter = 0
     @State private var blackout = false
     @State private var focusAt: CGPoint?
 
     var body: some View {
         VStack(spacing: 0) {
-            AccessoryRow()
+            if quarter == 0 { AccessoryRow() }
             GeometryReader { geo in
                 let size = fitted(in: CGSize(width: geo.size.width - 14, height: geo.size.height - 16))
                 let glass = RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -499,9 +436,11 @@ private struct FinderHousing: View {
         .background(
             Ink.matte
                 .overlay(Image(uiImage: Texture.speckle).resizable(resizingMode: .tile).opacity(0.5))
-                .overlay(LinearGradient(colors: [.black.opacity(0.55), .clear, .clear, .black.opacity(0.35)], startPoint: .leading, endPoint: .trailing))
+                .overlay(LinearGradient(colors: [.black.opacity(quarter == 0 ? 0.55 : 0), .clear, .clear, .black.opacity(0.35)], startPoint: .leading, endPoint: .trailing))
                 // la calotta sporge: la sua ombra cade sul corpo
-                .overlay(alignment: .top) { LinearGradient(colors: [.black.opacity(0.85), .clear], startPoint: .top, endPoint: .bottom).frame(height: 9) }
+                .overlay(alignment: .top) {
+                    if quarter == 0 { LinearGradient(colors: [.black.opacity(0.85), .clear], startPoint: .top, endPoint: .bottom).frame(height: 9) }
+                }
         )
         .onChange(of: state.shutterTick) { _, _ in
             // lo specchio che si alza: nelle reflex il mirino si oscura un istante
@@ -516,7 +455,8 @@ private struct FinderHousing: View {
     }
 
     private func fitted(in box: CGSize) -> CGSize {
-        let a = state.frameAspect
+        // in piedi il fotogramma è più alto che largo; a macchina coricata è per il lungo
+        let a = quarter == 0 ? state.frameAspect : 1 / state.frameAspect
         guard box.width > 0, box.height > 0 else { return .zero }
         return box.width / box.height > a
             ? CGSize(width: box.height * a, height: box.height)
@@ -526,7 +466,11 @@ private struct FinderHousing: View {
     @ViewBuilder private var finder: some View {
         GeometryReader { geo in
             ZStack {
+                // il vetro è una finestra: a macchina coricata non gira con i comandi, il mondo ci entra già dritto
                 finderGlass
+                    .frame(width: quarter == 0 ? geo.size.width : geo.size.height, height: quarter == 0 ? geo.size.height : geo.size.width)
+                    .rotationEffect(.degrees(Double(-90 * quarter)))
+                    .frame(width: geo.size.width, height: geo.size.height)
                 FocusingScreen(kind: state.camera.viewfinder)
                 if let p = focusAt {
                     FocusBrackets().position(p).transition(.opacity)
@@ -554,7 +498,9 @@ private struct FinderHousing: View {
                     state.rollFinishedPrompt = true
                     return
                 }
-                focus(at: location, in: geo.size)
+                // il telefono ragiona sempre sul fotogramma in piedi: il tocco si riporta lì
+                let spot = Quarter.upright(location, in: geo.size, quarter: quarter)
+                focus(at: spot.point, in: spot.size, mark: location)
             }
         }
     }
@@ -577,15 +523,16 @@ private struct FinderHousing: View {
         #endif
     }
 
-    private func focus(at p: CGPoint, in size: CGSize) {
+    /// - Parameter mark: dove disegnare le staffe, nello spazio del mirino com'è disegnato.
+    private func focus(at p: CGPoint, in size: CGSize, mark: CGPoint) {
         guard size.width > 0, size.height > 0 else { return }
         let c = RecipeBuilder.crop(focal: state.lens.focal, format: state.format, portrait: true,
                                    source: SourceInfo(width: 3, height: 4, tanHalfLong: state.phone.tanHalfLong)).crop
         let u = Double(p.x / size.width) * 2 - 1, v = Double(p.y / size.height) * 2 - 1
         state.phone.focus(at: CGPoint(x: Double(c.x) + u * Double(c.z), y: Double(c.y) + v * Double(c.w)))
-        withAnimation(.easeOut(duration: 0.12)) { focusAt = p }
+        withAnimation(.easeOut(duration: 0.12)) { focusAt = mark }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
-            withAnimation(.easeOut(duration: 0.3)) { if focusAt == p { focusAt = nil } }
+            withAnimation(.easeOut(duration: 0.3)) { if focusAt == mark { focusAt = nil } }
         }
     }
 
@@ -698,7 +645,7 @@ private struct FocusBrackets: View {
 
 // MARK: - Ottica
 
-private struct LensBarrel: View {
+struct LensBarrel: View {
     @EnvironmentObject private var state: AppState
     let openLens: () -> Void
     let openFilters: () -> Void
@@ -964,7 +911,7 @@ struct FilterGlass: View {
 
 // MARK: - Dorso
 
-private struct BodyDeck: View {
+struct BodyDeck: View {
     @EnvironmentObject private var state: AppState
     let skin: Skin
     let openProvini: () -> Void
@@ -973,57 +920,22 @@ private struct BodyDeck: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 0) {
-            Button(action: openProvini) {
-                VStack(spacing: 4) {
-                    PrintPeek(image: state.lastPrint, hidden: state.hiddenUntilDeveloped, count: state.library.shots.count)
-                    caption("PROVINI")
-                }
-            }
-            .buttonStyle(.plain)
-            .guideSpot(.prints)
+            PrintsButton(skin: skin, open: openProvini)
 
             Spacer(minLength: 6)
 
             VStack(spacing: 6) {
-                Button(action: openFilm) { MemoHolder(film: state.film, ei: state.roll.ei) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(tr("Pellicola: %@, %@ ISO. Cambia", Names.film(state.film), "\(state.roll.ei)"))
-                    .guideSpot(.film)
-                Button(action: openDarkroom) {
-                    VStack(spacing: 3) {
-                        DymoTape(text: developmentNote)
-                        if let extra = developmentExtra { DymoTape(text: extra, color: Color(white: 0.09)) }
-                    }
-                    .frame(maxWidth: 118)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Sviluppo: \([developmentNote, developmentExtra].compactMap { $0 }.joined(separator: ", ")). Cambia")
-                .guideSpot(.develop)
+                FilmMemoButton(open: openFilm)
+                DevelopmentTapes(open: openDarkroom)
             }
 
             Spacer(minLength: 6)
 
-            ShutterButton(hardware: skin.hardware, locked: state.needsWind || state.roll.isFinished, held: state.shutterOpen,
-                          down: { state.shutterDown() }, up: { state.shutterUp() })
-                .guideSpot(.shutter)
+            ShutterControl(skin: skin)
 
             Spacer(minLength: 4)
 
-            Group {
-                if state.camera.type == "large-format" && state.settings.manualWind {
-                    SheetHolder(armed: state.needsWind, nudge: state.windNudge, ink: skin.deckInk) { state.wind() }
-                } else if state.camera.manualAdvance && state.settings.manualWind && state.camera.hasThumbWheel {
-                    ThumbWheel(armed: state.needsWind, nudge: state.windNudge, ink: skin.deckInk) { state.wind() }
-                } else if state.camera.manualAdvance && state.settings.manualWind {
-                    VStack(spacing: 2) {
-                        WindLever(hardware: skin.hardware, armed: state.needsWind, nudge: state.windNudge) { state.wind() }
-                        caption("CARICA")
-                    }
-                } else {
-                    ThumbRest(ink: skin.deckInk, light: skin.deckIsLight, label: state.camera.type == "instant" ? "ESPULSIONE" : "MOTORE")
-                }
-            }
-            .guideSpot(.wind)
+            WindControl(skin: skin)
         }
         .padding(.horizontal, 12)
         .padding(.top, 13)
@@ -1035,59 +947,12 @@ private struct BodyDeck: View {
                 .overlay(alignment: .top) { LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom).frame(height: 14) }
                 .ignoresSafeArea(edges: .bottom)
         )
-        .overlay(alignment: .top) { trim }
-    }
-
-    /// Le piccole scritte incise sotto i comandi.
-    private func caption(_ text: String) -> some View {
-        Din(text, size: 10, color: skin.deckInk.opacity(skin.deckIsLight ? 0.6 : 0.45), tracking: 1.5)
-    }
-
-    /// Il profilo che separa l'ottica dal dorso.
-    @ViewBuilder private var trim: some View {
-        switch skin.deck {
-        case .leather:
-            VStack(spacing: 0) {
-                LinearGradient(colors: [Color(white: 0.92), Color(white: 0.55)], startPoint: .top, endPoint: .bottom).frame(height: 2)
-                Rectangle().fill(.black.opacity(0.85)).frame(height: 1)
-            }
-        case .wood:
-            VStack(spacing: 0) {
-                LinearGradient(colors: [Color(red: 0.98, green: 0.86, blue: 0.52), Color(red: 0.62, green: 0.46, blue: 0.18)], startPoint: .top, endPoint: .bottom).frame(height: 3)
-                Rectangle().fill(.black.opacity(0.85)).frame(height: 1)
-            }
-        default:
-            VStack(spacing: 0) {
-                Rectangle().fill(.black.opacity(0.9)).frame(height: 1.5)
-                Rectangle().fill(.white.opacity(0.12)).frame(height: 0.7)
-            }
-        }
-    }
-
-    private var developmentNote: String {
-        guard let dev = state.developer else { return "immediato" }
-        // sulla fettuccia sta il nome corto: «Dektol (da carta)» diventa «Dektol»
-        let shown = Names.developer(dev)
-        let name = shown.components(separatedBy: " (").first ?? shown
-        return "\(name) \(Developers.label(n: state.roll.development.n))"
-    }
-
-    /// I trattamenti fuori dall'ordinario, su una seconda fettuccia.
-    private var developmentExtra: String? {
-        guard state.developer != nil else { return nil }
-        var parts: [String] = []
-        // la sbianca si salta solo nel colore, i viraggi sono solo del bianco e nero: sulla fettuccia ne sta sempre uno solo
-        if state.film.category == .blackWhite {
-            if state.roll.development.toning != .none { parts.append(state.roll.development.toning.title.lowercased()) }
-        } else if state.roll.development.bleachBypass {
-            parts.append("no sbianca")
-        }
-        return parts.first
+        .overlay(alignment: .top) { DeckTrim(skin: skin) }
     }
 }
 
 /// Dove appoggia il pollice sulle fotocamere a motore: non c'è nulla da caricare.
-private struct ThumbRest: View {
+struct ThumbRest: View {
     let ink: Color
     let light: Bool
     let label: String
@@ -1145,7 +1010,7 @@ struct DymoTape: View {
 }
 
 /// Lo châssis del grande formato: dopo ogni lastra si gira o si cambia.
-private struct SheetHolder: View {
+struct SheetHolder: View {
     var armed: Bool
     var nudge: Int
     var ink: Color = Ink.enamel

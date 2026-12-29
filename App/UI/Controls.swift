@@ -85,14 +85,19 @@ struct RingDial: View {
         ZStack {
             (finish == .black ? Color(white: 0.085) : Color(white: 0.80))
             BarrelShade(strength: finish == .black ? 0.8 : 0.5)
-            HStack {
+            // la scritta ha per sé la metà di sinistra: sulle ghiere strette si rimpicciolisce, sotto il punto di fede non va
+            HStack(spacing: 0) {
                 Text(caption)
                     .font(.futura(7, bold: true))
                     .tracking(1.6)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .foregroundStyle(finish.caption.opacity(0.9))
-                Spacer()
+                    .padding(.leading, 14)
+                    .padding(.trailing, 9)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Color.clear.frame(maxWidth: .infinity)
             }
-            .padding(.leading, 14)
             // punto di fede
             VStack(spacing: 0) {
                 Rectangle().fill(finish == .black ? Ink.enamel : Color(white: 0.1)).frame(width: 1.6, height: 5)

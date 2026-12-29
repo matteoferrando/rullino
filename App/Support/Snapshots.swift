@@ -50,8 +50,12 @@ enum Snapshots {
             let exact = grown.width >= size.width && grown.height >= size.height
                 && grown.width - size.width <= 3 && grown.height - size.height <= 3
             let frame = exact ? CGRect(origin: .zero, size: size) : window.bounds
-            let image = UIGraphicsImageRenderer(bounds: frame, format: format).image { _ in
+            var image = UIGraphicsImageRenderer(bounds: frame, format: format).image { _ in
                 for w in all where !w.isHidden { w.drawHierarchy(in: w.bounds, afterScreenUpdates: true) }
+            }
+            // a macchina coricata la schermata si salva già dritta, com'è per chi tiene il telefono girato
+            if state.quarter != 0, let cg = image.cgImage {
+                image = UIImage(cgImage: Darkroom.rotate(cg, clockwise: state.quarter > 0 ? 270 : 90))
             }
             if ProcessInfo.processInfo.environment["RULLINO_SNAPSHOT_DEBUG"] != nil {
                 print("  finestre:", all.map { "\(type(of: $0)) \($0.bounds.size) liv \($0.windowLevel.rawValue)" },
@@ -80,6 +84,13 @@ enum Snapshots {
         }
         func pick(_ id: String) {
             if let c = state.catalog.camera(id) { state.select(camera: c) } else { print("manca la fotocamera", id) }
+        }
+
+        // ORIENT=sinistra (o destra): tutto il giro si fa col telefono girato di un quarto di giro
+        let turned: Int = { switch env["RULLINO_ORIENT"] { case "sinistra": return 1; case "destra": return -1; default: return 0 } }()
+        if turned != 0 {
+            state.debugTurn(turned)
+            await pause(0.8)
         }
 
         let only = ProcessInfo.processInfo.environment["RULLINO_SNAPSHOT_ONLY"]
@@ -466,6 +477,66 @@ enum Snapshots {
             }
             pick("nikon-fm2")
             await pause(0.4)
+        }
+
+        // 7e · la macchina coricata: il telefono girato di un quarto di giro (ORIENT=destra lo gira dall'altra parte)
+        if wanted("orizzontale") {
+            let cat = state.catalog
+            let side = turned == 0 ? 1 : turned
+            func rest() { state.flashOn = false; state.selfTimer = false; state.doubleExposure = false; state.countdown = nil; state.notice = nil }
+            pick("nikon-fm2")
+            if let trix = Films.get("trix400") { state.load(film: trix) }
+            rest()
+            state.debugTurn(side)
+            await pause(1.0)
+            await shot("o0-reflex-coricata")
+            state.flashOn = true
+            state.selfTimer = true
+            state.doubleExposure = true
+            state.notice = nil
+            await pause(3.2)
+            state.notice = nil
+            state.countdown = 6
+            await pause(1.0)
+            await shot("o1-accessori-accesi")
+            rest()
+            state.notice = tr("Doppia esposizione: i prossimi due scatti finiscono sullo stesso fotogramma.\nChiudi di uno stop ciascuno, o verrà troppo chiara.")
+            await pause(0.8)
+            await shot("o2-avviso")
+            state.notice = nil
+            // il fuoco a mano aggiunge la ghiera delle distanze: il mirino si abbassa
+            state.settings.manualFocus = true
+            state.debugSet(subjectMeters: 3)
+            state.focusDistance = 1.5
+            await pause(0.8)
+            await shot("o3-fuoco-a-mano")
+            if let zoom = cat.lenses(for: state.camera).first(where: \.isZoom) {
+                state.select(lens: zoom)
+                await pause(0.8)
+                await shot("o4-zoom-e-fuoco")
+            }
+            state.settings.manualFocus = false
+            // lo scatto: la stampa esce per il lungo
+            pick("nikon-fm2")
+            if let gold = Films.get("gold200") ?? Films.get("portra400") { state.load(film: gold) }
+            await expose(1)
+            await pause(0.6)
+            await shot("o5-dopo-lo-scatto")
+            // le altre macchine: telemetro, pozzetto, panoramica, mezzo formato, compatta, istantanea, grande formato…
+            state.settings.mirrorFinder = true
+            let others = ["leica-m3", "rolleiflex-2.8f", "hasselblad-xpan-ii", "olympus-pen-f", "contax-t2", "polaroid-sx-70",
+                          "linhof-master-technika", "kodak-funsaver", "voigtlander-bessa-ii", "holga-120n", "pentax-67", "hasselblad-500cm"]
+            for id in others {
+                guard cat.camera(id) != nil else { print("manca la fotocamera", id); continue }
+                pick(id)
+                rest()
+                await pause(0.9)
+                await shot("o6-\(id)")
+            }
+            state.settings.mirrorFinder = false
+            pick("nikon-fm2")
+            state.debugTurn(turned)
+            await pause(0.6)
         }
 
         // 8 · provini e visore

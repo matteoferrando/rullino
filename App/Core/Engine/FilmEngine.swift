@@ -314,7 +314,7 @@ public final class FilmEngine {
                        grad: [r.gradRGB.x, r.gradRGB.y, r.gradRGB.z, r.gradAmount],
                        gradGeom: [r.gradUp.x, r.gradUp.y, r.gradSoft, 0],
                        aid: [r.aidKind, r.aidOffset, r.viewBlur, 0],
-                       aidGeom: [r.aidSize.x, r.aidSize.y, 0, 0],
+                       aidGeom: [r.aidSize.x, r.aidSize.y, r.aidTurn.x, r.aidTurn.y],
                        // uno scatto in virgola mobile porta già la luce delle sue alte luci: lì non c'è da indovinarla
                        source: [max(r.sourceGain, 0.01), source.pixelFormat == .rgba16Float ? Self.wideKnee : 1, 0, 0])
         pass(cb, to: scene, pipeline: try pipeline("fs_lens", format: Self.hdr)) { e in

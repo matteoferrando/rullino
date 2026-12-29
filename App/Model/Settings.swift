@@ -88,6 +88,8 @@ struct Settings: Codable, Equatable {
     var trueShutter = false
     /// La pellicola riceve anche la luce che il telefono schiaccia sotto il bianco (la mappa delle alte luci dello scatto).
     var latitude = false
+    /// A telefono coricato i comandi si ridispongono attorno al mirino largo.
+    var wideBody = true
 
     init() {}
 
@@ -116,6 +118,7 @@ struct Settings: Codable, Equatable {
         flag(.manualFocus, \.manualFocus)
         flag(.trueShutter, \.trueShutter)
         flag(.latitude, \.latitude)
+        flag(.wideBody, \.wideBody)
         if let w = try? c.decodeIfPresent(LabWait.self, forKey: .labWait) { labWait = w }
         if let b = try? c.decodeIfPresent(BorderStyle.self, forKey: .border) { border = b }
     }

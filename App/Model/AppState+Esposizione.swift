@@ -88,6 +88,7 @@ extension AppState {
         s.filmPreview = settings.filmPreview
         s.mirrorFinder = settings.mirrorFinder
         s.uprightRotation = Double(phone.extraRotation)
+        s.finderQuarter = quarter
         s.seed = roll.seed &+ UInt64(roll.exposed)
         syncFocus()
         s.focusAid = focusAid
@@ -112,6 +113,8 @@ extension AppState {
         var s = makeSetup(reading)
         s.filmPreview = settings.filmPreview
         s.mirrorFinder = settings.mirrorFinder
+        s.uprightRotation = Double(phone.extraRotation)
+        s.finderQuarter = quarter
         s.seed = roll.seed &+ UInt64(roll.exposed)
         syncFocus()
         s.focusAid = focusAid

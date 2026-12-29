@@ -29,6 +29,7 @@ Il sito: [rullino.matteoferrando.com](https://rullino.matteoferrando.com).
 - **La latitudine di posa** (nelle Note, spenta di fabbrica): lo scatto si legge con la luce vera delle alte luci, quella che il telefono conserva a parte e di solito schiaccia sotto il bianco. Arriva alla pellicola in virgola mobile, e il negativo la conserva (HEIF a dieci bit): sottoesponendo o ristampando più scuro, nuvole e riflessi tornano. Se uno scatto non la porta con sé, o se le due letture non combaciano nei mezzi toni, si sviluppa come sempre.
 - **Lo sfocato**: lo sfondo si sfoca quanto lo sfocherebbe quell'ottica a quel diaframma su quel formato. Sugli iPhone col LiDAR le distanze sono misurate: lo sfocato cresce con la distanza dal piano a fuoco, davanti e dietro, e il fuoco sta dove tocchi il mirino. Sugli altri si riconosce il soggetto.
 - **La schermata di blocco**: da iOS 18 la macchina si apre anche a telefono bloccato, dal comando sulla schermata di blocco, dal Centro di Controllo, dal tasto Azione o dal Controllo fotocamera. C'è la macchina col corredo lasciato nell'app; le pose restano latenti e l'app le ritira e le sviluppa quando la riapri.
+- **La macchina per il lungo**: girando il telefono i comandi si ridispongono attorno al mirino largo, come su una macchina tenuta coricata: calotta e accessori da una parte, carica, scatto e pellicola dall'altra. Stigmometro e pozzetto seguono la macchina, e la fotografia esce per il lungo. Dalle Note si può lasciare tutto fermo.
 - **La meccanica**: leva di carica, rotella, châssis per le lastre, contapose, rumori di otturatore e motore, vibrazioni. Le macchine col motore avanzano da sole, le usa e getta hanno la loro pellicola e 27 pose.
 - **I provini**: ogni rullino resta in archivio come foglio di provini a contatto, che si può condividere come immagine; ogni fotografia si può mandare anche con la scheda dei dati di scatto.
 - **La copia su iCloud**: fotografie, negativi e archivio vengono copiati nella cartella dell'app sul tuo iCloud Drive. La copia nella libreria Foto resta spenta finché non la accendi.
@@ -50,7 +51,7 @@ App nativa: SwiftUI per l'interfaccia, AVFoundation per la ripresa, Metal per il
 | `App/Camera` | Fotocamera del telefono e mirino |
 | `App/Model` | Stato dell'app, archivio dei rullini e dei negativi, camera oscura, corredi, copia su iCloud |
 | `App/Model/Latitudine.swift` | La luce oltre il bianco: lettura dello scatto, controllo, negativo a dieci bit |
-| `App/UI` | Schermata di ripresa, corredo, provini |
+| `App/UI` | Schermata di ripresa (in piedi in `CameraScreen.swift`, coricata in `CameraWide.swift`, i pezzi comuni in `CameraParts.swift`), corredo, provini |
 | `App/Support` | Lingua (`en.json`), nomi, laboratorio, schermata di blocco, diario e rapporto di diagnostica, autotest, schermate |
 | `Tests/RullinoCoreTests` | I test del motore, del catalogo, dello zoom, del fuoco e dei tempi (`swift test`) |
 | `Estensioni/Scatto` | L'estensione che porta la macchina sulla schermata di blocco (riusa il codice di `App/`) |

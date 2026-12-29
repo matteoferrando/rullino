@@ -143,6 +143,8 @@ final class CameraController: NSObject, ObservableObject {
     // Nella scena di prova lo zoom si può simulare, per verificare i conti senza telefono.
     private var demoZoomOn = ProcessInfo.processInfo.environment["RULLINO_DEMO_ZOOM"] != nil
     private var demoPicked: Double?
+    /// Scena di prova: di quanto vanno raddrizzati gli scatti (nelle prove il telefono si può «girare»).
+    private var demoExtra = 0
     private var demoFit: Double = 1
     private var demoShared: CGImage?
 
@@ -199,14 +201,27 @@ final class CameraController: NSObject, ObservableObject {
     }
 
     /// Nel simulatore: l'immagine indicata da RULLINO_DEMO_IMAGE, altrimenti una scena di prova disegnata.
-    private static func loadDemoImage() -> CGImage? {
+    /// - Parameter quarter: nelle prove, il telefono girato di un quarto di giro (+1 = cima a sinistra, −1 = cima a destra).
+    private static func loadDemoImage(quarter: Int = 0) -> CGImage? {
+        guard let scene = demoScene() else { return nil }
+        // la si porta a 3:4 verticale, come un fotogramma della fotocamera
+        let w = scene.width, h = scene.height
+        let side = min(w, h * 3 / 4)
+        guard quarter != 0 else {
+            let rect = CGRect(x: (w - side) / 2, y: (h - side * 4 / 3) / 2, width: side, height: side * 4 / 3)
+            return scene.cropping(to: rect) ?? scene
+        }
+        // telefono girato: il sensore guarda la scena per il lungo, alla stessa scala…
+        let long = min(w, side * 4 / 3), short = long * 3 / 4
+        let rect = CGRect(x: (w - long) / 2, y: (h - short) / 2, width: long, height: short)
+        // …e la consegna comunque come un fotogramma in piedi, con il mondo coricato dentro
+        return Darkroom.rotate(scene.cropping(to: rect) ?? scene, clockwise: quarter > 0 ? 90 : 270)
+    }
+
+    private static func demoScene() -> CGImage? {
         if let path = ProcessInfo.processInfo.environment["RULLINO_DEMO_IMAGE"],
            let img = UIImage(contentsOfFile: path)?.cgImage {
-            // la si porta a 3:4 verticale, come un fotogramma della fotocamera
-            let w = img.width, h = img.height
-            let side = min(w, h * 3 / 4)
-            let rect = CGRect(x: (w - side) / 2, y: (h - side * 4 / 3) / 2, width: side, height: side * 4 / 3)
-            return img.cropping(to: rect) ?? img
+            return img
         }
         let size = CGSize(width: 1200, height: 1600)
         let renderer = UIGraphicsImageRenderer(size: size, format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }())
@@ -554,6 +569,16 @@ final class CameraController: NSObject, ObservableObject {
         demoZoomOn = on
         demoApply()
     }
+
+    /// Nelle prove: il telefono girato di un quarto di giro (+1 = cima a sinistra, −1 = cima a destra, 0 = in piedi).
+    /// La scena arriva come la consegnerebbe il telefono, e gli scatti portano l'angolo che li raddrizza.
+    func debugTurn(_ quarter: Int) {
+        guard demoImage != nil else { return }
+        demoImage = Self.loadDemoImage(quarter: quarter)
+        demoExtra = quarter > 0 ? 270 : quarter < 0 ? 90 : 0
+        extraRotation = demoExtra
+        demoApply()
+    }
     #endif
 
     private func activate(_ m: Module) {
@@ -692,7 +717,7 @@ final class CameraController: NSObject, ObservableObject {
     func endLongExposure() async throws -> CapturedPhoto {
         if demoImage != nil {
             let f = field()
-            return CapturedPhoto(data: nil, image: demoFrame, extraRotation: 0, tanHalfLong: f.tan, zoom: f.zoom)
+            return CapturedPhoto(data: nil, image: demoFrame, extraRotation: demoExtra, tanHalfLong: f.tan, zoom: f.zoom)
         }
         let image: CGImage? = await withCheckedContinuation { cont in
             videoQueue.async {
@@ -805,7 +830,7 @@ final class CameraController: NSObject, ObservableObject {
     func capture(detail: Double, quiet: Bool = false, flash: Bool = false, shutter: Double? = nil) async throws -> CapturedPhoto {
         if demoImage != nil {
             let f = field()
-            var photo = CapturedPhoto(data: nil, image: demoFrame, extraRotation: 0, tanHalfLong: f.tan, zoom: f.zoom)
+            var photo = CapturedPhoto(data: nil, image: demoFrame, extraRotation: demoExtra, tanHalfLong: f.tan, zoom: f.zoom)
             #if DEBUG
             if let debugScene { photo.image = debugScene }
             if ProcessInfo.processInfo.environment["RULLINO_DEMO_DEPTH"] != nil, wantsDepthDemo { photo.depth = DepthMap.demo() }

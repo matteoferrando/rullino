@@ -1023,6 +1023,7 @@ private struct SettingsPage: View {
                 toggle("Anteprima della pellicola", "Nel mirino vedi già colori, grana e contrasto del rullino. Spenta, guardi attraverso l'ottica e basta: il risultato lo scopri dopo.",
                        \.filmPreview)
                 toggle("Mirino specchiato", "Pozzetti e vetri smerigliati mostrano l'immagine ribaltata, come dal vero.", \.mirrorFinder)
+                toggle("Macchina in orizzontale", "Quando giri il telefono i comandi si ridispongono attorno al mirino largo, come su una macchina tenuta per il lungo. Spento, restano fermi e gira soltanto la fotografia.", \.wideBody)
 
                 SectionBar(title: "Come una volta", note: "per chi vuole fare tutto a mano").id("unavolta")
                 toggle("Fuoco a mano", "Sulle macchine senza autofocus compare la ghiera delle distanze, e il fuoco lo metti tu. Nelle reflex guardi lo stigmometro al centro del mirino: quando le due metà dell'immagine combaciano, sei a fuoco. Nelle macchine a telemetro fai coincidere le due immagini nel riquadro; su pozzetti e banchi ottici guardi quando il vetro smerigliato è nitido. Nelle macchine a stima scegli la distanza a occhio, e in quelle a fuoco fisso i soggetti troppo vicini vengono morbidi. Se sbagli, la fotografia viene sfocata. Le distanze sulla ghiera sono indicative: le misura l'autofocus del telefono.", \.manualFocus)

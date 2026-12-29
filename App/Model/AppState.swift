@@ -252,6 +252,8 @@ final class AppState: ObservableObject {
         phone.$moduleTans.sink { [weak self] _ in DispatchQueue.main.async { self?.syncPhoneLens() } }.store(in: &bag)
         // il campo dell'obiettivo principale, una volta misurato, cambia il «N×» scritto sulle schede delle ottiche
         phone.$mainTan.removeDuplicates().dropFirst().sink { [weak self] _ in DispatchQueue.main.async { self?.objectWillChange.send() } }.store(in: &bag)
+        // il telefono si è girato: la macchina si corica o si rialza
+        phone.$extraRotation.removeDuplicates().dropFirst().sink { [weak self] _ in DispatchQueue.main.async { self?.objectWillChange.send() } }.store(in: &bag)
         phone.$status.sink { [weak self] st in
             DispatchQueue.main.async {
                 guard let self else { return }

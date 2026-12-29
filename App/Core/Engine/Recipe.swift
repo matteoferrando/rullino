@@ -36,6 +36,10 @@ public struct ShotSetup: Sendable {
     public var focusAid: ManualFocus.Aid = .none
     /// …e di quanto la ghiera è fuori fuoco, in diottrie (positivo: regolata più vicino del soggetto).
     public var focusError: Double = 0
+    /// Solo nel mirino: il telefono è girato di un quarto di giro e i comandi con lui.
+    /// +1 = cima del telefono a sinistra (chi guarda ha il suo «alto» verso destra dello schermo), −1 = cima a destra.
+    /// Specchiature e aiuti di messa a fuoco seguono la macchina, non lo schermo.
+    public var finderQuarter: Int = 0
 
     public init(camera: Camera, lens: Lens, film: FilmStock, format: FilmFormat, aperture: Double) {
         self.camera = camera; self.lens = lens; self.film = film; self.format = format; self.aperture = aperture
@@ -74,6 +78,8 @@ public struct Recipe: Sendable {
     public var aidOffset: Float = 0
     /// Stigmometro: raggio del cerchio spezzato e della corona. Telemetro: semilati del riquadro.
     public var aidSize: SIMD2<Float> = .zero
+    /// Com'è girato l'aiuto rispetto allo schermo: (1, 0) dritto, (0, 1) e (0, −1) di un quarto di giro.
+    public var aidTurn: SIMD2<Float> = [1, 0]
     /// Quanto è sfocata l'immagine sul vetro smerigliato quando si è fuori fuoco (raggio, angolo = 1).
     public var viewBlur: Float = 0
     public var expand: Float = 1
@@ -346,9 +352,11 @@ public enum RecipeBuilder {
         r.fovLimited = c.limited
         r.cropRect = [Double(c.crop.x - c.crop.z), Double(c.crop.y - c.crop.w), Double(c.crop.z * 2), Double(c.crop.w * 2)]
         if s.mirrorFinder {
-            if s.camera.viewfinder == "waist" { r.flip = [-1, 1] }
+            // il pozzetto scambia destra e sinistra di chi guarda: a telefono girato, sullo schermo è l'altro asse
+            if s.camera.viewfinder == "waist" { r.flip = s.finderQuarter == 0 ? [-1, 1] : [1, -1] }
             if s.camera.viewfinder == "ground-glass" { r.flip = [-1, -1] }
         }
+        if s.finderQuarter != 0 { r.aidTurn = [0, s.finderQuarter > 0 ? 1 : -1] }
 
         // ── Ottica ──
         let n = max(s.aperture, lens.maxAperture)
