@@ -1,6 +1,6 @@
 # Rullino Fotografico
 
-Una fotocamera a pellicola per iPhone. Non si sceglie un filtro: si prepara un corredo — corpo macchina, ottica, pellicola, filtri davanti alla lente — si scatta, si carica, e alla fine si decide come sviluppare.
+Una fotocamera a pellicola per iPhone. Non si sceglie un filtro: si prepara un corredo — corpo macchina, ottica, pellicola, filtri davanti alla lente — si decide come sviluppare, si scatta e si carica.
 
 <p>
   <img src="docs/reflex.jpg" width="24%" alt="Una reflex manuale con il mirino, le ghiere e il dorso">
@@ -14,7 +14,7 @@ Una fotocamera a pellicola per iPhone. Non si sceglie un filtro: si prepara un c
 - **Il corredo**: 155 macchine (reflex, telemetro, compatte, mezzo formato, biottiche, medio e grande formato, istantanee, usa e getta, giocattolo), 328 ottiche su 39 innesti, 96 pellicole, 36 filtri da avvitare, 18 rivelatori.
 - **L'esposizione di ogni macchina**: manuale, priorità di diaframma, priorità di tempi o programma, secondo quello che la macchina vera sapeva fare. Esposimetro ad ago, a LED o a cristalli liquidi.
 - **La camera oscura**: rivelatore, tiraggio in più o in meno, sviluppo incrociato, salto della sbianca, viraggi. Se vuoi, le fotografie si vedono solo a rullino finito.
-- **La meccanica**: leva di carica, rotella, châssis per le lastre, contapose, rumori di otturatore e motore, vibrazioni.
+- **La meccanica**: leva di carica, rotella, châssis per le lastre, contapose, rumori di otturatore e motore, vibrazioni. Le macchine col motore avanzano da sole, le usa e getta hanno la loro pellicola e 27 pose.
 - **I provini**: ogni rullino resta in archivio come foglio di provini a contatto.
 
 ## Com'è fatta
@@ -48,7 +48,7 @@ La stessa build sa anche provarsi da sola: avviata con `RULLINO_SELFTEST=<file>`
 
 ## Quello che non è
 
-Le rese sono ricostruzioni tarate a mano, non misure di laboratorio; i tempi di sviluppo sono indicativi. La profondità di campo resta quella del telefono, i tempi lenti non danno il mosso, non c'è il flash. Anche i rumori sono ricostruiti, non registrati dalle macchine vere.
+Le rese sono ricostruzioni tarate a mano, non misure di laboratorio; i tempi di sviluppo sono indicativi. La profondità di campo resta quella del telefono, i tempi lenti non danno il mosso, non c'è il flash. Lo sviluppo si sceglie prima di scattare e vale posa per posa: il negativo non viene conservato, quindi una fotografia non si può ristampare in un altro modo. Anche i rumori sono ricostruiti, non registrati dalle macchine vere.
 
 ## Marchi e immagini
 
