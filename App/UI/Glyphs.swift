@@ -262,11 +262,20 @@ struct LensGlyph: View {
                        with: .color(detail), lineWidth: 0.7)
             // ghiera di messa a fuoco, zigrinata
             let k0 = flare + 2, k1 = x1 - max(4, length * 0.14)
+            // uno zoom ha due ghiere: quella delle focali e quella del fuoco, con un collare liscio in mezzo
+            let collar: ClosedRange<CGFloat>? = lens.isZoom && k1 - k0 > 13 ? (k0 + (k1 - k0) * 0.46)...(k0 + (k1 - k0) * 0.46 + 4.2) : nil
             var x = k0
             while x < k1 {
+                if let collar, collar.contains(x) { x += 2.1; continue }
                 ctx.stroke(Path { p in p.move(to: CGPoint(x: x, y: cy - front + 1.2)); p.addLine(to: CGPoint(x: x, y: cy + front - 1.2)) },
                            with: .color(detail.opacity(0.8)), lineWidth: 0.6)
                 x += 2.1
+            }
+            if let collar {
+                for edge in [collar.lowerBound - 0.9, collar.upperBound + 0.4] {
+                    ctx.stroke(Path { p in p.move(to: CGPoint(x: edge, y: cy - front)); p.addLine(to: CGPoint(x: edge, y: cy + front)) },
+                               with: .color(detail), lineWidth: 0.7)
+                }
             }
             ctx.stroke(Path { p in p.move(to: CGPoint(x: k1 + 1.5, y: cy - front)); p.addLine(to: CGPoint(x: k1 + 1.5, y: cy + front)) },
                        with: .color(detail), lineWidth: 0.7)

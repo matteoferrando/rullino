@@ -107,6 +107,28 @@ extension Catalog {
             if !(0.6...1.4).contains(l.contrast) { out.append("\(who): contrasto \(l.contrast)") }
             if abs(l.warmth) > 0.6 { out.append("\(who): dominante \(l.warmth)") }
             if Exposure.apertures(for: l).isEmpty { out.append("\(who): nessun diaframma sulla ghiera") }
+            // gli zoom: la corsa va dalla focale corta alla lunga, e allungandosi non diventano più luminosi
+            if l.wideEnd != nil { out.append("\(who): in catalogo uno zoom sta sulla focale più corta, senza «wideEnd»") }
+            if let long = l.focalLong {
+                if long <= l.focal * 1.02 || long > 1200 || long > l.focal * 12 { out.append("\(who): corsa dello zoom \(l.focal)…\(long)") }
+                let stops = l.zoomStops
+                if stops.count < 2 || stops.first != l.focal || stops.last != long || stops != stops.sorted() || Set(stops).count != stops.count {
+                    out.append("\(who): tacche dello zoom \(stops)")
+                }
+                for f in stops {
+                    let at = l.at(focal: f)
+                    if at.focal != f || at.maxAperture < l.maxAperture - 0.001 || at.maxAperture > l.minAperture {
+                        out.append("\(who): a \(f) mm diventa f/\(at.maxAperture)")
+                    }
+                }
+            } else if l.maxApertureLong != nil || l.distortionLong != nil || l.focalSteps != nil || l.powerZoom != nil {
+                out.append("\(who): dati da zoom su un'ottica a focale fissa")
+            }
+            if let open = l.maxApertureLong, open < l.maxAperture || open > l.minAperture { out.append("\(who): luminosità alla focale lunga f/\(open)") }
+            if let d = l.distortionLong, abs(d) > 0.3 { out.append("\(who): distorsione alla focale lunga \(d)") }
+            if let steps = l.focalSteps, let long = l.focalLong, steps.count < 2 || steps.min() != l.focal || steps.max() != long {
+                out.append("\(who): scatti dello zoom \(steps) fuori dalla corsa")
+            }
         }
         for m in mounts.keys where !usedMounts.contains(m) { out.append("innesto «\(m)»: nessuna fotocamera lo usa") }
 

@@ -7,7 +7,8 @@ extension AppState {
     @discardableResult
     func printFrame(_ n: Negative, image: CGImage?, development: Development, printStops: Double, border: BorderStyle,
                             replacing old: Shot?, keepsNegative: Bool = true) async throws -> Shot {
-        guard let cam = catalog.camera(n.cameraID), let lens = catalog.lens(n.lensID), let film = Films.get(n.filmID) else {
+        // uno zoom va rimesso sulla focale che aveva allo scatto
+        guard let cam = catalog.camera(n.cameraID), let lens = catalog.lens(n.lensID)?.at(focal: n.focal), let film = Films.get(n.filmID) else {
             throw DarkroomError.lostNegative
         }
         let source: CGImage
@@ -49,6 +50,7 @@ extension AppState {
         shot.border = border
         shot.flash = n.flash
         shot.double = n.double
+        shot.focal = n.focal
         if old != nil { library.replace(shot) } else { library.add(shot) }
         return shot
     }

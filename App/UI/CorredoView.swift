@@ -283,7 +283,7 @@ private struct CamerasPage: View {
                     Spacer(minLength: 0)
                     CameraGlyph(camera: cam).padding(.top, 2)
                 }
-                Text(Names.blurb(cam.blurb))
+                Text(verbatim: Names.shownBlurb(cam.blurb))
                     .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 1)
@@ -364,37 +364,44 @@ private struct LensesPage: View {
 
     private func groups(_ lenses: [Lens]) -> [(String, [Lens])] {
         let fmt = state.format
-        var wide: [Lens] = [], normal: [Lens] = [], tele: [Lens] = []
+        var wide: [Lens] = [], normal: [Lens] = [], tele: [Lens] = [], zoom: [Lens] = []
         for l in lenses {
+            if l.isZoom { zoom.append(l); continue }
             let e = fmt.equivFocal(l.focal)
             if e < 38 { wide.append(l) } else if e <= 70 { normal.append(l) } else { tele.append(l) }
         }
-        return [("Grandangolari", wide), ("Normali", normal), ("Teleobiettivi", tele)].filter { !$0.1.isEmpty }
+        return [("Grandangolari", wide), ("Normali", normal), ("Teleobiettivi", tele), ("Zoom", zoom)].filter { !$0.1.isEmpty }
     }
 
     private func row(_ l: Lens) -> some View {
         let on = l.id == state.lens.id
-        let equiv = Int(state.format.equivFocal(l.focal).rounded())
+        // in catalogo uno zoom sta sulla focale più corta: sulla scheda si legge tutta la corsa
+        let short = Int(state.format.equivFocal(l.focalShort).rounded()), long = Int(state.format.equivFocal(l.focalEnd).rounded())
+        let equiv = l.isZoom ? Int((Double(short) * Double(long)).squareRoot().rounded()) : short
+        let focalText = l.isZoom ? "\(Exposure.ring(aperture: l.focalShort))–\(Exposure.ring(aperture: l.focalEnd))" : Exposure.ring(aperture: l.focal)
+        let variable = l.maxApertureEnd > l.maxApertureShort * 1.02
+        let apertureText = variable ? "\(Exposure.ring(aperture: l.maxApertureShort))–\(Exposure.ring(aperture: l.maxApertureEnd))" : Exposure.ring(aperture: l.maxApertureShort)
         return Button { state.select(lens: l) } label: {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("\(Exposure.ring(aperture: l.focal))mm" + "\u{00A0}")
+                    Text("\(focalText)mm" + "\u{00A0}")
                         .font(.poster(27)).foregroundStyle(Ink.print)
-                    Text("1:\(Exposure.ring(aperture: l.maxAperture))" + "\u{00A0}")
+                    Text("1:\(apertureText)" + "\u{00A0}")
                         .font(.poster(18)).foregroundStyle(Ink.spot)
                     Spacer()
                     Text(String(l.year)).font(.typed(12)).foregroundStyle(Ink.printSoft)
                 }
                 HStack(alignment: .center, spacing: 10) {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(verbatim: Names.lens(l))
+                        Text(verbatim: Names.lens(l).unbroken)
                             .font(.futura(13, bold: true)).foregroundStyle(Ink.print)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text(verbatim: [tr("equivale a %@mm", "\(equiv)"), onPhone(l)].joined(separator: " · "))
+                        Text(verbatim: [tr("equivale a %@mm", l.isZoom ? "\(short)–\(long)" : "\(short)"), onPhone(l)].joined(separator: " · "))
                             .font(.futura(11)).foregroundStyle(Ink.printSoft)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text(verbatim: [l.blades > 0 ? tr("%@ lamelle", "\(l.blades)") : tr("diaframma fisso"),
-                                        Lingua.translate(coating(l.coating))].joined(separator: " · "))
+                        // senza lamelle e con una sola apertura il diaframma è fisso; senza lamelle e basta, il numero non è documentato
+                        Text(verbatim: [l.blades > 0 ? tr("%@ lamelle", "\(l.blades)") : (l.maxApertureShort >= l.minAperture ? tr("diaframma fisso") : nil),
+                                        Lingua.translate(coating(l.coating))].compactMap { $0 }.joined(separator: " · "))
                             .font(.futura(11)).foregroundStyle(Ink.printSoft)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -407,7 +414,7 @@ private struct LensesPage: View {
                     dots("VIGNETTA", l.vignette / 2.5)
                 }
                 .padding(.vertical, 2)
-                Text(Names.blurb(l.blurb))
+                Text(verbatim: Names.shownBlurb(l.blurb))
                     .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -433,7 +440,10 @@ private struct LensesPage: View {
             !RecipeBuilder.crop(focal: l.focal, format: fmt, portrait: true, source: SourceInfo(width: 3, height: 4, tanHalfLong: $0)).limited
         }
         guard reaches else { return tr("più ampia di quanto veda il telefono") }
-        return tr("sul telefono %@", PhoneZoom.label(factor: PhoneZoom.factor(focal: l.focal, format: fmt, mainTan: state.phone.mainTan)))
+        let wide = PhoneZoom.label(factor: PhoneZoom.factor(focal: l.focalShort, format: fmt, mainTan: state.phone.mainTan))
+        guard l.isZoom else { return tr("sul telefono %@", wide) }
+        let tele = PhoneZoom.label(factor: PhoneZoom.factor(focal: l.focalEnd, format: fmt, mainTan: state.phone.mainTan))
+        return tr("sul telefono %@", "\(wide.dropLast())–\(tele)")
     }
 
     private func coating(_ c: String) -> String {
@@ -584,7 +594,7 @@ private struct FilmsPage: View {
                     if f.discontinued {
                         Text("FUORI PRODUZIONE").font(.futura(9, bold: true)).tracking(1.4).foregroundStyle(Ink.spot)
                     }
-                    Text(Names.blurb(f.blurb))
+                    Text(verbatim: Names.shownBlurb(f.blurb))
                         .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -876,7 +886,7 @@ private struct DarkroomPage: View {
                         Text(outcome).font(.typed(12, bold: true)).foregroundStyle(Ink.spot).lineSpacing(2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    Text(Names.blurb(d.blurb)).font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
+                    Text(verbatim: Names.shownBlurb(d.blurb)).font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

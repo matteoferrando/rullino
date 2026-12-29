@@ -123,12 +123,18 @@ enum Names {
 
     private static let neutralLenses: [String: String] = {
         var groups: [String: [Lens]] = [:]
-        for l in Catalog.shared.lenses { groups["\(l.mount)-\(l.focal)-\(l.maxAperture)", default: []].append(l) }
+        for l in Catalog.shared.lenses { groups["\(l.mount)-\(l.focal)-\(l.focalEnd)-\(l.maxAperture)", default: []].append(l) }
         var out: [String: String] = [:]
         for (_, list) in groups {
             for (i, l) in list.sorted(by: { ($0.year, $0.id) < ($1.year, $1.id) }).enumerated() {
-                let mm = l.focal == l.focal.rounded() ? "\(Int(l.focal))" : String(format: "%.1f", l.focal).replacingOccurrences(of: ".", with: ",")
-                let base = "\(mm) mm \(Exposure.label(aperture: l.maxAperture))"
+                var mm = l.focal == l.focal.rounded() ? "\(Int(l.focal))" : String(format: "%.1f", l.focal).replacingOccurrences(of: ".", with: ",")
+                var stop = Exposure.label(aperture: l.maxAperture)
+                if l.isZoom {
+                    // uno zoom si descrive con tutta la corsa: «Zoom 35–105 mm f/3,5–4,5»
+                    mm = "Zoom \(mm)–\(Exposure.ring(aperture: l.focalEnd))"
+                    if l.maxApertureEnd > l.maxApertureShort * 1.02 { stop += "–" + Exposure.ring(aperture: l.maxApertureEnd) }
+                }
+                let base = "\(mm) mm \(stop)"
                 out[l.id] = list.count > 1 ? "\(base) \(letter(i))" : base
             }
         }
@@ -304,6 +310,9 @@ enum Names {
     /// Una descrizione del catalogo pronta da mostrare: nella lingua giusta e, se serve, senza marche.
     static func blurb(_ s: String) -> String { plain ? text(Lingua.translate(s)) : s }
 
+    /// La descrizione pronta per essere impaginata: tradotta, e senza a capo dentro «f/2,8» o «35–70mm».
+    static func shownBlurb(_ s: String) -> String { (plain ? blurb(s) : Lingua.translate(s)).unbroken }
+
     private static var textCache: [String: String] = [:]
 
     /// Una descrizione del catalogo. Con i nomi descrittivi restano solo le frasi che non nominano marche.
@@ -322,5 +331,12 @@ enum Names {
         let out = kept.joined().trimmingCharacters(in: .whitespacesAndNewlines)
         textCache[s] = out
         return out
+    }
+}
+
+extension String {
+    /// Per l'impaginazione: niente a capo dentro un'apertura («f/2,8») o una corsa («35–70mm»).
+    var unbroken: String {
+        replacingOccurrences(of: "f/", with: "f/\u{2060}").replacingOccurrences(of: "–", with: "\u{2060}–\u{2060}")
     }
 }

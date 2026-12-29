@@ -72,6 +72,8 @@ struct Negative: Codable, Identifiable, Hashable {
     var flash: Bool?
     /// Due esposizioni sullo stesso fotogramma.
     var double: Bool?
+    /// La focale su cui era regolato lo zoom. Manca con le ottiche a focale fissa.
+    var focal: Double?
 }
 
 /// Una fotografia sviluppata.
@@ -105,6 +107,8 @@ struct Shot: Codable, Identifiable, Hashable {
     var border: BorderStyle?
     var flash: Bool?
     var double: Bool?
+    /// La focale su cui era regolato lo zoom. Manca con le ottiche a focale fissa.
+    var focal: Double?
 }
 
 /// Archivio su disco di rullini e fotografie.

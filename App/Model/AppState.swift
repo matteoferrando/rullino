@@ -123,6 +123,8 @@ final class AppState: ObservableObject {
         var rollByCamera: [String: UUID] = [:]
         var filterIDs: [String] = []
         var modeByCamera: [String: String]? = nil
+        /// Su che focale è rimasto ogni zoom.
+        var zoomByLens: [String: Double]? = nil
         var aperture = 5.6
         var shutter = 1.0 / 125
     }
@@ -207,9 +209,11 @@ final class AppState: ObservableObject {
         }
         s.cameraID = cam.id
         camera = cam
-        lens = ln
+        // uno zoom si ritrova sulla focale su cui lo si era lasciato
+        let set = ln.at(focal: s.zoomByLens?[ln.id])
+        lens = set
         roll = r
-        aperture = Exposure.nearest(s.aperture, in: Exposure.apertures(for: ln))
+        aperture = Exposure.nearest(s.aperture, in: Exposure.apertures(for: set))
         shutter = Exposure.nearest(s.shutter, in: Exposure.shutters(for: cam))
         modeByCamera = s.modeByCamera ?? [:]
         filterIDs = s.filterIDs.filter { Filters.get($0) != nil }

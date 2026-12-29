@@ -464,6 +464,8 @@ struct PhotoViewer: View {
         let development = shot.development ?? roll?.development
         let filters = shot.filters.compactMap { Filters.get($0).map { Lingua.translate($0.name) } }
         var line2 = "\(Exposure.label(shutter: shot.shutter))  \(Exposure.label(aperture: shot.aperture))"
+        // con uno zoom conta anche a che focale era
+        if let focal = shot.focal { line2 = "\(Exposure.ring(aperture: focal))mm  " + line2 }
         if abs(shot.delta) >= 0.3 { line2 += "  (\(String(format: "%+.1f", shot.delta)) stop)" }
         if let ei = shot.ei ?? roll?.ei { line2 += "  EI \(ei)" }
         var line3: [String] = []

@@ -107,7 +107,7 @@ extension Skin {
     private static let titan: Set<String> = [
         "contax-t2", "contax-t3", "contax-g2", "nikon-35ti", "nikon-28ti", "minolta-tc-1", "leica-minilux", "leica-cm",
         "konica-hexar-rf", "olympus-om-4ti", "hasselblad-xpan-ii", "fujifilm-klasse-w", "ricoh-gr1v", "fuji-gf670", "pentax-espio-928",
-        "pentax-17",
+        "pentax-17", "contax-tvs",
     ]
     private static let metalCompacts: Set<String> = [
         "rollei-35-s", "olympus-trip-35", "canonet-ql17-giii", "yashica-electro-35-gsn", "olympus-35-sp", "olympus-35-rc",

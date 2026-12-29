@@ -64,7 +64,10 @@ public final class Catalog: @unchecked Sendable {
 
     /// L'ottica "normale" di un corredo: quella con la focale più vicina alla diagonale del formato.
     public func defaultLens(for camera: Camera) -> Lens? {
-        let list = lenses(for: camera)
+        let all = lenses(for: camera)
+        // di serie una macchina esce con un normale a focale fissa: lo zoom si monta per scelta
+        let fixed = all.filter { !$0.isZoom }
+        let list = fixed.isEmpty ? all : fixed
         let diag = Formats.get(camera.formats.first ?? "135").diagonal
         return list.min { abs(log($0.focal / diag)) < abs(log($1.focal / diag)) }
     }

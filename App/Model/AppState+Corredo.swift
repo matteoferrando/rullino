@@ -53,7 +53,7 @@ extension AppState {
         camera = new
         let ln = saved.lensByCamera[new.id].flatMap { catalog.lens($0) }.flatMap { l in catalog.lenses(for: new).contains(l) ? l : nil }
             ?? catalog.defaultLens(for: new) ?? lens
-        lens = ln
+        lens = ln.at(focal: saved.zoomByLens?[ln.id])
         if let id = saved.rollByCamera[new.id], let existing = library.roll(id), Self.stillFits(existing, new, catalog) {
             roll = existing
         } else {
@@ -64,7 +64,7 @@ extension AppState {
             saved.rollByCamera[new.id] = r.id
             library.upsert(r)
         }
-        aperture = Exposure.nearest(aperture, in: Exposure.apertures(for: ln))
+        aperture = Exposure.nearest(aperture, in: Exposure.apertures(for: lens))
         shutter = Exposure.nearest(shutter, in: Exposure.shutters(for: new))
         compensation = 0
         needsWind = false
@@ -73,10 +73,33 @@ extension AppState {
 
     func select(lens new: Lens) {
         guard new.id != lens.id else { return }
-        lens = new
+        lens = new.at(focal: saved.zoomByLens?[new.id])
         saved.lensByCamera[camera.id] = new.id
-        aperture = Exposure.nearest(aperture, in: Exposure.apertures(for: new))
+        aperture = Exposure.nearest(aperture, in: Exposure.apertures(for: lens))
         syncPhoneLens()
+    }
+
+    /// Gira la ghiera dello zoom (o preme il bilanciere) fino a quella focale.
+    func zoom(to focal: Double) {
+        guard lens.isZoom else { return }
+        let set = lens.at(focal: focal)
+        guard set.focal != lens.focal else { return }
+        lens = set
+        var kept = saved.zoomByLens ?? [:]
+        kept[set.id] = set.focal
+        saved.zoomByLens = kept
+        // uno zoom a luminosità variabile si chiude mentre si allunga
+        aperture = Exposure.nearest(aperture, in: Exposure.apertures(for: set))
+        syncPhoneLens()
+    }
+
+    /// Un passo di zoom verso il tele (+1) o verso il grandangolo (−1). Dice se si è mosso.
+    @discardableResult
+    func zoomStep(_ direction: Int) -> Bool {
+        let stops = lens.zoomStops
+        guard let i = stops.firstIndex(of: lens.focal), stops.indices.contains(i + direction) else { return false }
+        zoom(to: stops[i + direction])
+        return true
     }
 
     /// Riavvolge il rullino in macchina e ne carica uno nuovo.

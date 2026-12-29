@@ -350,6 +350,80 @@ enum Selftest {
         state.phone.debugSimulateZoom(false)
         state.syncPhoneLens()
 
+        // 4c · gli zoom: ogni tacca della corsa cambia davvero focale, luminosità e inquadratura, e lo scatto se la ricorda
+        print("— ottiche zoom")
+        let zooms = cat.lenses.filter(\.isZoom)
+        check(zooms.count >= 12, "in catalogo ci sono solo \(zooms.count) zoom")
+        var zoomShots = 0
+        for z in zooms {
+            guard let cam = cat.cameras.first(where: { z.mount == "fixed" ? $0.lens == z.id : $0.mount == z.mount }) else {
+                check(false, "zoom \(z.id): nessuna fotocamera lo monta")
+                continue
+            }
+            state.select(camera: cam)
+            if cam.hasInterchangeableLenses { state.select(lens: z) }
+            guard state.lens.id == z.id, state.lens.isZoom else {
+                check(false, "zoom \(z.id): sulla \(cam.id) non si monta")
+                continue
+            }
+            let stops = state.lens.zoomStops
+            check(stops.count >= 2 && stops.first == z.focal && stops.last == z.focalLong, "zoom \(z.id): tacche \(stops)")
+            var lastFactor = 0.0
+            var ends: [[UInt8]?] = []
+            for f in stops {
+                state.zoom(to: f)
+                check(state.lens.focal == f, "zoom \(z.id): chiesti \(f) mm, è a \(state.lens.focal)")
+                check(state.apertures.first == state.lens.maxAperture && state.apertures.contains(state.aperture),
+                      "zoom \(z.id) a \(f) mm: diaframma \(state.aperture) fuori dalla ghiera \(state.apertures)")
+                // alla focale più corta, se non si è mai mosso, non c'è nulla da ricordare
+                check((state.saved.zoomByLens?[z.id] ?? z.focal) == f, "zoom \(z.id): la focale non resta in memoria")
+                let factor = PhoneZoom.factor(focal: f, format: state.format, mainTan: state.phone.mainTan)
+                check(factor > lastFactor, "zoom \(z.id) a \(f) mm: sul telefono non stringe (\(factor) dopo \(lastFactor))")
+                lastFactor = factor
+                if f == stops.first || f == stops.last {
+                    state.debugRenderFinder()
+                    ends.append(small(state.debugFinder?.cgImage))
+                }
+            }
+            if ends.count == 2 {
+                let d = distance(ends[0], ends[1])
+                check(d > 3, "zoom \(z.id): ai due estremi il mirino inquadra uguale (differenza \(String(format: "%.1f", d)))")
+            }
+            check(!state.zoomStep(1), "zoom \(z.id): va oltre la focale più lunga")
+            check(state.zoomStep(-1) && state.lens.focal == stops[stops.count - 2], "zoom \(z.id): il passo indietro non torna alla tacca prima")
+            // uno scatto a metà corsa: fotografia e negativo ricordano la focale, e la ristampa la ritrova
+            if zoomShots < 3 {
+                zoomShots += 1
+                let middle = stops[stops.count / 2]
+                state.zoom(to: middle)
+                if state.roll.isFinished { state.load(film: state.film) }
+                if state.needsWind { state.wind() }
+                if let shot = await expose("zoom \(z.id)") {
+                    check(shot.focal == middle, "zoom \(z.id): la fotografia segna \(String(describing: shot.focal)) mm, non \(middle)")
+                    if let n = shot.negativeID.flatMap({ id in state.library.negatives.first { $0.id == id } }) {
+                        check(n.focal == middle, "zoom \(z.id): il negativo segna \(String(describing: n.focal)) mm")
+                    }
+                    let lines = PhotoViewer.lines(for: shot, state: state)
+                    check(lines.count > 1 && lines[1].contains("\(Exposure.ring(aperture: middle))mm"), "zoom \(z.id): la scheda non dice la focale")
+                }
+            }
+            // posata e ripresa, l'ottica è dove la si era lasciata
+            if cam.hasInterchangeableLenses, let other = cat.lenses(for: cam).first(where: { $0.id != z.id }) {
+                let left = state.lens.focal
+                state.select(lens: other)
+                check(state.lens.id == other.id, "zoom \(z.id): non si smonta")
+                state.select(lens: z)
+                check(state.lens.focal == left, "zoom \(z.id): rimontato è a \(state.lens.focal) mm, non a \(left)")
+            }
+        }
+        // le ottiche a focale fissa non hanno ghiera dello zoom e non segnano focali
+        if let fm2 = cat.camera("nikon-fm2"), let fixed = cat.lenses(for: fm2).first(where: { !$0.isZoom }) {
+            state.select(camera: fm2)
+            state.select(lens: fixed)
+            state.zoom(to: 200)
+            check(state.lens.focal == fixed.focal && !state.zoomStep(1), "una focale fissa si è messa a zoomare")
+        }
+
         // 5 · un rullino dall'inizio alla fine, poi quello nuovo
         print("— un rullino intero")
         if let cam = cat.cameras.filter({ $0.type == "instant" }).min(by: { Formats.get($0.formats.first ?? "").frames < Formats.get($1.formats.first ?? "").frames }) {

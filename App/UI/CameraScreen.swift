@@ -708,6 +708,10 @@ private struct LensBarrel: View {
         let finish = BarrelFinish.of(state.lens, camera: state.camera)
         VStack(spacing: 0) {
             identity(finish)
+            if state.lens.isZoom {
+                // sulle compatte lo zoom è a motore, con il bilanciere; sulle altre è una ghiera da girare
+                if state.lens.powerZoom == true { zoomRocker(finish) } else { zoomRing(finish) }
+            }
             // due ghiere affiancate: a sinistra ciò che scegli tu, a destra l'altra regolazione
             HStack(spacing: 0) {
                 switch state.mode {
@@ -792,6 +796,64 @@ private struct LensBarrel: View {
             }
         }
         .overlay(alignment: .bottom) { Rectangle().fill(.black).frame(height: 1) }
+    }
+
+    /// La ghiera delle focali di uno zoom.
+    private func zoomRing(_ finish: BarrelFinish) -> some View {
+        RingDial(caption: "FOCALE", values: state.lens.zoomStops,
+                 selection: Binding(get: { state.lens.focal }, set: { state.zoom(to: $0) }), finish: finish,
+                 label: { Exposure.ring(aperture: $0) },
+                 color: { $0 == state.lens.zoomStops.first || $0 == state.lens.zoomStops.last ? finish.warning : nil })
+    }
+
+    /// Il bilanciere W/T delle compatte con lo zoom a motore.
+    private func zoomRocker(_ finish: BarrelFinish) -> some View {
+        let stops = state.lens.zoomStops
+        let i = stops.firstIndex(of: state.lens.focal) ?? 0
+        return HStack(spacing: 10) {
+            zoomKey("W", "Zoom: allarga", -1, enabled: i > 0)
+            VStack(spacing: 5) {
+                Din("\(Exposure.ring(aperture: state.lens.focal))MM", size: 18, color: finish.numerals, tracking: 0.8)
+                HStack(spacing: 0) {
+                    ForEach(stops.indices, id: \.self) { j in
+                        Rectangle()
+                            .fill(j == i ? finish.warning : finish.numerals.opacity(0.45))
+                            .frame(width: j == i ? 2.4 : 1, height: j == i ? 9 : 6)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .frame(height: 9)
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(tr("Focale: %@ millimetri", Exposure.ring(aperture: state.lens.focal)))
+            zoomKey("T", "Zoom: stringi", 1, enabled: i < stops.count - 1)
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 50)
+        .background(finish.ground)
+        .overlay(BarrelShade(strength: finish == .black ? 0.6 : 0.4).allowsHitTesting(false))
+        .overlay(alignment: .bottom) { Rectangle().fill(.black).frame(height: 1) }
+    }
+
+    private func zoomKey(_ letter: String, _ name: String, _ direction: Int, enabled: Bool) -> some View {
+        Button {
+            if state.zoomStep(direction) { Feel.shared.detent() }
+        } label: {
+            // a fine corsa il tasto resta un tasto: si spegne solo la lettera
+            Din(letter, size: 18, color: .white.opacity(enabled ? 0.92 : 0.38), tracking: 0)
+                .frame(width: 60, height: 34)
+                .background(RoundedRectangle(cornerRadius: 7).fill(LinearGradient(colors: [Color(white: 0.25), Color(white: 0.09)], startPoint: .top, endPoint: .bottom)))
+                .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(.black.opacity(0.85), lineWidth: 1))
+                .overlay(alignment: .top) { RoundedRectangle(cornerRadius: 7).fill(.white.opacity(0.10)).frame(height: 1).padding(.horizontal, 6).padding(.top, 1) }
+                .frame(width: 66, height: 48)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .buttonRepeatBehavior(.enabled)
+        .allowsHitTesting(enabled)
+        .accessibilityLabel(tr(name))
+        .accessibilityHint(enabled ? "" : tr("Fine corsa"))
     }
 
     private func apertureRing(_ finish: BarrelFinish) -> some View {

@@ -21,8 +21,8 @@ enum Snapshots {
         // la finestra prende le misure di un iPhone, con i suoi margini di sicurezza
         // RULLINO_SNAPSHOT_SIZE=375x667 e RULLINO_SNAPSHOT_INSETS=20,0 provano gli altri telefoni
         let env = ProcessInfo.processInfo.environment
-        let wh = (env["RULLINO_SNAPSHOT_SIZE"] ?? "393x852").split(separator: "x").compactMap { Double($0) }
-        let size = wh.count == 2 ? CGSize(width: wh[0], height: wh[1]) : CGSize(width: 393, height: 852)
+        let wh = (env["RULLINO_SNAPSHOT_SIZE"] ?? "394x854").split(separator: "x").compactMap { Double($0) }
+        let size = wh.count == 2 ? CGSize(width: wh[0], height: wh[1]) : CGSize(width: 394, height: 854)
         let insets = (env["RULLINO_SNAPSHOT_INSETS"] ?? "59,34").split(separator: ",").compactMap { Double($0) }
         let top = insets.count == 2 ? insets[0] : 59, bottom = insets.count == 2 ? insets[1] : 34
         scene.sizeRestrictions?.minimumSize = size
@@ -40,10 +40,17 @@ enum Snapshots {
             state.debugRenderFinder()
             await pause(0.9)
             let format = UIGraphicsImageRendererFormat()
-            format.scale = 2
+            // SCALE=3 per le schermate dello Store alla misura esatta in pixel
+            format.scale = CGFloat(Double(ProcessInfo.processInfo.environment["RULLINO_SCALE"] ?? "") ?? 2)
             let all = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
                 .sorted { $0.windowLevel.rawValue < $1.windowLevel.rawValue }
-            let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+            // il Mac arrotonda la finestra a modo suo (402×874 diventa 403×875): l'immagine esce alla misura chiesta,
+            // lasciando fuori il punto in più a destra e in basso
+            let grown = window.bounds.size
+            let exact = grown.width >= size.width && grown.height >= size.height
+                && grown.width - size.width <= 3 && grown.height - size.height <= 3
+            let frame = exact ? CGRect(origin: .zero, size: size) : window.bounds
+            let image = UIGraphicsImageRenderer(bounds: frame, format: format).image { _ in
                 for w in all where !w.isHidden { w.drawHierarchy(in: w.bounds, afterScreenUpdates: true) }
             }
             if ProcessInfo.processInfo.environment["RULLINO_SNAPSHOT_DEBUG"] != nil {
@@ -317,6 +324,40 @@ enum Snapshots {
             state.flashOn = false
             state.notice = nil
             await pause(0.3)
+        }
+
+        // 7b · gli zoom: la ghiera delle focali su una reflex, il bilanciere su una compatta, le schede nel corredo
+        if wanted("zoom") {
+            let cat = state.catalog
+            for (i, id) in ["nikon-fm2", "canon-a-1", "leica-m6"].enumerated() {
+                guard let cam = cat.camera(id), let zoom = cat.lenses(for: cam).first(where: \.isZoom) else { continue }
+                state.select(camera: cam)
+                // nel giro completo si arriva qui a rullino finito: se ne carica uno nuovo, per vedere il mirino
+                if i == 0, let trix = Films.get("trix400") { state.load(film: trix) }
+                state.select(lens: zoom)
+                let stops = state.lens.zoomStops
+                state.zoom(to: stops[stops.count / 2])
+                await pause(0.7)
+                await shot("8\(i)-zoom-\(id)")
+                if i == 0 {
+                    await bag(.lens, "83-zoom-corredo")
+                    state.zoom(to: stops[stops.count - 1])
+                    await pause(0.6)
+                    await shot("84-zoom-tutto-tele")
+                }
+            }
+            let compacts = cat.cameras.filter { c in c.type == "compact" && (c.lens.flatMap { cat.lens($0) }?.isZoom ?? false) }
+            for (i, cam) in compacts.prefix(2).enumerated() {
+                state.select(camera: cam)
+                state.zoom(to: state.lens.focalShort)
+                await pause(0.7)
+                await shot("85-zoom-compatta-\(i)-grandangolo")
+                state.zoom(to: state.lens.focalEnd)
+                await pause(0.7)
+                await shot("86-zoom-compatta-\(i)-tele")
+                if i == 0 { await bag(.lens, "87-zoom-compatta-corredo") }
+            }
+            pick("nikon-fm2")
         }
 
         // 8 · provini e visore

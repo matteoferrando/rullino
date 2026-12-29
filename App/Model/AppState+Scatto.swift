@@ -332,7 +332,8 @@ extension AppState {
                                 delta: delta, ei: rollNow.ei, expired: rollNow.expired, filters: setup.filters.map(\.id), leak: setup.leak,
                                 seed: setup.seed, geometry: exposed.geometry,
                                 file: "\(folder)/\(String(format: "%02d", frame))-\(id.uuidString.prefix(8))-n.heic",
-                                flash: flash ? true : nil, double: double ? true : nil)
+                                flash: flash ? true : nil, double: double ? true : nil,
+                                focal: setup.lens.isZoom ? setup.lens.focal : nil)
         if keep {
             let image = exposed.image
             let data = await Task.detached(priority: .userInitiated) { Darkroom.negativeData(image) }.value
