@@ -11,6 +11,8 @@
 	<string>Dark</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>it</string>

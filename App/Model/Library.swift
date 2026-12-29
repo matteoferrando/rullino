@@ -28,6 +28,8 @@ struct Roll: Codable, Identifiable, Hashable {
 
     var isFinished: Bool { exposed >= frames }
     var remaining: Int { max(0, frames - exposed) }
+    /// Il numero della busta con cui il laboratorio lo ritira: sempre lo stesso per lo stesso rullino.
+    var ticket: Int { Int(seed % 9000) + 1000 }
 }
 
 /// Come una zona conservata dello scatto sta dentro il fotogramma del telefono.

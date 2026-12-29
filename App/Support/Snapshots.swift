@@ -227,6 +227,108 @@ enum Snapshots {
             exit(0)
         }
 
+        // il widget del contapose e il tagliando del laboratorio, disegnati con le stesse facce che usa l'estensione
+        if only == "widget" {
+            let now = Date()
+            func face(_ id: String, exposed: Int, lab: Date? = nil) -> Vetrina {
+                pick(id)
+                var v = state.showcase()
+                v.scattate = min(exposed, v.pose)
+                v.ritiro = lab
+                return v
+            }
+            func tile<V: View>(_ view: V, _ w: CGFloat, _ h: CGFloat) -> some View {
+                view.frame(width: w, height: h).background(Ink.body).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            }
+            func write<V: View>(_ view: V, _ name: String) {
+                let renderer = ImageRenderer(content: view)
+                renderer.scale = 2
+                try? renderer.uiImage?.pngData()?.write(to: folder.appendingPathComponent(name + ".png"))
+                print("scritta", name)
+            }
+            let wall = LinearGradient(colors: [Color(red: 0.22, green: 0.27, blue: 0.33), Color(red: 0.10, green: 0.11, blue: 0.14)],
+                                      startPoint: .top, endPoint: .bottom)
+            let faces: [Vetrina] = [
+                face("nikon-fm2", exposed: 13),
+                face("nikon-f3", exposed: 0),
+                face("contax-t2", exposed: 999),
+                face("instax-wide-300", exposed: 4, lab: now.addingTimeInterval(40 * 60)),
+                face("polaroid-sx-70", exposed: 3, lab: LabWait.morning.ready(from: now)),
+                face("instax-mini-12", exposed: 10),
+                face("kodak-funsaver", exposed: 26, lab: now.addingTimeInterval(-60)),
+                face("deardorff-8x10", exposed: 1),
+                face("diana-f-plus", exposed: 7),
+            ]
+            for (page, list) in [Array(faces.prefix(5)), Array(faces.dropFirst(5))].enumerated() {
+                let sheet = VStack(alignment: .leading, spacing: 18) {
+                    ForEach(0..<list.count, id: \.self) { i in
+                        HStack(spacing: 18) {
+                            tile(FacciaPiccola(v: list[i]), 170, 170)
+                            tile(FacciaLarga(v: list[i], ora: now), 364, 170)
+                            tile(FacciaPiccola(v: list[i]), 155, 155)
+                        }
+                    }
+                }
+                .padding(24)
+                .background(wall)
+                write(sheet, "80-widget-home-\(page + 1)")
+            }
+
+            // la schermata di blocco, la Home di un colore solo, il tagliando
+            let one = faces[0], away = faces[3]
+            let receipt = Ricevuta(busta: 9841, pellicola: away.pellicola, pose: 36, consegna: now.addingTimeInterval(-20 * 60),
+                                   ritiro: now.addingTimeInterval(40 * 60))
+            let lock = VStack(alignment: .leading, spacing: 22) {
+                Text(verbatim: one.frazione + " · " + one.pellicola).font(.system(size: 15, weight: .semibold))
+                HStack(spacing: 16) {
+                    FacciaTonda(v: one).frame(width: 76, height: 76).background(Circle().fill(.white.opacity(0.16)))
+                    FacciaTonda(v: faces[1]).frame(width: 76, height: 76).background(Circle().fill(.white.opacity(0.16)))
+                    FacciaTonda(v: faces[2]).frame(width: 76, height: 76).background(Circle().fill(.white.opacity(0.16)))
+                    FacciaTonda(v: faces[4]).frame(width: 76, height: 76).background(Circle().fill(.white.opacity(0.16)))
+                }
+                HStack(spacing: 16) {
+                    FacciaRiga(v: one, ora: now).frame(width: 172, height: 76)
+                    FacciaRiga(v: away, ora: now).frame(width: 172, height: 76)
+                }
+                HStack(spacing: 16) {
+                    FacciaRiga(v: faces[6], ora: now).frame(width: 172, height: 76)
+                    FacciaRiga(v: faces[7], ora: now).frame(width: 172, height: 76)
+                }
+                HStack(spacing: 18) {
+                    FacciaSemplice(v: one, ora: now, larga: false).frame(width: 170, height: 170)
+                        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.white.opacity(0.12)))
+                    FacciaSemplice(v: away, ora: now, larga: true).frame(width: 364, height: 170)
+                        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.white.opacity(0.12)))
+                }
+                HStack(spacing: 18) {
+                    FacciaSemplice(v: faces[2], ora: now, larga: true).frame(width: 364, height: 170)
+                        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.white.opacity(0.12)))
+                    FacciaVuota().frame(width: 170, height: 170)
+                        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ink.body))
+                }
+                Tagliando(r: receipt, pronte: false).frame(width: 370)
+                    .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Smalto.carta))
+                Tagliando(r: receipt, pronte: true).frame(width: 370)
+                    .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Smalto.carta))
+                HStack(spacing: 14) {
+                    Caricatore().frame(width: 14, height: 18)
+                    Caricatore().frame(width: 56, height: 72)
+                }
+                .padding(12)
+                .background(Capsule().fill(.black))
+            }
+            .foregroundStyle(.white)
+            .padding(24)
+            .background(wall)
+            .environment(\.colorScheme, .dark)
+            write(lock, "81-widget-blocco")
+            if !Parole.mancanti.isEmpty {
+                try? Parole.mancanti.sorted().joined(separator: "\n").write(to: folder.appendingPathComponent("non-tradotti.txt"), atomically: true, encoding: .utf8)
+                print("frasi senza tavola", Parole.mancanti.sorted())
+            }
+            exit(0)
+        }
+
         // 0 · la macchina com'è sulla schermata di blocco (l'app è partita con RULLINO_LOCKED)
         if state.isLocked {
             await shot("70-blocco-macchina")

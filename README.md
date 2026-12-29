@@ -36,6 +36,7 @@ Il sito: [rullino.matteoferrando.com](https://rullino.matteoferrando.com).
 - **La meccanica**: leva di carica, rotella, châssis per le lastre, contapose, rumori di otturatore e motore, vibrazioni. Le macchine col motore avanzano da sole, le usa e getta hanno la loro pellicola e 27 pose.
 - **I gesti della pellicola**: cambiando rullino si vede la pellicola tornare nel caricatore (o il rullo 120 finire di avvolgersi, con la sua fascetta) e quella nuova entrare in macchina: la coda nel rocchetto, il dorso che si chiude, i due scatti a vuoto. Cartucce, pacchi di istantanee e châssis hanno ciascuno il suo gesto. Chiedendo lo sviluppo si vede la tank, bagno dopo bagno, oppure la busta del laboratorio col suo numero. Sono figure da libretto d'istruzioni, durano un paio di secondi e un tocco le salta; dalle Note si spengono, e con «Riduci movimento» non compaiono.
 - **I rumori della tua macchina**: se hai la macchina vera, puoi registrarne lo scatto e la carica e darli all'app (un file audio qualunque, per esempio un memo vocale). L'app ne tiene il rumore, lo ripulisce dai silenzi e lo fa suonare al posto di quello ricostruito, per quella macchina soltanto. La registrazione resta sul telefono.
+- **Il contapose fuori dall'app**: un widget per la Home e per la schermata di blocco mostra la finestrella del contapose della macchina che hai in mano, con la sua calotta (cromata, in vernice nera, di plastica, di legno) e l'etichetta della pellicola nel portaetichetta. Conta come conta lei: da «S», in avanti, o alla rovescia come le istantanee. E quando il rullino è al laboratorio, sulla schermata di blocco resta il tagliando della busta, con l'ora del ritiro e il tempo che manca (per le attese fino a qualche ora; per «domattina» c'è l'avviso).
 - **I provini**: ogni rullino resta in archivio come foglio di provini a contatto, che si può condividere come immagine. Con la matita rossa si cerchiano le pose buone e si lascia un appunto; il taglio deciso in ristampa compare segnato sul provino, e si possono guardare le sole pose segnate. Nel visore la stampa è appoggiata su un piano con l'etichetta dei dati di scatto, le diapositive stanno nel telaietto sul piano luminoso, e tenendo il dito fermo compare il lentino. Ogni fotografia si può mandare da sola, con la scheda dei dati (anche in piedi, o col bordo della pellicola), nel telaietto se è una diapositiva, in dittico con la vicina se è mezzo formato.
 - **La copia su iCloud**: fotografie, negativi e archivio vengono copiati nella cartella dell'app sul tuo iCloud Drive. La copia nella libreria Foto resta spenta finché non la accendi.
 - **I nomi**: quelli veri, oppure «nomi descrittivi» senza marche (Reflex 1982 B, Negativo colore 400 A), oppure quelli che dai tu tenendo premuto su una scheda.
@@ -56,6 +57,7 @@ App nativa: SwiftUI per l'interfaccia, AVFoundation per la ripresa, Metal per il
 | `App/Core/Sound` | I rumori della meccanica, sintetizzati |
 | `App/Model/Rumori.swift` | I rumori registrati da chi usa l'app: lettura, pulizia, uno per macchina |
 | `App/Model/Riti.swift`, `App/UI/RitiView.swift` | Riavvolgere, caricare, sviluppare: quali gesti si vedono, e le figure che li disegnano |
+| `App/Model/AppState+Vetrina.swift` | Che cosa l'app lascia in vista per il widget: nomi, numeri e colori del rullino in macchina |
 | `App/Camera` | Fotocamera del telefono e mirino |
 | `App/Model` | Stato dell'app, archivio dei rullini e dei negativi, camera oscura, corredi, copia su iCloud |
 | `App/Model/TavolaDiProva.swift`, `App/Model/Campioni.swift` | La tavola di prova disegnata e i campioni di resa che il motore ne stampa per il catalogo |
@@ -65,8 +67,8 @@ App nativa: SwiftUI per l'interfaccia, AVFoundation per la ripresa, Metal per il
 | `App/Support` | Lingua (`en.json`), nomi, laboratorio, schermata di blocco, diario e rapporto di diagnostica, autotest, schermate |
 | `Tests/RullinoCoreTests` | I test del motore, del catalogo, dello zoom, del fuoco, dei tempi e delle ghiere sul tasto (`swift test`) |
 | `Estensioni/Scatto` | L'estensione che porta la macchina sulla schermata di blocco (riusa il codice di `App/`) |
-| `Estensioni/Comandi` | Il comando per schermata di blocco, Centro di Controllo e tasto Azione |
-| `Estensioni/Comune` | Il comando condiviso fra app ed estensioni |
+| `Estensioni/Comandi` | Il comando per schermata di blocco, Centro di Controllo e tasto Azione; il widget del contapose e il tagliando del laboratorio (`Contapose.swift`) |
+| `Estensioni/Comune` | Quello che app ed estensioni hanno in comune: il comando, ciò che l'app lascia in vista per il widget (`Vetrina.swift`) e le facce che lo disegnano (`Facce.swift`) |
 | `Tools/render` | Lo stesso motore da riga di comando, per provare una resa su un file |
 | `Tools/icon` | Il programma che disegna l'icona, nelle sue tre vesti: cromata, in vernice nera per l'aspetto scuro, in grigi per quello colorato |
 

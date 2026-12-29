@@ -116,6 +116,8 @@ final class AppState: ObservableObject {
     /// Il rito che si sta guardando (riavvolgere, caricare, sviluppare), e quelli in fila.
     @Published var rite: Rite?
     var riteQueue: [Rite] = []
+    /// Il contapose com'è stato lasciato in vista l'ultima volta, per il widget.
+    var lastShowcase: Vetrina?
     /// Nelle prove: la figura ferma a un punto del gesto (0…1).
     var riteFrozen: Double?
     /// Nelle prove: i riti si fanno anche a macchina zitta.

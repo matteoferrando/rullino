@@ -217,7 +217,10 @@ extension AppState {
     func delete(kit id: String) { kits.removeAll { $0.id == id } }
 
     /// I nomi scritti a mano sono cambiati: le schede vanno ridisegnate.
-    func namesChanged() { objectWillChange.send() }
+    func namesChanged() {
+        objectWillChange.send()
+        leaveShowcase()
+    }
 
     /// Il corredo che corrisponde a quello che si ha in mano, se ce n'è uno.
     var kitInHand: Kit? {

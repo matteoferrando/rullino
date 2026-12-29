@@ -106,10 +106,12 @@ extension AppState {
             r.labReadyAt = ready
             r.labDelivered = false
             LabDesk.schedule(roll: r, at: ready)
+            LabDesk.receipt(roll: r, film: Films.get(r.filmID).map { Names.film($0) } ?? tr("rullino"), ready: ready)
         }
         if r.developedAt == nil { r.developedAt = Date() }
         library.upsert(r)
         if r.id == roll.id { roll = r }
+        leaveShowcase()
         if shown, let rite = riteOfDeveloping(r) { enqueue(rite) }
         rollProgress[id] = 0
         let development = r.development
@@ -169,6 +171,9 @@ extension AppState {
         }
         refreshLastPrint()
         if delivered > 0 { notice = "Il laboratorio ha consegnato le fotografie." }
+        // i tagliandi dei rullini ritirati si buttano; il widget smette di aspettarli
+        LabDesk.clearReceipts(keeping: Set(library.rolls.filter { isAtLab($0) }.map(\.id)))
+        leaveShowcase()
         guard settings.lab, let next = library.rolls.compactMap(\.labReadyAt).filter({ $0 > Date() }).min() else { return }
         labTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(max(1, next.timeIntervalSinceNow + 0.5) * 1_000_000_000))

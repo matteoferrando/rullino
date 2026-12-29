@@ -1365,6 +1365,10 @@ enum Selftest {
         print("— riti")
         await rites(state, check: check)
 
+        // 5n · quello che si vede fuori dall'app: il widget del contapose
+        print("— widget")
+        await showcase(state, check: check)
+
         // 6 · l'archivio regge il riavvio, e una fotografia si può buttare
         print("— archivio")
         let again = Library()

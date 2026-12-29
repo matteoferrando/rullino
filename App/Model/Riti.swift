@@ -200,7 +200,7 @@ extension AppState {
         guard let film = Films.get(r.filmID), film.category != .instant else { return nil }
         let box = film.box
         if let ready = r.labReadyAt, r.labDelivered != true, ready > Date() {
-            let n = Int(r.seed % 9000) + 1000
+            let n = r.ticket
             return Rite(kind: .lab, title: tr("AL LABORATORIO"), caption: tr("Busta n. %@. Ritiro: %@.", "\(n)", settings.labWait.promise()),
                         ground: box.ground, accent: box.accent, ticket: "\(n)", anywhere: true)
         }

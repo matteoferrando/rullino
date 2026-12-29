@@ -1,5 +1,8 @@
 import Foundation
 import UserNotifications
+#if canImport(ActivityKit) && !targetEnvironment(macCatalyst) && !RULLINO_ESTENSIONE
+import ActivityKit
+#endif
 
 /// Il banco del laboratorio: l'avviso che arriva quando le fotografie sono pronte da ritirare.
 enum LabDesk {
@@ -26,5 +29,33 @@ enum LabDesk {
     static func cancelAll() {
         guard !muted else { return }
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+    }
+
+    /// Il tagliando: resta sulla schermata di blocco finché il rullino è via, con l'ora del ritiro e il tempo che manca.
+    /// Lo disegna l'estensione dei comandi, che chiede iOS 18.
+    static func receipt(roll: Roll, film: String, ready: Date) {
+        #if canImport(ActivityKit) && !targetEnvironment(macCatalyst) && !RULLINO_ESTENSIONE
+        guard !muted, #available(iOS 18.0, *), ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        // iOS tiene un'attività in corso otto ore al massimo: per «domattina» restano l'avviso e il widget
+        guard ready.timeIntervalSinceNow < 8 * 3600 - 300 else { return }
+        let id = roll.id.uuidString
+        guard !Activity<AttesaLaboratorio>.activities.contains(where: { $0.attributes.rullino == id }) else { return }
+        let attributes = AttesaLaboratorio(rullino: id, busta: roll.ticket, pellicola: film, pose: roll.exposed, consegna: Date())
+        let content = ActivityContent(state: AttesaLaboratorio.ContentState(ritiro: ready), staleDate: ready)
+        _ = try? Activity<AttesaLaboratorio>.request(attributes: attributes, content: content, pushType: nil)
+        #endif
+    }
+
+    /// Ritirate le fotografie, il tagliando si butta. Restano quelli dei rullini che sono ancora via.
+    static func clearReceipts(keeping waiting: Set<UUID>) {
+        #if canImport(ActivityKit) && !targetEnvironment(macCatalyst) && !RULLINO_ESTENSIONE
+        guard !muted, #available(iOS 18.0, *) else { return }
+        let keep = Set(waiting.map(\.uuidString))
+        Task {
+            for activity in Activity<AttesaLaboratorio>.activities where !keep.contains(activity.attributes.rullino) {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+        }
+        #endif
     }
 }

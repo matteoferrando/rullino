@@ -11,6 +11,7 @@ Rullino Fotografico non raccoglie, non trasmette a chi l'ha fatta e non condivid
 - **Avvisi.** Se usi l'attesa del laboratorio, l'app ti chiede il permesso di avvisarti quando il rullino è pronto. L'avviso è programmato sul dispositivo: non passa da nessun server.
 - **Preferenze.** Macchina, ottica, pellicola, corredi, nomi e impostazioni scelte sono salvate solo sul dispositivo.
 - **I rumori della tua macchina.** L'app non usa il microfono. Se le dai un file audio con lo scatto o la carica di una macchina vera, ne conserva il rumore sul dispositivo, nella sua cartella: non entra nella copia su iCloud e non viene spedito a nessuno. Lo togli da Corredo › Note › Meccanica.
+- **Il widget e il tagliando del laboratorio.** Per disegnare il contapose fuori dall'app, l'app lascia al suo widget, sul dispositivo, il nome della macchina e della pellicola, il numero delle pose e l'ora del ritiro. Nessuna fotografia, nessuna posizione; niente di questo lascia il telefono.
 - **Diagnostica.** L'app tiene sul dispositivo un breve diario tecnico: errori della fotocamera, numeri degli obiettivi, eventuali chiusure improvvise segnalate da iOS. Non contiene fotografie, posizioni o nomi e non viene mai spedito dall'app. In Corredo › Note › Diagnostica puoi preparare un rapporto in testo, leggerlo e, se vuoi, mandarlo tu a chi vuoi con il foglio di condivisione.
 - **Rete.** L'app non si collega a nessun server suo: niente account, niente pubblicità, niente strumenti di analisi o di tracciamento. L'unico traffico è quello di iCloud, gestito dal sistema.
 
@@ -35,6 +36,7 @@ Rullino Fotografico does not collect personal data, does not send any to its dev
 - **Notifications.** If you use the lab wait, the app asks permission to notify you when the roll is ready. The notification is scheduled on the device: it goes through no server.
 - **Preferences.** The camera, lens, film, kits, names and settings you choose are stored only on the device.
 - **Your camera's sounds.** The app does not use the microphone. If you give it an audio file with the shutter or the winding of a real camera, it keeps the noise on the device, in its own folder: it is not part of the iCloud copy and is not sent to anyone. You remove it in Gear › Notes › Mechanics.
+- **The widget and the lab receipt.** To draw the frame counter outside the app, the app leaves its widget, on the device, the names of the camera and the film, the number of frames and the pick-up time. No photographs, no location; none of this leaves the phone.
 - **Diagnostics.** The app keeps a short technical log on the device: camera errors, the lenses' numbers, any unexpected closures reported by iOS. It contains no photographs, locations or names, and the app never sends it anywhere. In Gear › Notes › Diagnostics you can prepare a text report, read it and, if you wish, send it yourself to whoever you choose through the share sheet.
 - **Network.** The app connects to no server of its own: no account, no ads, no analytics or tracking tools. The only traffic is iCloud's, handled by the system.
 

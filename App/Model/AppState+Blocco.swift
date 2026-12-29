@@ -19,6 +19,7 @@ extension AppState {
             if wait > 0 { try? await Task.sleep(nanoseconds: wait) }
             guard let self, !Task.isCancelled, let data = self.kitForLockScreen() else { return }
             if let locked = self.locked { locked.leave(data) } else { LockScreen.leave(data) }
+            self.leaveShowcase()
         }
     }
 
