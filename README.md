@@ -20,6 +20,7 @@ Gratuita, tutta e per sempre: niente acquisti, niente abbonamenti, niente pubbli
 - **La camera oscura**: rivelatore, tiraggio in più o in meno, sviluppo incrociato, salto della sbianca, gradazione della carta, viraggi.
 - **Il laboratorio**, se lo vuoi: il rullino finito torna dopo dieci minuti, un'ora o la mattina dopo, con un avviso. Spento, le fotografie le hai subito.
 - **Lo scatto**: flash incorporato sulle macchine che l'avevano, lampeggiatore sulla slitta o sulla presa sincro di tutte le altre che ne avevano una (ognuna col suo tempo di sincro: 1/250 una reflex anni Ottanta, 1/50 una telemetro a tendina di tela, tutti i tempi un otturatore centrale), autoscatto, doppia esposizione, posa B e tempi lunghi con il mosso vero. Si scatta anche con i tasti del volume.
+- **L'inquadratura dell'ottica**: ogni ottica inquadra quanto inquadrerebbe davvero su quel formato. L'app sceglie l'obiettivo del telefono più adatto e gli chiede lo zoom vero fino al fotogramma (un 50 mm sul 24×36 è il 2× di un iPhone col 24 mm), così il mirino resta nitido e la fotografia nasce dal sensore, non da un ritaglio. Il campo si legge dalla calibrazione di ogni fotogramma, dove il telefono la dà. Su ogni scheda c'è scritto a quale zoom del telefono corrisponde.
 - **Lo sfocato**: lo sfondo si sfoca quanto lo sfocherebbe quell'ottica a quel diaframma su quel formato. Sugli iPhone col LiDAR le distanze sono misurate: lo sfocato cresce con la distanza dal piano a fuoco, davanti e dietro, e il fuoco sta dove tocchi il mirino. Sugli altri si riconosce il soggetto.
 - **La schermata di blocco**: da iOS 18 la macchina si apre anche a telefono bloccato, dal comando sulla schermata di blocco, dal Centro di Controllo, dal tasto Azione o dal Controllo fotocamera. C'è la macchina col corredo lasciato nell'app; le pose restano latenti e l'app le ritira e le sviluppa quando la riapri.
 - **La meccanica**: leva di carica, rotella, châssis per le lastre, contapose, rumori di otturatore e motore, vibrazioni. Le macchine col motore avanzano da sole, le usa e getta hanno la loro pellicola e 27 pose.
@@ -34,13 +35,15 @@ App nativa: SwiftUI per l'interfaccia, AVFoundation per la ripresa, Metal per il
 | Cartella | Contenuto |
 | --- | --- |
 | `App/Core/Engine` | Il motore: curve della pellicola, grana, alone, resa dell'ottica, shader Metal |
-| `App/Core/Catalog` | Il catalogo in codice: pellicole, filtri, rivelatori, formati |
-| `App/Core/Resources` | Macchine, ottiche e innesti (JSON) |
+| `App/Core/Engine/PhoneZoom.swift` | L'aritmetica che fa combaciare l'ottica scelta con lo zoom del telefono |
+| `App/Core/Catalog` | Tipi del catalogo, lettura e controllo di coerenza |
+| `App/Core/Resources` | Tutto il catalogo in JSON: macchine, ottiche, innesti, pellicole, filtri, rivelatori |
 | `App/Core/Sound` | I rumori della meccanica, sintetizzati |
 | `App/Camera` | Fotocamera del telefono e mirino |
 | `App/Model` | Stato dell'app, archivio dei rullini e dei negativi, camera oscura, corredi, copia su iCloud |
 | `App/UI` | Schermata di ripresa, corredo, provini |
-| `App/Support` | Lingua (`en.json`), nomi, laboratorio, schermata di blocco, autotest, schermate |
+| `App/Support` | Lingua (`en.json`), nomi, laboratorio, schermata di blocco, diario e rapporto di diagnostica, autotest, schermate |
+| `Tests/RullinoCoreTests` | I test del motore, del catalogo e dello zoom (`swift test`) |
 | `Estensioni/Scatto` | L'estensione che porta la macchina sulla schermata di blocco (riusa il codice di `App/`) |
 | `Estensioni/Comandi` | Il comando per schermata di blocco, Centro di Controllo e tasto Azione |
 | `Estensioni/Comune` | Il comando condiviso fra app ed estensioni |

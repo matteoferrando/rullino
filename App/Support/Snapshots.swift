@@ -113,6 +113,9 @@ enum Snapshots {
             await bag(.filters, "06-corredo-filtri")
             await bag(.darkroom, "07-sviluppo-colore")
             await bag(.settings, "08-note")
+            state.debugNoteAnchor = "diagnostica"
+            await bag(.settings, "08-note-diagnostica")
+            state.debugNoteAnchor = nil
         }
 
         // 3 · bianco e nero tirato, con filtro

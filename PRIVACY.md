@@ -10,6 +10,7 @@ Rullino Fotografico non raccoglie, non trasmette a chi l'ha fatta e non condivid
 - **Schermata di blocco.** Da iOS 18 la macchina si può aprire a telefono bloccato. Le pose scattate lì restano sul dispositivo, in una cartella che iOS riserva all'app, e passano nell'archivio quando la riapri. Per sapere quale corredo mostrare, l'app lascia al sistema la macchina, l'ottica e la pellicola scelte: niente di tutto questo esce dal dispositivo.
 - **Avvisi.** Se usi l'attesa del laboratorio, l'app ti chiede il permesso di avvisarti quando il rullino è pronto. L'avviso è programmato sul dispositivo: non passa da nessun server.
 - **Preferenze.** Macchina, ottica, pellicola, corredi, nomi e impostazioni scelte sono salvate solo sul dispositivo.
+- **Diagnostica.** L'app tiene sul dispositivo un breve diario tecnico: errori della fotocamera, numeri degli obiettivi, eventuali chiusure improvvise segnalate da iOS. Non contiene fotografie, posizioni o nomi e non viene mai spedito dall'app. In Corredo › Note › Diagnostica puoi preparare un rapporto in testo, leggerlo e, se vuoi, mandarlo tu a chi vuoi con il foglio di condivisione.
 - **Rete.** L'app non si collega a nessun server suo: niente account, niente pubblicità, niente strumenti di analisi o di tracciamento. L'unico traffico è quello di iCloud, gestito dal sistema.
 
 I dati dell'app possono rientrare nel backup del dispositivo, che gestisci tu con Apple. Se hai scelto nelle impostazioni del dispositivo di condividere le statistiche con gli sviluppatori, Apple può fornire dati anonimi di utilizzo e rapporti di arresto anomalo; l'app in sé non ne raccoglie.
@@ -32,6 +33,7 @@ Rullino Fotografico does not collect personal data, does not send any to its dev
 - **Lock Screen.** From iOS 18 the camera can be opened with the phone locked. Frames shot there stay on the device, in a folder iOS reserves for the app, and move into the archive when you open it again. To know which kit to show, the app leaves the chosen camera, lens and film with the system: none of this leaves the device.
 - **Notifications.** If you use the lab wait, the app asks permission to notify you when the roll is ready. The notification is scheduled on the device: it goes through no server.
 - **Preferences.** The camera, lens, film, kits, names and settings you choose are stored only on the device.
+- **Diagnostics.** The app keeps a short technical log on the device: camera errors, the lenses' numbers, any unexpected closures reported by iOS. It contains no photographs, locations or names, and the app never sends it anywhere. In Gear › Notes › Diagnostics you can prepare a text report, read it and, if you wish, send it yourself to whoever you choose through the share sheet.
 - **Network.** The app connects to no server of its own: no account, no ads, no analytics or tracking tools. The only traffic is iCloud's, handled by the system.
 
 App data may be included in your device backup, which you manage with Apple. If you have chosen in your device settings to share statistics with developers, Apple may provide anonymous usage data and crash reports; the app itself collects none.

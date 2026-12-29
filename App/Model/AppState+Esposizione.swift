@@ -90,6 +90,14 @@ extension AppState {
         s.uprightRotation = Double(phone.extraRotation)
         s.seed = roll.seed &+ UInt64(roll.exposed)
         renderer?.update(setup: s, tanHalfLong: phone.tanHalfLong)
+        if phone.status == .demo { showDemoFrame() }
+    }
+
+    /// Nella scena di prova il mirino mostra l'immagine così come la consegnerebbe il telefono (zoom compreso).
+    func showDemoFrame() {
+        guard let frame = phone.demoFrame, frame !== shownDemoFrame else { return }
+        shownDemoFrame = frame
+        renderer?.setStill(frame)
     }
 
     #if DEBUG
@@ -97,7 +105,7 @@ extension AppState {
     func debugSet(sceneEV ev: Double) { sceneEV = ev }
 
     func debugRenderFinder() {
-        guard let renderer, let img = phone.demoImage else { return }
+        guard let renderer, let img = phone.demoFrame else { return }
         var s = makeSetup(reading)
         s.filmPreview = settings.filmPreview
         s.mirrorFinder = settings.mirrorFinder

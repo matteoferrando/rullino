@@ -275,7 +275,8 @@ extension AppState {
                 if blur {
                     exposed.image = await Defocus.apply(to: exposed.image, lens: setup.lens, format: setup.format,
                                                         aperture: reading.aperture, over: exposed.geometry.over,
-                                                        depth: exposed.depth, phoneTan: exposed.geometry.tanHalfLong)
+                                                        depth: exposed.depth,
+                                                        phoneTan: exposed.geometry.tanHalfLong * (exposed.geometry.zoom ?? 1))
                     exposed.depth = nil
                 }
                 let date = Date()

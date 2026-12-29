@@ -33,6 +33,7 @@ autotest)
     D="$RADICE/.build/prova"
     rm -rf "$D"; mkdir -p "$D/data"
     if [[ "${2:-}" == profondita ]]; then export RULLINO_DEMO_DEPTH=1; fi
+    [[ "$*" == *zoom* ]] && export RULLINO_DEMO_ZOOM=1
     RULLINO_SELFTEST="$D/esito.txt" RULLINO_DATA_DIR="$D/data" RULLINO_DEMO_IMAGE="$SCENA" "$APP" > "$D/uscita.txt" 2>&1
     echo "uscita $?"
     head -40 "$D/esito.txt" 2>/dev/null || tail -20 "$D/uscita.txt"

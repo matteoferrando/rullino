@@ -111,6 +111,11 @@ final class AppState: ObservableObject {
     #endif
     /// L'ottica è più grandangolare di quanto il telefono riesca a inquadrare.
     @Published var fovLimited = false
+    var lastEffort = ""
+    /// Il telefono scotta: per ora le distanze non si misurano.
+    var depthResting = false
+    /// L'immagine di prova mostrata adesso nel mirino (solo senza fotocamera).
+    var shownDemoFrame: CGImage?
 
     struct Saved: Codable {
         var cameraID = "nikon-fm2"
@@ -220,7 +225,7 @@ final class AppState: ObservableObject {
         library.upsert(r)
         lastPrint = visibleShots.last.flatMap { library.thumbnail($0) }
 
-        phone.onFrame = { [weak renderer] pb in renderer?.push(pb) }
+        phone.onFrame = { [weak renderer] pb, tan in renderer?.push(pb, tan: tan) }
         phone.onMeter = { [weak self] ev in
             DispatchQueue.main.async {
                 guard let self else { return }
@@ -229,16 +234,25 @@ final class AppState: ObservableObject {
             }
         }
         phone.$moduleTans.sink { [weak self] _ in DispatchQueue.main.async { self?.syncPhoneLens() } }.store(in: &bag)
+        // il campo dell'obiettivo principale, una volta misurato, cambia il «N×» scritto sulle schede delle ottiche
+        phone.$mainTan.removeDuplicates().dropFirst().sink { [weak self] _ in DispatchQueue.main.async { self?.objectWillChange.send() } }.store(in: &bag)
         phone.$status.sink { [weak self] st in
             DispatchQueue.main.async {
                 guard let self else { return }
-                if st == .demo { self.renderer?.setStill(self.phone.demoImage) }
+                if st == .demo { self.showDemoFrame() }
             }
         }.store(in: &bag)
         // qualsiasi cambiamento (compresa la luce) aggiorna ciò che il mirino deve mostrare
         objectWillChange.receive(on: RunLoop.main).sink { [weak self] in self?.refreshPreview() }.store(in: &bag)
         phone.objectWillChange.receive(on: RunLoop.main).sink { [weak self] in self?.refreshPreview() }.store(in: &bag)
         refreshPreview()
+        Diario.shared.open(in: library.root)
+        Diario.shared.note(locked == nil ? "avvio dell'app" : "avvio dalla schermata di blocco")
+        NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)
+            .merge(with: NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange))
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.syncEffort() }.store(in: &bag)
+        syncEffort()
         Feel.shared.sounds = settings.sounds
         Feel.shared.haptics = settings.haptics
         Names.chosen = settings.plainNames
@@ -260,6 +274,24 @@ final class AppState: ObservableObject {
         collectLocked()
         Task { [weak self] in self?.resumeDevelopment() }
         LockScreen.watch { [weak self] in self?.collectLocked() }
+        Diagnostica.listen()
+    }
+
+    /// Il telefono scalda o risparmia batteria: il mirino si ridisegna meno spesso e, se scotta, il LiDAR riposa.
+    func syncEffort() {
+        let info = ProcessInfo.processInfo
+        let hot = info.thermalState == .serious || info.thermalState == .critical
+        let effort = Diagnostica.effort(info)
+        if effort != lastEffort {
+            lastEffort = effort
+            Diario.shared.note("telefono: " + effort)
+        }
+        renderer?.frameRate = hot || info.isLowPowerModeEnabled ? 20 : 30
+        let rest = info.thermalState == .critical
+        if rest != depthResting {
+            depthResting = rest
+            syncDepth()
+        }
     }
 
     static let guideKey = "libretto.visto"

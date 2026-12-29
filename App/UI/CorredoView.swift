@@ -390,7 +390,10 @@ private struct LensesPage: View {
                         Text(verbatim: Names.lens(l))
                             .font(.futura(13, bold: true)).foregroundStyle(Ink.print)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text(verbatim: [tr("equivale a %@mm", "\(equiv)"), l.blades > 0 ? tr("%@ lamelle", "\(l.blades)") : tr("diaframma fisso"),
+                        Text(verbatim: [tr("equivale a %@mm", "\(equiv)"), onPhone(l)].joined(separator: " · "))
+                            .font(.futura(11)).foregroundStyle(Ink.printSoft)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(verbatim: [l.blades > 0 ? tr("%@ lamelle", "\(l.blades)") : tr("diaframma fisso"),
                                         Lingua.translate(coating(l.coating))].joined(separator: " · "))
                             .font(.futura(11)).foregroundStyle(Ink.printSoft)
                             .fixedSize(horizontal: false, vertical: true)
@@ -421,6 +424,16 @@ private struct LensesPage: View {
         .renamable("l", l.id)
         .id(l.id)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// A quale zoom del telefono corrisponde l'ottica sul formato in uso: è lo zoom che l'app chiede davvero alla fotocamera.
+    private func onPhone(_ l: Lens) -> String {
+        let fmt = state.format
+        let reaches = state.phone.moduleTans.isEmpty || state.phone.moduleTans.contains {
+            !RecipeBuilder.crop(focal: l.focal, format: fmt, portrait: true, source: SourceInfo(width: 3, height: 4, tanHalfLong: $0)).limited
+        }
+        guard reaches else { return tr("più ampia di quanto veda il telefono") }
+        return tr("sul telefono %@", PhoneZoom.label(factor: PhoneZoom.factor(focal: l.focal, format: fmt, mainTan: state.phone.mainTan)))
     }
 
     private func coating(_ c: String) -> String {
@@ -990,6 +1003,7 @@ private struct SettingsPage: View {
     @State private var importing = false
     @State private var exporting = false
     @State private var restoring = false
+    @State private var report: SharedFile?
 
     var body: some View {
       ScrollViewReader { proxy in
@@ -1071,6 +1085,20 @@ private struct SettingsPage: View {
                 .buttonStyle(.plain)
                 .padding(.horizontal, 18).padding(.vertical, 14)
 
+                SectionBar(title: "Diagnostica").id("diagnostica")
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Se qualcosa non torna, un'ottica che non inquadra come dovrebbe o uno scatto rifiutato, qui si prepara un rapporto: modello del telefono, corredo montato, numeri della fotocamera e ultimi fatti dell'app. Niente fotografie, niente posizioni, niente nomi. Resta sul telefono: lo leggi e decidi tu se mandarlo, e a chi.")
+                        .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button {
+                        if let url = Diagnostica.file(state) { report = SharedFile(url: url) }
+                    } label: {
+                        outlined("PREPARA UN RAPPORTO")
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(18)
+
                 SectionBar(title: "Onestà")
                 Text("Rullino imita la resa di pellicole, ottiche e bagni con modelli messi a punto a occhio, non con misure di laboratorio: è un omaggio, non una perizia. Lo sfocato è ricostruito: dalle distanze misurate sugli iPhone col LiDAR, riconoscendo il soggetto sugli altri. Il mosso c'è soltanto dal secondo in su e in posa B. Anche i rumori sono ricostruiti, non registrati dalle macchine vere.")
                     .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(3)
@@ -1109,6 +1137,7 @@ private struct SettingsPage: View {
             state.notice = n > 0 ? tr("%@ nomi importati.", "\(n)") : tr("In quel file non ho trovato nomi da importare.")
         }
         .fileExporter(isPresented: $exporting, document: NamesFile(data: Names.exporting()), contentType: .json, defaultFilename: "nomi-rullino") { _ in }
+        .sheet(item: $report) { ActivityView(url: $0.url) }
     }
 
     private func outlined(_ text: String) -> some View {

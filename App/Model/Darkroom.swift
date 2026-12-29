@@ -108,7 +108,8 @@ actor Darkroom {
                              Float(hx / (x1 - x0)), Float(hy / (y1 - y0))]
         let depth = photo.depth?.cropped(to: CGRect(x: rect.minX / iw, y: rect.minY / ih, width: rect.width / iw, height: rect.height / ih))
         return Exposed(image: region, geometry: NegativeGeometry(srcW: srcW, srcH: srcH, tanHalfLong: photo.tanHalfLong, over: over,
-                                                                 outW: outW, outH: outH, rotation: photo.extraRotation),
+                                                                 outW: outW, outH: outH, rotation: photo.extraRotation,
+                                                                 zoom: photo.zoom > 1.001 ? photo.zoom : nil),
                        depth: depth)
     }
 

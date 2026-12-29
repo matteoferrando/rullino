@@ -1,5 +1,6 @@
 import Accelerate
 import AVFoundation
+import simd
 import CoreGraphics
 import ImageIO
 import UIKit
@@ -16,6 +17,8 @@ struct CapturedPhoto {
     var tanHalfLong: Double
     /// Le distanze misurate dal telefono al momento dello scatto, dove c'è un sensore che le misura.
     var depth: DepthMap? = nil
+    /// Lo zoom che la fotocamera aveva già applicato: `tanHalfLong` è il campo che ne resta.
+    var zoom: Double = 1
 }
 
 enum CameraError: LocalizedError {
@@ -38,15 +41,19 @@ final class CameraController: NSObject, ObservableObject {
     @Published private(set) var status: Status = .starting
     /// Campo (tangente di metà angolo sul lato lungo) di ogni obiettivo posteriore del telefono, dal più ampio.
     @Published private(set) var moduleTans: [Double] = []
-    /// Campo dell'obiettivo in uso.
+    /// Campo che il telefono sta consegnando adesso: quello dell'obiettivo in uso, già stretto dallo zoom.
     @Published private(set) var tanHalfLong: Double = 17.31 / 26
+    /// Zoom applicato all'obiettivo in uso (1 = campo pieno).
+    @Published private(set) var zoom: Double = 1
+    /// Campo pieno dell'obiettivo principale: quello che l'app Fotocamera chiama 1×.
+    @Published private(set) var mainTan: Double = 17.31 / 26
     /// Rotazione oraria che raddrizza l'immagine verticale: 0 col telefono dritto, 90/180/270 se è girato.
     @Published private(set) var extraRotation: Int = 0
     /// Il telefono ha un sensore che misura le distanze (LiDAR).
     @Published private(set) var canMeasureDepth = false
 
-    /// Chiamata sulla coda video a ogni fotogramma (già ruotato in verticale).
-    var onFrame: ((CVPixelBuffer) -> Void)?
+    /// Chiamata sulla coda video a ogni fotogramma (già ruotato in verticale), con il campo di quel fotogramma.
+    var onFrame: ((CVPixelBuffer, Double) -> Void)?
     /// Chiamata sulla coda video qualche volta al secondo con l'EV della scena riferito a ISO 100.
     var onMeter: ((Double) -> Void)?
     /// Immagine fissa usata quando non c'è una fotocamera (simulatore).
@@ -58,12 +65,27 @@ final class CameraController: NSObject, ObservableObject {
     private let videoOutput = AVCaptureVideoDataOutput()
     private let photoOutput = AVCapturePhotoOutput()
 
-    private struct Module {
+    private final class Module {
         let device: AVCaptureDevice
-        let tan: Double
+        /// Campo pieno (zoom 1): tangente di metà angolo sul lato lungo. Si corregge quando lo si misura.
+        var tan: Double
         /// Lo stesso obiettivo visto insieme al sensore di profondità, se il telefono ce l'ha.
-        var twin: AVCaptureDevice? = nil
+        var twin: AVCaptureDevice?
+        /// Lato lungo, in pixel, della fotografia più grande che sa dare.
+        let photoLong: Double
+        init(device: AVCaptureDevice, tan: Double, photoLong: Double) {
+            self.device = device; self.tan = tan; self.photoLong = photoLong
+        }
     }
+    /// Che cosa regge la gemella con la profondità: lo si impara la prima volta che la si collega.
+    private struct TwinFacts {
+        var tan: Double
+        var limits: PhoneZoom.Limits
+        var depth: PhoneZoom.Depth
+    }
+    private var twinFacts: [String: TwinFacts] = [:]
+    /// Gemelle che non si sono lasciate collegare: non si riprova a ogni cambio d'ottica.
+    private var twinFailed = Set<String>()
     private var modules: [Module] = []
     private var active: Module?
     /// La fotocamera davvero collegata: quella del modulo, oppure la sua gemella con la profondità.
@@ -84,6 +106,30 @@ final class CameraController: NSObject, ObservableObject {
     private var frameCount = 0
     private var configured = false
     private var wantedTan: Double?
+    /// Zoom a cui il fotogramma riempirebbe il campo dell'obiettivo scelto (riferito al campo pubblicato).
+    private var wantedFit: Double = 1
+    /// Lo zoom è uscito dagli intervalli in cui il telefono misura le distanze: per ora lo scatto ne fa a meno.
+    private var depthSuspended = false
+
+    // Il campo di adesso, letto dalla coda video e scritto da quella di sessione.
+    private let fieldLock = NSLock()
+    private var liveBase: Double = 17.31 / 26
+    private var liveZoom: Double = 1
+    private var liveDevice = ""
+    /// Il campo dell'ultimo fotogramma, quando il fotogramma stesso lo ha saputo dire (segue anche il fuoco).
+    private var liveSeen: Double?
+    private var zoomSetAt = CFAbsoluteTimeGetCurrent()
+    /// Campo pieno misurato dai fotogrammi stessi, per fotocamera.
+    private var learned: [String: (tan: Double, count: Int)] = [:]
+    /// Si è visto che la misura dei fotogrammi segue lo zoom.
+    private var intrinsicsFollowZoom = false
+    private var oddIntrinsics = 0
+
+    // Nella scena di prova lo zoom si può simulare, per verificare i conti senza telefono.
+    private var demoZoomOn = ProcessInfo.processInfo.environment["RULLINO_DEMO_ZOOM"] != nil
+    private var demoPicked: Double?
+    private var demoFit: Double = 1
+    private var demoShared: CGImage?
 
     /// Una posa lunga in corso: i fotogrammi del mirino si sommano uno sull'altro, come la luce sulla pellicola.
     private final class LongExposure {
@@ -131,6 +177,7 @@ final class CameraController: NSObject, ObservableObject {
         DispatchQueue.main.async {
             self.moduleTans = [17.31 / 13, 17.31 / 26, 17.31 / 77]
             self.tanHalfLong = 17.31 / 26
+            self.mainTan = 17.31 / 26
             self.canMeasureDepth = ProcessInfo.processInfo.environment["RULLINO_DEMO_DEPTH"] != nil
             self.status = .demo
         }
@@ -187,7 +234,9 @@ final class CameraController: NSObject, ObservableObject {
                 fov = max(fov, corrected > 0 ? corrected : f.videoFieldOfView)
             }
             if fov <= 0 { fov = d.activeFormat.videoFieldOfView }
-            return Module(device: d, tan: tan(Double(fov) * .pi / 360))
+            let long = d.formats.flatMap(\.supportedMaxPhotoDimensions).map { Double(max($0.width, $0.height)) }.max() ?? 4032
+            Diario.shared.fact("obiettivo · \(Self.name(d))", String(format: "campo più ampio fra i formati 4:3 %.2f° · foto fino a %.0f px", fov, long))
+            return Module(device: d, tan: tan(Double(fov) * .pi / 360), photoLong: long)
         }.sorted { $0.tan > $1.tan }
 
         guard !modules.isEmpty else {
@@ -212,8 +261,7 @@ final class CameraController: NSObject, ObservableObject {
         photoOutput.maxPhotoQualityPrioritization = .balanced
         session.commitConfiguration()
 
-        let tans = modules.map(\.tan)
-        DispatchQueue.main.async { self.moduleTans = tans }
+        publishModules()
 
         let first = pick(wantedTan) ?? modules.first { $0.device.deviceType == .builtInWideAngleCamera } ?? modules[0]
         activate(first)
@@ -230,12 +278,34 @@ final class CameraController: NSObject, ObservableObject {
         return modules.min { abs($0.tan - tan) < abs($1.tan - tan) }
     }
 
-    /// Passa all'obiettivo del telefono con il campo indicato (uno dei valori di `moduleTans`).
-    func use(tan: Double) {
+    private func publishModules() {
+        let tans = modules.map(\.tan)
+        let main = modules.first { $0.device.deviceType == .builtInWideAngleCamera }?.tan ?? tans.first ?? 17.31 / 26
+        DispatchQueue.main.async {
+            if self.moduleTans != tans { self.moduleTans = tans }
+            if self.mainTan != main { self.mainTan = main }
+        }
+    }
+
+    /// Passa all'obiettivo del telefono con il campo indicato (uno dei valori di `moduleTans`) e lo stringe
+    /// sull'inquadratura dell'ottica.
+    /// - Parameter fit: lo zoom a cui il fotogramma riempirebbe tutto il campo di quell'obiettivo.
+    func use(tan: Double, fit: Double = 1) {
+        if demoImage != nil {
+            demoPicked = tan
+            demoFit = fit
+            demoApply()
+            return
+        }
         sessionQueue.async {
             self.wantedTan = tan
-            guard self.configured, let m = self.pick(tan), m.device != self.active?.device else { return }
-            self.activate(m)
+            self.wantedFit = max(1, fit)
+            guard self.configured, let m = self.pick(tan) else { return }
+            if m.device != self.active?.device || self.twinSuits(m) != self.depthOn {
+                self.activate(m)
+            } else {
+                self.applyZoom()
+            }
         }
     }
 
@@ -245,19 +315,264 @@ final class CameraController: NSObject, ObservableObject {
             guard self.wantsDepth != on else { return }
             self.wantsDepth = on
             guard self.configured, let m = self.active, m.twin != nil else { return }
-            self.activate(m)
+            if self.twinSuits(m) != self.depthOn { self.activate(m) }
         }
     }
 
+    // MARK: - Campo e zoom
+
+    private static func name(_ d: AVCaptureDevice) -> String {
+        switch d.deviceType {
+        case .builtInUltraWideCamera: return "ultragrandangolare"
+        case .builtInWideAngleCamera: return "principale"
+        case .builtInTelephotoCamera: return "tele"
+        case .builtInLiDARDepthCamera: return "principale con LiDAR"
+        default: return "altro"
+        }
+    }
+
+    /// Il campo che il telefono dichiara per il formato in uso (zoom 1). Vuoto se non lo dichiara per un 4:3.
+    private func declaredTan(of d: AVCaptureDevice) -> Double? {
+        let f = d.activeFormat
+        let dim = CMVideoFormatDescriptionGetDimensions(f.formatDescription)
+        guard dim.height > 0, abs(Double(dim.width) / Double(dim.height) - 4.0 / 3.0) < 0.02 else { return nil }
+        var fov = f.videoFieldOfView
+        if d.isGeometricDistortionCorrectionSupported, d.isGeometricDistortionCorrectionEnabled {
+            let corrected = f.geometricDistortionCorrectedVideoFieldOfView
+            if corrected > 0 { fov = corrected }
+        }
+        guard fov > 1, fov < 170 else { return nil }
+        return tan(Double(fov) * .pi / 360)
+    }
+
+    private func limits(of d: AVCaptureDevice) -> PhoneZoom.Limits {
+        let f = d.activeFormat
+        let long = f.supportedMaxPhotoDimensions.map { Double(max($0.width, $0.height)) }.max() ?? 4032
+        return PhoneZoom.Limits(min: Double(d.minAvailableVideoZoomFactor), max: Double(d.maxAvailableVideoZoomFactor),
+                                natives: f.secondaryNativeResolutionZoomFactors.map { Double($0) }, photoLong: long)
+    }
+
+    private func depthLimits(of d: AVCaptureDevice) -> PhoneZoom.Depth {
+        if #available(iOS 17.2, macCatalyst 17.2, *) {
+            let f = d.activeFormat
+            let ranges = f.supportedVideoZoomRangesForDepthDataDelivery.map { Double($0.lowerBound)...Double($0.upperBound) }
+            return PhoneZoom.Depth(ranges: ranges, outside: f.zoomFactorsOutsideOfVideoZoomRangesForDepthDeliverySupported)
+        }
+        // prima di iOS 17.2 non lo si può sapere: con le distanze accese lo zoom resta dov'è
+        let z = Double(d.videoZoomFactor)
+        return PhoneZoom.Depth(ranges: [z...z], outside: false)
+    }
+
+    /// Il campo pieno della fotocamera collegata: misurato dai fotogrammi se c'è, altrimenti dichiarato.
+    private func knownTan(of d: AVCaptureDevice, module m: Module) -> Double {
+        fieldLock.lock()
+        let measured = learned[d.uniqueID]
+        fieldLock.unlock()
+        if let measured, measured.count >= 20 { return measured.tan }
+        if d.uniqueID == m.device.uniqueID { return m.tan }
+        return twinFacts[d.uniqueID]?.tan ?? declaredTan(of: d) ?? m.tan
+    }
+
+    /// Con le distanze accese quest'ottica verrebbe ancora abbastanza nitida?
+    private func twinSuits(_ m: Module) -> Bool {
+        guard wantsDepth, !depthBroken, let twin = m.twin, !twinFailed.contains(twin.uniqueID) else { return false }
+        guard let facts = twinFacts[twin.uniqueID] else { return true }
+        let plan = PhoneZoom.plan(fit: wantedFit * facts.tan / m.tan, limits: facts.limits, depth: facts.depth, plainPhotoLong: m.photoLong)
+        return plan.depth != .leave
+    }
+
+    /// Stringe il campo della fotocamera collegata sull'inquadratura dell'ottica scelta. Dalla coda di sessione.
+    private func applyZoom() {
+        guard let d = current, let m = active else { return }
+        let base = knownTan(of: d, module: m)
+        let fit = max(1, wantedFit * base / m.tan)
+        let reach = limits(of: d)
+        let depth = depthOn ? depthLimits(of: d) : nil
+        let plan = PhoneZoom.plan(fit: fit, limits: reach, depth: depth, plainPhotoLong: m.photoLong)
+        let wanted = CGFloat(plan.zoom)
+        if abs(d.videoZoomFactor - wanted) > 0.004, (try? d.lockForConfiguration()) != nil {
+            if let refused = RLTentare({ d.videoZoomFactor = wanted }) {
+                Diario.shared.note("zoom \(String(format: "%.2f", plan.zoom)) rifiutato da \(Self.name(d)): \(refused)")
+            }
+            d.unlockForConfiguration()
+        }
+        depthSuspended = depthOn && plan.depth == .suspended
+        let applied = max(1, Double(d.videoZoomFactor))
+        fieldLock.lock()
+        liveBase = base
+        liveZoom = applied
+        liveDevice = d.uniqueID
+        liveSeen = nil
+        zoomSetAt = CFAbsoluteTimeGetCurrent()
+        fieldLock.unlock()
+        let tan = base / applied
+        DispatchQueue.main.async {
+            if self.tanHalfLong != tan { self.tanHalfLong = tan }
+            if self.zoom != applied { self.zoom = applied }
+        }
+        let dim = CMVideoFormatDescriptionGetDimensions(d.activeFormat.formatDescription)
+        var text = String(format: "%@ · formato %d×%d · campo pieno %.2f° · zoom %.2f (voluto %.2f, pieno a %.2f) · limiti %.1f…%.1f",
+                          Self.name(d), dim.width, dim.height, atan(base) * 360 / .pi, applied, plan.zoom, fit, reach.min, reach.max)
+        text += " · nativi \(reach.natives) · ingrandisce da \(String(format: "%.2f", Double(d.activeFormat.videoZoomFactorUpscaleThreshold)))"
+        text += " · foto fino a \(Int(reach.photoLong)) px"
+        if let depth { text += " · distanze \(depth.ranges.map { String(format: "%.1f…%.1f", $0.lowerBound, $0.upperBound) }) fuori \(depth.outside ? "sì" : "no") → \(plan.depth)" }
+        Diario.shared.fact("fotocamera in uso", text)
+    }
+
+    /// La misura dei fotogrammi ha corretto il campo di una fotocamera: lo si rimette in conto. Dalla coda di sessione.
+    private func recalibrate(_ id: String) {
+        fieldLock.lock()
+        let measured = learned[id]?.tan
+        fieldLock.unlock()
+        guard let measured else { return }
+        if let m = modules.first(where: { $0.device.uniqueID == id }), abs(measured / m.tan - 1) > 0.004 {
+            m.tan = measured
+            publishModules()
+        }
+        if current?.uniqueID == id { applyZoom() }
+    }
+
+    private func field() -> (tan: Double, zoom: Double) {
+        fieldLock.lock()
+        defer { fieldLock.unlock() }
+        return (liveSeen ?? liveBase / liveZoom, liveZoom)
+    }
+
+    /// Il campo di un fotogramma letto dalla sua matrice di calibrazione, dove il telefono la consegna.
+    private static func intrinsicTan(_ sb: CMSampleBuffer, _ pb: CVPixelBuffer) -> Double? {
+        guard let data = CMGetAttachment(sb, key: kCMSampleBufferAttachmentKey_CameraIntrinsicMatrix, attachmentModeOut: nil) as? Data,
+              data.count >= MemoryLayout<matrix_float3x3>.size else { return nil }
+        let m = data.withUnsafeBytes { $0.loadUnaligned(as: matrix_float3x3.self) }
+        let fx = Double(m.columns.0.x), fy = Double(m.columns.1.y)
+        guard fx.isFinite, fy.isFinite, fx > 10, fy > 10, abs(fx / fy - 1) < 0.05 else { return nil }
+        let long = Double(max(CVPixelBufferGetWidth(pb), CVPixelBufferGetHeight(pb)))
+        return long / (fx + fy)
+    }
+
+    /// Il campo del fotogramma appena arrivato. Dalla coda video.
+    private func fieldTan(_ sb: CMSampleBuffer, _ pb: CVPixelBuffer) -> Double {
+        fieldLock.lock()
+        let base = liveBase, z = liveZoom, id = liveDevice
+        let settled = CFAbsoluteTimeGetCurrent() - zoomSetAt > 0.4
+        let trusted = intrinsicsFollowZoom
+        fieldLock.unlock()
+        let expected = base / z
+        guard let seen = Self.intrinsicTan(sb, pb) else { return expected }
+        if settled {
+            // la misura corregge il campo dichiarato solo se gli somiglia: altrimenti parla d'altro
+            guard seen > expected * 0.94, seen < expected * 1.06 else {
+                oddIntrinsics += 1
+                if oddIntrinsics == 30 {
+                    Diario.shared.fact("campo misurato · discorde", String(format: "fotogramma %.2f° contro %.2f° attesi (zoom %.2f)",
+                                                                           atan(seen) * 360 / .pi, atan(expected) * 360 / .pi, z))
+                }
+                return expected
+            }
+            fieldLock.lock()
+            // solo se nel frattempo non è cambiato nulla
+            if liveDevice == id, liveZoom == z { liveSeen = seen }
+            fieldLock.unlock()
+            learn(id, seen * z, zoom: z)
+            return seen
+        }
+        // mentre lo zoom cambia, il fotogramma dice da sé quanto è stretto (se si è visto che lo sa dire)
+        if trusted, seen > expected * 0.2, seen < base * 1.1 { return seen }
+        return expected
+    }
+
+    private func learn(_ id: String, _ base: Double, zoom: Double) {
+        fieldLock.lock()
+        var e = learned[id] ?? (tan: base, count: 0)
+        e.tan = e.count == 0 ? base : e.tan * 0.92 + base * 0.08
+        e.count += 1
+        learned[id] = e
+        if zoom > 1.15 { intrinsicsFollowZoom = true }
+        let ready = e.count == 20 || e.count % 600 == 0
+        let drift = abs(e.tan / liveBase - 1)
+        fieldLock.unlock()
+        guard ready else { return }
+        let who = modules.first { $0.device.uniqueID == id }.map { Self.name($0.device) } ?? "principale con LiDAR"
+        Diario.shared.fact("campo misurato · \(who)", String(format: "%.2f° a zoom 1 (da %d fotogrammi)", atan(e.tan) * 360 / .pi, e.count))
+        if drift > 0.008 { sessionQueue.async { self.recalibrate(id) } }
+    }
+
+    // MARK: Scena di prova
+
+    /// La scena di prova così come la consegnerebbe il telefono con lo zoom di adesso.
+    var demoFrame: CGImage? {
+        fieldLock.lock()
+        defer { fieldLock.unlock() }
+        return demoShared ?? demoImage
+    }
+
+    private func demoApply() {
+        guard let image = demoImage else { return }
+        let base = 17.31 / 26
+        var z = 1.0
+        if demoZoomOn {
+            // la scena di prova è una sola, a 26 mm: lo zoom si riferisce a quella
+            let fit = max(1, demoFit * base / (demoPicked ?? base))
+            z = PhoneZoom.plan(fit: fit, limits: PhoneZoom.Limits(min: 1, max: 16, natives: [2], photoLong: 4032)).zoom
+        }
+        var frame = image
+        if z > 1.001 {
+            let w = Double(image.width) / z, h = Double(image.height) / z
+            let rect = CGRect(x: ((Double(image.width) - w) / 2).rounded(), y: ((Double(image.height) - h) / 2).rounded(),
+                              width: w.rounded(), height: h.rounded())
+            frame = image.cropping(to: rect) ?? image
+            // il ritaglio arrotonda ai pixel: lo zoom vero è quello che ne esce
+            z = Double(image.height) / Double(frame.height)
+        }
+        fieldLock.lock()
+        liveBase = base
+        liveZoom = z
+        demoShared = frame
+        fieldLock.unlock()
+        let tan = base / z
+        if tanHalfLong != tan { tanHalfLong = tan }
+        if zoom != z { zoom = z }
+    }
+
+    #if DEBUG
+    /// Nelle prove: accende o spegne lo zoom simulato della scena di prova.
+    func debugSimulateZoom(_ on: Bool) {
+        demoZoomOn = on
+        demoApply()
+    }
+    #endif
+
     private func activate(_ m: Module) {
-        // prima la gemella con la profondità, se serve e se il telefono la regge; altrimenti la fotocamera semplice
-        if wantsDepth, !depthBroken, let twin = m.twin, connect(twin, depth: true) {
-            active = m
-        } else if connect(m.device, depth: false) {
-            active = m
-        } else if let previous = active {
-            // non si è riusciti a cambiare: si torna a quella di prima
-            _ = connect(previous.device, depth: false)
+        // prima la gemella con la profondità, se serve, se il telefono la regge e se non costa troppo dettaglio;
+        // altrimenti la fotocamera semplice
+        var connected = false
+        if twinSuits(m), let twin = m.twin {
+            if connect(twin, depth: true) {
+                active = m
+                connected = true
+                if twinFacts[twin.uniqueID] == nil {
+                    twinFacts[twin.uniqueID] = TwinFacts(tan: declaredTan(of: twin) ?? m.tan, limits: limits(of: twin), depth: depthLimits(of: twin))
+                    // ora che si sa che cosa regge, si ricontrolla
+                    if !twinSuits(m) { connected = false }
+                }
+            } else {
+                Diario.shared.note("la fotocamera con le distanze non si collega: si resta su quella semplice")
+                twinFailed.insert(twin.uniqueID)
+            }
+        }
+        if !connected {
+            if connect(m.device, depth: false) {
+                active = m
+                // il campo vero è quello del formato in uso, non il più ampio fra quelli possibili
+                if let declared = declaredTan(of: m.device), abs(declared / m.tan - 1) > 0.003 {
+                    Diario.shared.note(String(format: "%@: campo del formato in uso %.2f° (prima %.2f°)", Self.name(m.device),
+                                              atan(declared) * 360 / .pi, atan(m.tan) * 360 / .pi))
+                    m.tan = declared
+                    publishModules()
+                }
+            } else if let previous = active {
+                // non si è riusciti a cambiare: si torna a quella di prima
+                _ = connect(previous.device, depth: false)
+            }
         }
 
         if let d = current {
@@ -283,8 +598,7 @@ final class CameraController: NSObject, ObservableObject {
         for output in [videoOutput, photoOutput] as [AVCaptureOutput] {
             if let c = output.connection(with: .video), c.isVideoRotationAngleSupported(90) { c.videoRotationAngle = 90 }
         }
-        let tan = active?.tan ?? m.tan
-        DispatchQueue.main.async { self.tanHalfLong = tan }
+        applyZoom()
     }
 
     // MARK: - Fuoco
@@ -346,8 +660,9 @@ final class CameraController: NSObject, ObservableObject {
 
     /// L'otturatore si chiude: la media dei fotogrammi raccolti è lo scatto.
     func endLongExposure() async throws -> CapturedPhoto {
-        if let demo = demoImage {
-            return CapturedPhoto(data: nil, image: demo, extraRotation: 0, tanHalfLong: 17.31 / 26)
+        if demoImage != nil {
+            let f = field()
+            return CapturedPhoto(data: nil, image: demoFrame, extraRotation: 0, tanHalfLong: f.tan, zoom: f.zoom)
         }
         let image: CGImage? = await withCheckedContinuation { cont in
             videoQueue.async {
@@ -357,7 +672,7 @@ final class CameraController: NSObject, ObservableObject {
             }
         }
         let extra = (Int((rotation?.videoRotationAngleForHorizonLevelCapture ?? 90).rounded()) - 90 + 360) % 360
-        let tan = active?.tan ?? tanHalfLong
+        let f = field()
         sessionQueue.async {
             if let d = self.current, (try? d.lockForConfiguration()) != nil {
                 if d.isExposureModeSupported(.continuousAutoExposure) { d.exposureMode = .continuousAutoExposure }
@@ -365,7 +680,7 @@ final class CameraController: NSObject, ObservableObject {
             }
         }
         guard let image else { throw CameraError.noData }
-        return CapturedPhoto(data: nil, image: image, extraRotation: extra, tanHalfLong: tan)
+        return CapturedPhoto(data: nil, image: image, extraRotation: extra, tanHalfLong: f.tan, zoom: f.zoom)
     }
 
     /// Aggiunge un fotogramma alla posa lunga. La luce si somma in lineare: qui con la curva approssimata v².
@@ -411,11 +726,12 @@ final class CameraController: NSObject, ObservableObject {
                        bitmapInfo: info, provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
-    /// - Parameter detail: quante volte il fotogramma verrà ingrandito dal ritaglio; oltre 1,4 si chiede la massima risoluzione.
+    /// - Parameter detail: quanto il fotogramma verrà ancora ritagliato dopo lo zoom: decide quanto grande chiedere la fotografia.
     /// - Parameter flash: fa scattare il lampo del telefono, dove c'è.
     func capture(detail: Double, quiet: Bool = false, flash: Bool = false) async throws -> CapturedPhoto {
-        if let demo = demoImage {
-            var photo = CapturedPhoto(data: nil, image: demo, extraRotation: 0, tanHalfLong: 17.31 / 26)
+        if demoImage != nil {
+            let f = field()
+            var photo = CapturedPhoto(data: nil, image: demoFrame, extraRotation: 0, tanHalfLong: f.tan, zoom: f.zoom)
             #if DEBUG
             if ProcessInfo.processInfo.environment["RULLINO_DEMO_DEPTH"] != nil, wantsDepthDemo { photo.depth = DepthMap.demo() }
             #endif
@@ -427,6 +743,8 @@ final class CameraController: NSObject, ObservableObject {
                     cont.resume(throwing: CameraError.notReady)
                     return
                 }
+                // il campo dello scatto è quello che la fotocamera sta consegnando adesso, zoom compreso
+                var field = self.field()
                 let extra = (Int((self.rotation?.videoRotationAngleForHorizonLevelCapture ?? 90).rounded()) - 90 + 360) % 360
                 let focus = self.focusPoint
 
@@ -443,8 +761,8 @@ final class CameraController: NSObject, ObservableObject {
                         self?.sessionQueue.async { self?.delegates[id] = nil }
                         switch result {
                         case .success(let shot):
-                            cont.resume(returning: CapturedPhoto(data: shot.data, image: nil, extraRotation: extra, tanHalfLong: m.tan,
-                                                                 depth: shot.depth))
+                            cont.resume(returning: CapturedPhoto(data: shot.data, image: nil, extraRotation: extra, tanHalfLong: field.tan,
+                                                                 depth: shot.depth, zoom: field.zoom))
                         case .failure(let e):
                             cont.resume(throwing: e)
                         }
@@ -458,10 +776,14 @@ final class CameraController: NSObject, ObservableObject {
                         }
                         // mai più grande di quanto l'uscita, così com'è configurata adesso, sa dare
                         let limit = self.photoOutput.maxPhotoDimensions
+                        let device = self.current ?? device
                         let dims = device.activeFormat.supportedMaxPhotoDimensions
                             .filter { $0.width <= limit.width && $0.height <= limit.height }
                             .sorted { $0.width < $1.width }
-                        if let chosen = detail > 1.4 ? dims.last : (dims.first { $0.width >= 3800 } ?? dims.last) {
+                        // la più piccola che dà al fotogramma i pixel veri che servono alla stampa
+                        let long = PhoneZoom.photoLong(options: dims.map { Double(max($0.width, $0.height)) }, zoom: field.zoom, residual: detail,
+                                                       natives: device.activeFormat.secondaryNativeResolutionZoomFactors.map { Double($0) })
+                        if let chosen = dims.first(where: { Double(max($0.width, $0.height)) == long }) ?? dims.last {
                             settings.maxPhotoDimensions = chosen
                         }
                         if depth {
@@ -476,13 +798,17 @@ final class CameraController: NSObject, ObservableObject {
                     return refused
                 }
 
-                if self.depthOn, !self.depthBroken, self.photoOutput.isDepthDataDeliveryEnabled {
+                if self.depthOn, !self.depthBroken, !self.depthSuspended, self.photoOutput.isDepthDataDeliveryEnabled {
                     if fire(depth: true) == nil { return }
                     // questo telefono non regge lo scatto con la profondità: da qui in poi se ne fa a meno
+                    Diario.shared.note("scatto con le distanze rifiutato: da qui in poi se ne fa a meno")
                     self.depthBroken = true
                     self.activate(m)
+                    // la fotocamera è cambiata: campo e zoom sono i suoi
+                    field = self.field()
                 }
                 if let reason = fire(depth: false) {
+                    Diario.shared.note("scatto rifiutato: \(reason)")
                     cont.resume(throwing: CameraError.capture(reason))
                 }
             }
@@ -514,10 +840,15 @@ final class CameraController: NSObject, ObservableObject {
                     self.photoOutput.isDepthDataDeliveryEnabled = true
                     depthReady = true
                 }
+                // ogni fotogramma porta con sé il proprio campo, dove il telefono lo sa dire
+                if let c = self.videoOutput.connection(with: .video), c.isCameraIntrinsicMatrixDeliverySupported {
+                    _ = RLTentare { c.isCameraIntrinsicMatrixDeliveryEnabled = true }
+                }
             }
             self.session.commitConfiguration()
         }
-        if failure != nil {
+        if let failure {
+            Diario.shared.note("collegamento a \(Self.name(device))\(depth ? " con le distanze" : "") rifiutato: \(failure)")
             // la configurazione è rimasta a metà: la si chiude, e della profondità non ci si fida più
             _ = RLTentare { self.session.commitConfiguration() }
             if depth { depthBroken = true }
@@ -535,7 +866,7 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard let pb = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         if let long { accumulate(pb, into: long) }
-        onFrame?(pb)
+        onFrame?(pb, fieldTan(sampleBuffer, pb))
         frameCount += 1
         if frameCount % 6 == 0, let d = current {
             let t = CMTimeGetSeconds(d.exposureDuration)

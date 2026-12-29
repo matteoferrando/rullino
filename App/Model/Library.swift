@@ -42,6 +42,8 @@ struct NegativeGeometry: Codable, Hashable {
     var outH: Int
     /// Rotazione oraria, in gradi, che raddrizza l'immagine.
     var rotation: Int
+    /// Zoom che il telefono aveva già applicato allo scatto (vuoto = nessuno): `tanHalfLong` è il campo che ne resta.
+    var zoom: Double? = nil
 }
 
 /// Il negativo di una posa: la luce arrivata sulla pellicola, prima di ogni bagno.

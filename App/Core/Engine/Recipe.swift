@@ -273,7 +273,9 @@ public enum RecipeBuilder {
         var hw = 0.5 * tanX / tanSrcX, hh = 0.5 * tanY / tanSrcY
         let k = min(1, 0.5 / hw, 0.5 / hh)
         hw *= k; hh *= k
-        return ([0.5, 0.5, Float(hw), Float(hh)], k < 0.98)
+        // fino al 5% in meno di campo non si cambia obiettivo: le focali incise sulle ottiche sono nominali quanto basta,
+        // e un 24 mm sull'obiettivo principale rende molto meglio che ritagliato dall'ultragrandangolare
+        return ([0.5, 0.5, Float(hw), Float(hh)], k < 0.95)
     }
 
     /// Costruisce la ricetta completa.

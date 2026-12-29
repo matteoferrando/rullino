@@ -31,13 +31,15 @@ extension AppState {
         }
         let limited = fits.isEmpty
         if fovLimited != limited { fovLimited = limited }
-        phone.use(tan: fits.min() ?? tans.max()!)
+        // l'obiettivo più stretto che contiene ancora il fotogramma, poi lo zoom vero del telefono fino all'inquadratura
+        let tan = fits.min() ?? tans.max()!
+        phone.use(tan: tan, fit: PhoneZoom.fit(focal: lens.focal, format: format, moduleTan: tan))
         syncDepth()
     }
 
     /// Le distanze si misurano solo se servono: sfocato acceso e un'ottica che, tutta aperta, sfocherebbe davvero.
     func syncDepth() {
-        phone.measureDepth(settings.lensBlur && settings.measuredBlur && Defocus.worthMeasuring(lens: lens, format: format))
+        phone.measureDepth(settings.lensBlur && settings.measuredBlur && !depthResting && Defocus.worthMeasuring(lens: lens, format: format))
     }
 
     // MARK: - Scelte

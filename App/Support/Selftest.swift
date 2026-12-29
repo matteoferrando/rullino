@@ -268,6 +268,88 @@ enum Selftest {
             }
         }
 
+        // 4b · l'ottica e lo zoom del telefono: stringere il campo con lo zoom vero non deve cambiare l'inquadratura
+        print("— ottiche e zoom del telefono")
+        /// L'immagine ridotta a pochi pixel: quanto basta per confrontare due inquadrature.
+        func small(_ image: CGImage?, _ w: Int = 48, _ h: Int = 72) -> [UInt8]? {
+            guard let image else { return nil }
+            var px = [UInt8](repeating: 0, count: w * h * 4)
+            guard let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            ctx.interpolationQuality = .high
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return px
+        }
+        /// Differenza media fra due immagini ridotte, in livelli su 255.
+        func distance(_ a: [UInt8]?, _ b: [UInt8]?) -> Double {
+            guard let a, let b, a.count == b.count, !a.isEmpty else { return 255 }
+            var sum = 0.0
+            for i in 0..<a.count where i % 4 != 3 { sum += abs(Double(a[i]) - Double(b[i])) }
+            return sum / Double(a.count * 3 / 4)
+        }
+        /// La parte dello scatto che finisce nel fotogramma.
+        func frame(of e: Exposed) -> CGImage? {
+            let o = e.geometry.over
+            guard o.count == 4 else { return nil }
+            let w = Double(e.image.width), h = Double(e.image.height)
+            let cx = Double(o[0]), cy = Double(o[1]), hw = Double(o[2]), hh = Double(o[3])
+            let rect = CGRect(x: (cx - hw) * w, y: (cy - hh) * h, width: hw * 2 * w, height: hh * 2 * h)
+            return e.image.cropping(to: rect)
+        }
+        var zoomCases: [(Camera, Lens)] = []
+        if let fm2 = cat.camera("nikon-fm2") {
+            let all = cat.lenses(for: fm2)
+            for focal in [24.0, 28, 35, 50, 85, 105, 135, 200] {
+                if let l = all.min(by: { abs($0.focal - focal) < abs($1.focal - focal) }), !zoomCases.contains(where: { $0.1.id == l.id }) { zoomCases.append((fm2, l)) }
+            }
+        }
+        for type in ["mf-slr", "half-frame", "tlr", "large-format", "panoramic", "instant", "compact"] {
+            if let cam = cat.cameras.first(where: { $0.type == type }), let l = cat.defaultLens(for: cam) { zoomCases.append((cam, l)) }
+        }
+        var lastFinder: [UInt8]?
+        var zoomed = 0
+        for (cam, lens) in zoomCases {
+            let tag = "\(cam.id) + \(lens.id)"
+            state.select(camera: cam)
+            state.select(lens: lens)
+            state.phone.debugSimulateZoom(false)
+            state.syncPhoneLens()
+            check(abs(state.phone.zoom - 1) < 1e-9 && abs(state.phone.tanHalfLong - 17.31 / 26) < 1e-9, "\(tag): senza zoom il campo non è quello pieno")
+            state.debugRenderFinder()
+            let finderA = small(state.debugFinder?.cgImage)
+            let shotA = try? await state.darkroom.expose(try await state.phone.capture(detail: 1), focal: lens.focal, format: state.format)
+
+            state.phone.debugSimulateZoom(true)
+            state.syncPhoneLens()
+            let z = state.phone.zoom
+            let fit = PhoneZoom.fit(focal: lens.focal, format: state.format, moduleTan: 17.31 / 26)
+            check(z >= 1 && z <= fit + 0.01, "\(tag): zoom \(z) oltre il pieno riempimento \(fit)")
+            if fit > 1.2 { check(z > 1.05, "\(tag): il telefono non stringe (zoom \(z), pieno a \(fit))"); zoomed += 1 }
+            check(abs(state.phone.tanHalfLong * z - 17.31 / 26) < 1e-6, "\(tag): campo e zoom non tornano")
+            state.debugRenderFinder()
+            let finderB = small(state.debugFinder?.cgImage)
+            let d = distance(finderA, finderB)
+            check(d < 3, "\(tag): con lo zoom \(String(format: "%.2f", z)) il mirino inquadra altro (differenza \(String(format: "%.1f", d)))")
+            let shotB = try? await state.darkroom.expose(try await state.phone.capture(detail: 1), focal: lens.focal, format: state.format)
+            if let shotA, let shotB {
+                let dd = distance(small(frame(of: shotA)), small(frame(of: shotB)))
+                check(dd < 3, "\(tag): con lo zoom \(String(format: "%.2f", z)) la fotografia inquadra altro (differenza \(String(format: "%.1f", dd)))")
+                check((shotB.geometry.zoom ?? 1) > 1.001 ? abs((shotB.geometry.zoom ?? 1) - z) < 1e-6 : z < 1.002, "\(tag): il negativo non ricorda lo zoom")
+                check(abs(shotB.geometry.tanHalfLong * (shotB.geometry.zoom ?? 1) - 17.31 / 26) < 1e-6, "\(tag): il negativo ha perso il campo pieno dell'obiettivo")
+                check(shotA.geometry.zoom == nil, "\(tag): zoom segnato su uno scatto che non ne aveva")
+            } else {
+                check(false, "\(tag): lo scatto di prova non riesce")
+            }
+            // il confronto deve saper vedere un'inquadratura diversa: due ottiche diverse non si somigliano
+            if let lastFinder, let finderA, cam.id == "nikon-fm2" {
+                check(distance(lastFinder, finderA) > 6, "\(tag): il confronto non distingue quest'ottica dalla precedente")
+            }
+            if cam.id == "nikon-fm2" { lastFinder = finderA }
+        }
+        check(zoomed >= 6, "lo zoom è stato provato solo su \(zoomed) ottiche")
+        state.phone.debugSimulateZoom(false)
+        state.syncPhoneLens()
+
         // 5 · un rullino dall'inizio alla fine, poi quello nuovo
         print("— un rullino intero")
         if let cam = cat.cameras.filter({ $0.type == "instant" }).min(by: { Formats.get($0.formats.first ?? "").frames < Formats.get($1.formats.first ?? "").frames }) {
@@ -785,6 +867,31 @@ enum Selftest {
             check(state.library.shots.count == count - 1 && !FileManager.default.fileExists(atPath: state.library.url(last.file).path),
                   "la fotografia eliminata è ancora lì")
         }
+
+        // 6b · il rapporto di diagnostica: c'è, dice il corredo e la fotocamera, e non porta con sé nulla della persona
+        print("— diagnostica")
+        Diario.shared.note("prova del diario")
+        let diagnosis = Diagnostica.report(state)
+        check(diagnosis.contains("— corredo montato") && diagnosis.contains(state.camera.id) && diagnosis.contains(state.lens.id), "rapporto: manca il corredo")
+        check(diagnosis.contains("— fotocamera del telefono") && diagnosis.contains("zoom"), "rapporto: manca la fotocamera")
+        check(diagnosis.contains("prova del diario"), "rapporto: mancano gli ultimi fatti")
+        print(diagnosis)
+        check(!diagnosis.contains("/Users/") && !diagnosis.contains("/var/"), "rapporto: contiene un percorso")
+        check(!diagnosis.contains(NSUserName()), "rapporto: contiene il nome dell'utente")
+        // il nome dato al dispositivo è della persona; quello generico («iPhone», «iPad») è solo il tipo
+        let deviceName = UIDevice.current.name
+        if !["iPhone", "iPad", "Mac"].contains(deviceName) {
+            check(!diagnosis.contains(deviceName), "rapporto: contiene il nome del dispositivo")
+        }
+        check(diagnosis.count < 60_000, "rapporto: troppo lungo (\(diagnosis.count) caratteri)")
+        if let url = Diagnostica.file(state) {
+            check((try? String(contentsOf: url, encoding: .utf8))?.hasPrefix("RULLINO FOTOGRAFICO") == true, "rapporto: il file non si rilegge")
+        } else {
+            check(false, "rapporto: il file non si scrive")
+        }
+        let effortBefore = state.renderer?.frameRate
+        state.syncEffort()
+        check(state.renderer == nil || state.renderer?.frameRate == effortBefore, "il passo del mirino cambia senza motivo")
 
         // 7 · i rumori
         print("— rumori")

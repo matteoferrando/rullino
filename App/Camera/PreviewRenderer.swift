@@ -8,6 +8,8 @@ final class PreviewRenderer: NSObject, MTKViewDelegate {
 
     private let lock = NSLock()
     private var latest: CVPixelBuffer?
+    /// Il campo del fotogramma in `latest`: arriva insieme a lui, così lo zoom non fa mai saltare il mirino.
+    private var latestTan: Double?
     private var staticTexture: MTLTexture?
     private var setup: ShotSetup?
     private var tanHalfLong: Double = 17.31 / 26
@@ -16,10 +18,18 @@ final class PreviewRenderer: NSObject, MTKViewDelegate {
         self.engine = engine
     }
 
+    /// Quante volte al secondo si ridisegna il mirino: meno quando il telefono scalda o risparmia batteria.
+    var frameRate: Int {
+        get { lock.lock(); defer { lock.unlock() }; return rate }
+        set { lock.lock(); rate = newValue; lock.unlock() }
+    }
+    private var rate = 30
+
     /// Dalla coda video.
-    func push(_ pixelBuffer: CVPixelBuffer) {
+    func push(_ pixelBuffer: CVPixelBuffer, tan: Double? = nil) {
         lock.lock()
         latest = pixelBuffer
+        latestTan = tan
         lock.unlock()
     }
 
@@ -45,8 +55,10 @@ final class PreviewRenderer: NSObject, MTKViewDelegate {
         let pb = latest
         let still = staticTexture
         let setup = self.setup
-        let tan = tanHalfLong
+        let tan = pb != nil ? (latestTan ?? tanHalfLong) : tanHalfLong
+        let rate = self.rate
         lock.unlock()
+        if view.preferredFramesPerSecond != rate { view.preferredFramesPerSecond = rate }
 
         guard let setup, let drawable = view.currentDrawable,
               drawable.texture.width > 8, drawable.texture.height > 8,
