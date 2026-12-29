@@ -46,6 +46,16 @@ public enum MechSound: String, CaseIterable, Sendable {
     case open
     /// L'otturatore che si richiude.
     case close
+    /// La manovella di riavvolgimento: la pellicola torna nel caricatore, e alla fine la coda si sfila dal rocchetto.
+    case rewind
+    /// Lo stesso, fatto dal motore.
+    case rewindMotor
+    /// Il dorso che si chiude.
+    case back
+    /// La tank capovolta: il bagno che passa da una parte all'altra.
+    case slosh
+    /// La matrice strappata dalla busta del laboratorio.
+    case tear
 }
 
 /// I rumori della macchina, fabbricati con la matematica: schiocchi di rumore filtrato,
@@ -142,6 +152,50 @@ public enum SoundSynth {
             t.thump(at: 0.004, freq: 170, decay: 0.025, gain: 0.26, bend: 0.2)
             t.click(at: 0.03, freq: 1700, q: 2, decay: 0.004, gain: 0.5, seed: 132)
             return t.mastered(peak: 0.42)
+        case .rewind:
+            var t = Tape(seconds: 2.3)
+            // la manovella prende velocità; la pellicola striscia sul pressore
+            t.gears(from: 0.0, to: 1.78, rate0: 15, rate1: 27, body: 2100, gain: 1, seed: 141)
+            t.slide(from: 0.05, to: 1.7, freq: 3400, q: 0.6, gain: 0.05, seed: 142)
+            // la coda lascia il rocchetto: uno schiocco, poi la manovella gira a vuoto
+            t.click(at: 1.8, freq: 1500, q: 1.4, decay: 0.008, gain: 0.9, seed: 143)
+            t.thump(at: 1.8, freq: 240, decay: 0.02, gain: 0.12, bend: 0.2)
+            t.gears(from: 1.84, to: 2.2, rate0: 34, rate1: 22, body: 2600, gain: 0.45, seed: 144)
+            return t.mastered(peak: 0.3)
+        case .rewindMotor:
+            var t = Tape(seconds: 2.3)
+            t.gears(from: 0.0, to: 1.9, rate0: 165, rate1: 205, body: 1500, gain: 1, seed: 151)
+            t.slide(from: 0.05, to: 1.8, freq: 3000, q: 0.6, gain: 0.06, seed: 152)
+            // senza più pellicola da tirare il motore sale di giri, poi si ferma
+            t.gears(from: 1.9, to: 2.16, rate0: 235, rate1: 250, body: 1800, gain: 0.8, seed: 153)
+            t.click(at: 2.18, freq: 2400, q: 2, decay: 0.003, gain: 0.7, seed: 154)
+            return t.mastered(peak: 0.34)
+        case .back:
+            var t = Tape(seconds: 0.22)
+            // il dorso batte sulla battuta, poi scatta la serratura
+            t.thump(at: 0.002, freq: 150, decay: 0.03, gain: 0.34, bend: 0.25)
+            t.click(at: 0.002, freq: 1100, q: 1.2, decay: 0.009, gain: 0.9, seed: 161)
+            t.click(at: 0.075, freq: 3000, q: 2.4, decay: 0.0025, gain: 0.7, seed: 162)
+            t.thump(at: 0.075, freq: 520, decay: 0.008, gain: 0.08, bend: 0)
+            return t.mastered(peak: 0.5)
+        case .slosh:
+            var t = Tape(seconds: 1.5)
+            // due capovolgimenti: il liquido scende, batte sul fondo, risale
+            t.slide(from: 0.0, to: 0.62, freq: 620, q: 0.7, gain: 0.5, seed: 171)
+            t.slide(from: 0.08, to: 0.5, freq: 1900, q: 0.9, gain: 0.12, seed: 172)
+            t.thump(at: 0.5, freq: 130, decay: 0.05, gain: 0.1, bend: 0.15)
+            t.slide(from: 0.74, to: 1.4, freq: 540, q: 0.7, gain: 0.45, seed: 173)
+            t.slide(from: 0.82, to: 1.26, freq: 1700, q: 0.9, gain: 0.1, seed: 174)
+            t.thump(at: 1.26, freq: 120, decay: 0.05, gain: 0.09, bend: 0.15)
+            return t.mastered(peak: 0.2)
+        case .tear:
+            var t = Tape(seconds: 0.4)
+            // la carta cede lungo la perforazione, un dente alla volta
+            t.slide(from: 0.0, to: 0.3, freq: 4600, q: 0.5, gain: 0.5, seed: 181)
+            for i in 0..<14 {
+                t.click(at: 0.02 + 0.019 * Double(i), freq: 3600 + 90 * Double(i), q: 1.6, decay: 0.002, gain: 0.5, seed: UInt64(182 + i))
+            }
+            return t.mastered(peak: 0.26)
         }
     }
 

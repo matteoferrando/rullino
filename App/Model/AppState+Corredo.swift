@@ -109,6 +109,7 @@ extension AppState {
         if old.exposed > 0 {
             old.finishedAt = Date()
             library.upsert(old)
+            if let rite = riteOfUnloading(old) { enqueue(rite) }
             // riavvolto: quello che c'è sopra va a sviluppare
             developRoll(old.id)
         }
@@ -127,6 +128,7 @@ extension AppState {
         needsWind = false
         refreshLastPrint()
         syncPhoneLens()
+        if let rite = riteOfLoading(new, format: fmt, frames: r.frames) { enqueue(rite) }
     }
 
     /// Cambia dorso/formato: a rullino iniziato significa caricarne un altro.

@@ -19,6 +19,11 @@ extension AppState {
 
     /// Il pulsante di scatto va giù.
     func shutterDown() {
+        if rite != nil {
+            // col dorso aperto non si scatta: il tasto del volume fa quello che farebbe un tocco, salta la figura
+            endRite()
+            return
+        }
         if countdown != nil {
             // l'autoscatto sta correndo: una seconda pressione lo ferma
             cancelTimer()
@@ -240,7 +245,7 @@ extension AppState {
             shutterTick += 1
             Feel.shared.shot(voice: camera.shutterVoice, seconds: reading.shutter, then: tail)
         } else if let tail {
-            Feel.shared.play(tail, after: 0.3)
+            Feel.shared.advance(tail, after: 0.3)
         }
         if withFlash {
             Feel.shared.play(.flashPop)

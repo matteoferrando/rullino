@@ -52,6 +52,7 @@ struct CorredoView: View {
         .presentationDragIndicator(.hidden)
         .presentationCornerRadius(4)
         .paperSheet(item: $state.openSample) { SampleSheet(subject: $0) }
+        .overlay { RiteOverlay() }
     }
 }
 
@@ -992,7 +993,7 @@ private struct DarkroomPage: View {
     private var developNow: some View {
         let progress = state.rollProgress[state.roll.id]
         return VStack(alignment: .leading, spacing: 8) {
-            Button { state.developRoll(state.roll.id) } label: {
+            Button { state.developRoll(state.roll.id, shown: true) } label: {
                 Text(progress.map { tr("IN SVILUPPO · %@%%", "\(Int(($0 * 100).rounded()))") } ?? tr("SVILUPPA IL RULLINO"))
                     .font(.futura(13, bold: true)).tracking(2).foregroundStyle(Ink.paper)
                     .frame(maxWidth: .infinity).padding(.vertical, 13)
@@ -1062,6 +1063,8 @@ private struct SettingsPage: View {
     @State private var exporting = false
     @State private var restoring = false
     @State private var report: SharedFile?
+    @State private var pickingSound = false
+    @State private var soundSlot = SoundSlot.shot
 
     var body: some View {
       ScrollViewReader { proxy in
@@ -1091,7 +1094,11 @@ private struct SettingsPage: View {
                     .id("latitudine")
                 toggle("Infiltrazioni di luce", "Le fotocamere dalla tenuta incerta ogni tanto bruciano un bordo del fotogramma.", \.lightLeaks)
                 toggle("Rumori della meccanica", "Otturatore, specchio, leva di carica, motore e ghiere si fanno sentire, ogni macchina con la sua voce. Con l'iPhone in silenzioso tacciono.", \.sounds)
+                    .id("rumori")
+                if state.settings.sounds { ownSounds }
                 toggle("Vibrazioni", "Un colpetto sotto le dita a ogni scatto e a ogni tacca delle ghiere.", \.haptics)
+                toggle("I gesti della pellicola", "Cambiando rullino si vede la pellicola tornare nel caricatore e quella nuova entrare in macchina; sviluppando, la tank o la busta del laboratorio. Un paio di secondi, e un tocco li salta. Con «Riduci movimento» acceso non compaiono.", \.rites)
+                    .id("gesti")
 
                 SectionBar(title: "Sviluppo").id("sviluppo")
                 toggle("Sviluppa solo a rullino finito", "Le pose restano latenti sulla pellicola e si sviluppano tutte insieme alla fine, col bagno che scegli allora. Spento, ogni fotografia è pronta appena scattata.", \.developWhenFinished)
@@ -1168,7 +1175,7 @@ private struct SettingsPage: View {
                 .padding(18)
 
                 SectionBar(title: "Onestà")
-                Text("Rullino imita la resa di pellicole, ottiche e bagni con modelli messi a punto a occhio, non con misure di laboratorio: è un omaggio, non una perizia. Lo sfocato è ricostruito: dalle distanze misurate sugli iPhone col LiDAR, riconoscendo il soggetto sugli altri. Il mosso c'è soltanto dal secondo in su e in posa B. Anche i rumori sono ricostruiti, non registrati dalle macchine vere.")
+                Text("Rullino imita la resa di pellicole, ottiche e bagni con modelli messi a punto a occhio, non con misure di laboratorio: è un omaggio, non una perizia. Lo sfocato è ricostruito: dalle distanze misurate sugli iPhone col LiDAR, riconoscendo il soggetto sugli altri. Il mosso c'è soltanto dal secondo in su e in posa B. Anche i rumori sono ricostruiti, non registrati dalle macchine vere: se hai la macchina, puoi metterci i suoi.")
                     .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(3)
                     .padding(18)
 
@@ -1241,6 +1248,45 @@ private struct SettingsPage: View {
         }
         .padding(.horizontal, 18).padding(.top, 4).padding(.bottom, 12)
         .overlay(alignment: .bottom) { Hairline() }
+    }
+
+    /// I rumori della macchina vera, per chi ce l'ha e l'ha registrata.
+    private var ownSounds: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            Text(tr("Hai la %@ vera? Registrane lo scatto e la carica: qui suonerà con la sua voce. Va bene qualunque file audio, per esempio un memo vocale salvato in File; l'app ne tiene il rumore, fino a quattro secondi. Resta sul telefono.", Names.camera(state.camera)))
+                .font(.typed(12)).foregroundStyle(Ink.printSoft).lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(SoundSlot.allCases) { slot in
+                let has = state.ownSounds.contains(slot)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(slot.title).font(.futura(13, bold: true)).foregroundStyle(Ink.print)
+                        Text(has ? "registrazione tua" : "di fabbrica").font(.typed(12)).foregroundStyle(has ? Ink.spot : Ink.printSoft)
+                    }
+                    HStack(spacing: 8) {
+                        Button { state.hearSound(slot) } label: { outlined("ASCOLTA") }.buttonStyle(.plain)
+                        Button {
+                            soundSlot = slot
+                            pickingSound = true
+                        } label: { outlined(has ? "CAMBIA" : "IMPORTA") }.buttonStyle(.plain)
+                        if has { Button { state.removeSound(slot) } label: { outlined("TOGLI") }.buttonStyle(.plain) }
+                    }
+                }
+                .accessibilityElement(children: .contain)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 18).padding(.top, 2).padding(.bottom, 13)
+        .overlay(alignment: .bottom) { Hairline() }
+        .fileImporter(isPresented: $pickingSound, allowedContentTypes: [.audio]) { result in
+            guard let url = try? result.get() else { return }
+            if let why = state.importSound(url, as: soundSlot) {
+                state.notice = why
+            } else {
+                state.notice = tr("La %@ adesso ha la sua voce.", Names.camera(state.camera))
+                state.hearSound(soundSlot)
+            }
+        }
     }
 
     /// Lo spazio che occupano i negativi già stampati, e come liberarlo.

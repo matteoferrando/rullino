@@ -142,6 +142,91 @@ enum Snapshots {
             exit(0)
         }
 
+        // i riti: tutte le figure a quattro momenti del gesto, poi sopra la macchina, nel corredo e fra i provini
+        if only == "riti" {
+            func used(_ film: String, _ format: String, _ exposed: Int) -> Roll {
+                var r = Roll(filmID: film, cameraID: state.camera.id, formatID: format, frames: max(exposed, 12), ei: 400)
+                r.exposed = exposed
+                return r
+            }
+            let instant = Films.all.first { $0.category == .instant }
+            var rites: [(String, Rite)] = []
+            func add(_ name: String, _ rite: Rite?) { if let rite { rites.append((name, rite)) } else { print("manca il rito", name) } }
+            add("riavvolgere", state.riteOfUnloading(used("portra400", "135", 36)))
+            add("fine-rullo", state.riteOfUnloading(used("hp5", "66", 12)))
+            if let f = Films.get("trix400") { add("caricare-135", state.riteOfLoading(f, format: Formats.get("135"), frames: 36)) }
+            if let f = Films.get("provia100f") { add("caricare-120", state.riteOfLoading(f, format: Formats.get("66"), frames: 12)) }
+            if let f = Films.get("gold200") { add("cartuccia", state.riteOfLoading(f, format: Formats.get("110"), frames: 24)) }
+            if let f = instant { add("pacco", state.riteOfLoading(f, format: Formats.get("polaroid"), frames: 8)) }
+            if let f = Films.get("hp5") { add("chassis", state.riteOfLoading(f, format: Formats.get("4x5"), frames: 2)) }
+            add("tank", state.riteOfDeveloping(used("trix400", "135", 36)))
+            add("tank-colore", state.riteOfDeveloping(used("portra400", "135", 36)))
+            var atLab = used("gold200", "135", 24)
+            atLab.labReadyAt = Date().addingTimeInterval(3600)
+            add("busta", state.riteOfDeveloping(atLab))
+
+            let moments: [Double] = [0.12, 0.4, 0.66, 0.96]
+            for half in [rites.prefix(5), rites.dropFirst(5)] where !half.isEmpty {
+                let page = Array(half)
+                let sheet = VStack(alignment: .leading, spacing: 26) {
+                    ForEach(0..<page.count, id: \.self) { i in
+                        HStack(alignment: .top, spacing: 22) {
+                            ForEach(0..<moments.count, id: \.self) { m in
+                                RiteCard(rite: page[i].1, frozen: moments[m]).frame(width: 344)
+                            }
+                        }
+                    }
+                }
+                .padding(30)
+                .background(Color(white: 0.2))
+                let renderer = ImageRenderer(content: sheet)
+                renderer.scale = 2
+                let name = "60-riti-\(page.first?.0 ?? "")"
+                try? renderer.uiImage?.pngData()?.write(to: folder.appendingPathComponent(name + ".png"))
+                print("scritta", name)
+            }
+
+            func show(_ name: String, at moment: Double) {
+                state.riteFrozen = moment
+                state.rite = rites.first { $0.0 == name }?.1
+            }
+            show("caricare-135", at: 0.4)
+            await pause(0.8)
+            await shot("61-rito-sulla-macchina")
+            show("riavvolgere", at: 0.5)
+            await pause(0.6)
+            await shot("62-rito-riavvolgere")
+            state.rite = nil
+            state.openBag = .darkroom
+            await pause(1.1)
+            show("tank", at: 0.7)
+            await pause(0.6)
+            await shot("63-rito-nel-corredo")
+            state.rite = nil
+            state.openBag = nil
+            await pause(0.9)
+            state.showProvini = true
+            await pause(1.1)
+            show("busta", at: 0.8)
+            await pause(0.6)
+            await shot("64-rito-fra-i-provini")
+            state.rite = nil
+            state.showProvini = false
+            await pause(0.9)
+            state.debugNoteAnchor = "gesti"
+            await bag(.settings, "65-note-gesti")
+            // i rumori registrati: la macchina in mano ha lo scatto suo
+            try? OwnSounds.save(SoundSynth.render(.cock), state.camera.id, .shot, in: state.library.root)
+            state.refreshOwnSounds()
+            state.debugNoteAnchor = "rumori"
+            await bag(.settings, "66-note-rumori")
+            state.removeSound(.shot)
+            if Lingua.english {
+                try? Lingua.missing.sorted().joined(separator: "\n").write(to: folder.appendingPathComponent("non-tradotti.txt"), atomically: true, encoding: .utf8)
+            }
+            exit(0)
+        }
+
         // 0 · la macchina com'è sulla schermata di blocco (l'app è partita con RULLINO_LOCKED)
         if state.isLocked {
             await shot("70-blocco-macchina")

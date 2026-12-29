@@ -10,7 +10,9 @@ final class AppState: ObservableObject {
     let darkroom = Darkroom()
     let renderer: PreviewRenderer?
 
-    @Published var camera: Camera
+    @Published var camera: Camera { didSet { if camera.id != oldValue.id { refreshOwnSounds() } } }
+    /// I rumori che la macchina in mano ha di suo, registrati da chi usa l'app.
+    @Published var ownSounds: Set<SoundSlot> = []
     @Published var lens: Lens
     @Published var roll: Roll { didSet { if roll != oldValue { leaveKit() } } }
     @Published var aperture: Double { didSet { saved.aperture = aperture } }
@@ -111,6 +113,13 @@ final class AppState: ObservableObject {
     @Published var lockedPrompt: String?
     /// Il libretto d'istruzioni sopra la fotocamera: compare al primo avvio.
     @Published var showGuide = false
+    /// Il rito che si sta guardando (riavvolgere, caricare, sviluppare), e quelli in fila.
+    @Published var rite: Rite?
+    var riteQueue: [Rite] = []
+    /// Nelle prove: la figura ferma a un punto del gesto (0…1).
+    var riteFrozen: Double?
+    /// Nelle prove: i riti si fanno anche a macchina zitta.
+    var ritesForced = false
     #if DEBUG
     /// Nelle prove: immagine fissa al posto del mirino, per poter fotografare la schermata.
     @Published var debugFinder: UIImage?
@@ -296,6 +305,7 @@ final class AppState: ObservableObject {
         LabDesk.muted = Snapshots.active || ProcessInfo.processInfo.environment["RULLINO_SELFTEST"] != nil
         #endif
         Feel.shared.warmUp()
+        refreshOwnSounds()
         // sulla schermata di blocco c'è la macchina e basta: niente libretto, niente backup, niente camera oscura
         guard locked == nil else { return }
         #if DEBUG

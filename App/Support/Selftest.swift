@@ -1361,6 +1361,10 @@ enum Selftest {
         print("— campioni di resa")
         await samples(state, check: check)
 
+        // 5m · i riti: riavvolgere, caricare, sviluppare
+        print("— riti")
+        await rites(state, check: check)
+
         // 6 · l'archivio regge il riavvio, e una fotografia si può buttare
         print("— archivio")
         let again = Library()

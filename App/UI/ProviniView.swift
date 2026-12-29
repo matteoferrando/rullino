@@ -56,6 +56,7 @@ struct ProviniView: View {
         }
         .sheet(item: $sharing) { ActivityView(url: $0.url) }
         .overlay(alignment: .top) { NoticeStrip() }
+        .overlay { RiteOverlay() }
         #if DEBUG
         .onChange(of: state.debugViewerRequest) { _, _ in
             open = state.debugViewerShot.flatMap { id in state.visibleShots.first { $0.id == id } } ?? state.visibleShots.last
@@ -306,7 +307,7 @@ private struct RollSheet: View {
                      ? tr("%@ pose ancora latenti. Si sviluppano quando finisci o riavvolgi il rullino.", "\(latent.count)")
                      : tr("%@ pose ancora da sviluppare.", "\(latent.count)"))
                 if !(active && !roll.isFinished), share != nil {
-                    Button { state.developRoll(roll.id) } label: { chip("SVILUPPA", filled: true) }
+                    Button { state.developRoll(roll.id, shown: true) } label: { chip("SVILUPPA", filled: true) }
                         .buttonStyle(.plain)
                 }
             }

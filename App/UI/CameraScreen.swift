@@ -67,7 +67,7 @@ struct CameraScreen: View {
                 }
             }
             if state.latentCount > 0 {
-                Button("Sviluppa e basta") { state.developRoll(state.roll.id) }
+                Button("Sviluppa e basta") { state.developRoll(state.roll.id, shown: true) }
                 Button("Cambia lo sviluppo, prima") {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { state.openBag = .darkroom }
                 }
@@ -90,6 +90,13 @@ struct CameraScreen: View {
             }
         }
         .animation(.easeOut(duration: 0.25), value: state.showGuide)
+        // riavvolgere, caricare, sviluppare: la figura sta sopra a tutto, e gira con la macchina
+        .overlay { RiteOverlay(onCamera: true, quarter: quarter) }
+        .onChange(of: state.handsBusy) { _, busy in
+            // chiuso il corredo, la macchina torna in mano: è il momento di far vedere che cosa le si è fatto
+            guard !busy else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { state.nextRite() }
+        }
     }
 }
 

@@ -1,5 +1,11 @@
-// Disegna l'icona dell'app (1024×1024, senza trasparenza).
-// Uso: swift Tools/icon/main.swift App/Assets.xcassets/AppIcon.appiconset/icon.png
+// Disegna l'icona dell'app (1024×1024, senza trasparenza), in tre vesti:
+//   chiara  la macchina cromata (quella di sempre)
+//   scura   la stessa in vernice nera, con le scritte riempite di smalto bianco e l'ottone che affiora sul bordo
+//   tinta   la versione in grigi che iOS colora da sé
+// Uso: swift Tools/icon/main.swift USCITA.png [chiara|scura|tinta]
+//      swift Tools/icon/main.swift App/Assets.xcassets/AppIcon.appiconset/icon.png
+//      swift Tools/icon/main.swift App/Assets.xcassets/AppIcon.appiconset/icon-scura.png scura
+//      swift Tools/icon/main.swift App/Assets.xcassets/AppIcon.appiconset/icon-tinta.png tinta
 import AppKit
 import CoreGraphics
 import CoreText
@@ -8,6 +14,11 @@ import UniformTypeIdentifiers
 
 let side = 1024
 let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "icon.png"
+let dress = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "chiara"
+/// Vernice nera al posto della cromatura.
+let black = dress != "chiara"
+/// Solo grigi: la tinta la mette il telefono.
+let mono = dress == "tinta"
 let space = CGColorSpace(name: CGColorSpace.sRGB)!
 let c = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: space,
                   bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
@@ -46,15 +57,36 @@ linear([gray(1, 0.07), gray(0, 0), gray(0, 0.35)], [0, 0.4, 1], from: CGPoint(x:
 let plate: CGFloat = 250
 c.saveGState()
 c.clip(to: CGRect(x: 0, y: 0, width: 1024, height: plate))
-linear([gray(0.93), gray(0.82), gray(0.71), gray(0.56)], [0, 0.25, 0.75, 1], from: .zero, to: CGPoint(x: 0, y: plate))
+if black {
+    linear([gray(0.24), gray(0.15), gray(0.10), gray(0.06)], [0, 0.2, 0.7, 1], from: .zero, to: CGPoint(x: 0, y: plate))
+} else {
+    linear([gray(0.93), gray(0.82), gray(0.71), gray(0.56)], [0, 0.25, 0.75, 1], from: .zero, to: CGPoint(x: 0, y: plate))
+}
 var y: CGFloat = 0
 while y < plate {
-    c.setFillColor(gray(rnd() > 0.5 ? 1 : 0, 0.02 + rnd() * 0.06))
+    c.setFillColor(gray(rnd() > 0.5 ? 1 : 0, (black ? 0.008 : 0.02) + rnd() * (black ? 0.022 : 0.06)))
     c.fill(CGRect(x: 0, y: y, width: 1024, height: 1.2))
     y += 1.2
 }
+if black {
+    // un filo di luce sullo spigolo in alto, come sulla vernice lucida
+    linear([gray(1, 0.16), gray(1, 0)], [0, 1], from: .zero, to: CGPoint(x: 0, y: 26))
+}
 c.restoreGState()
-c.setFillColor(gray(0.30)); c.fill(CGRect(x: 0, y: plate, width: 1024, height: 5))
+if black {
+    // lo spigolo consumato: dove le mani passano, sotto la vernice affiora l'ottone
+    var x: CGFloat = 0
+    while x < 1024 {
+        let w = 6 + rnd() * 34
+        let worn = 0.45 + 0.55 * rnd()
+        c.setFillColor(rgb(0.80, 0.64, 0.33, worn))
+        c.fill(CGRect(x: x, y: plate - 1.5, width: w, height: 6.5))
+        x += w
+    }
+    c.setFillColor(gray(0, 0.35)); c.fill(CGRect(x: 0, y: plate + 3, width: 1024, height: 2))
+} else {
+    c.setFillColor(gray(0.30)); c.fill(CGRect(x: 0, y: plate, width: 1024, height: 5))
+}
 c.setFillColor(gray(0)); c.fill(CGRect(x: 0, y: plate + 5, width: 1024, height: 7))
 
 func text(_ s: String, font: String, size: CGFloat, color: CGColor, tracking: CGFloat = 0) -> CTLine {
@@ -76,8 +108,14 @@ func draw(_ line: CTLine, at p: CGPoint) {
 }
 
 // nome inciso sulla calotta: filo di luce sotto, smalto scuro sopra
-draw(text("RULLINO", font: "Futura-Bold", size: 104, color: gray(1, 0.8), tracking: 14), at: CGPoint(x: 92, y: 171))
-draw(text("RULLINO", font: "Futura-Bold", size: 104, color: gray(0.15), tracking: 14), at: CGPoint(x: 92, y: 167))
+if black {
+    // inciso nella vernice e riempito di smalto bianco
+    draw(text("RULLINO", font: "Futura-Bold", size: 104, color: gray(0, 0.9), tracking: 14), at: CGPoint(x: 92, y: 164))
+    draw(text("RULLINO", font: "Futura-Bold", size: 104, color: rgb(0.95, 0.93, 0.87), tracking: 14), at: CGPoint(x: 92, y: 167))
+} else {
+    draw(text("RULLINO", font: "Futura-Bold", size: 104, color: gray(1, 0.8), tracking: 14), at: CGPoint(x: 92, y: 171))
+    draw(text("RULLINO", font: "Futura-Bold", size: 104, color: gray(0.15), tracking: 14), at: CGPoint(x: 92, y: 167))
+}
 
 // finestrella del contapose
 let win = CGPoint(x: 858, y: 126)
@@ -90,7 +128,7 @@ let nb = CTLineGetBoundsWithOptions(num, .useGlyphPathBounds)
 draw(num, at: CGPoint(x: win.x - nb.midX, y: win.y + nb.height / 2))
 linear([gray(1, 0.6), gray(1, 0)], [0, 1], from: CGPoint(x: win.x - 60, y: win.y - 60), to: CGPoint(x: win.x, y: win.y))
 c.restoreGState()
-c.setStrokeColor(gray(0.55)); c.setLineWidth(5)
+c.setStrokeColor(black ? rgb(0.80, 0.64, 0.33, 0.85) : gray(0.55)); c.setLineWidth(black ? 4 : 5)
 c.strokeEllipse(in: CGRect(x: win.x - 72, y: win.y - 72, width: 144, height: 144))
 
 // obiettivo
@@ -167,7 +205,14 @@ for (r, a) in [(160.0, 0.10), (120.0, 0.08), (80.0, 0.07)] {
     c.strokeEllipse(in: disc(r))
 }
 
-let image = c.makeImage()!
+var image = c.makeImage()!
+if mono {
+    // la stessa, ridotta ai soli grigi
+    let g = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+                      space: CGColorSpace(name: CGColorSpace.genericGrayGamma2_2)!, bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+    g.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+    image = g.makeImage()!
+}
 let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: out) as CFURL, UTType.png.identifier as CFString, 1, nil)!
 CGImageDestinationAddImage(dest, image, nil)
 if !CGImageDestinationFinalize(dest) { fatalError("impossibile scrivere \(out)") }

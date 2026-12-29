@@ -95,7 +95,8 @@ extension AppState {
 
     /// Sviluppa tutte le pose ancora latenti di un rullino, con le scelte di camera oscura che ha in questo momento.
     /// Con l'attesa del laboratorio accesa, le fotografie si vedono solo all'ora del ritiro.
-    func developRoll(_ id: UUID) {
+    /// - Parameter shown: lo si è chiesto adesso, col dito: si vede la tank, o la busta del laboratorio.
+    func developRoll(_ id: UUID, shown: Bool = false) {
         guard rollProgress[id] == nil, var r = library.roll(id) else { return }
         let pending = library.latent(in: id)
         guard !pending.isEmpty else { return }
@@ -109,6 +110,7 @@ extension AppState {
         if r.developedAt == nil { r.developedAt = Date() }
         library.upsert(r)
         if r.id == roll.id { roll = r }
+        if shown, let rite = riteOfDeveloping(r) { enqueue(rite) }
         rollProgress[id] = 0
         let development = r.development
         let border = settings.border

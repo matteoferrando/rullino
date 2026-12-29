@@ -92,6 +92,8 @@ struct Settings: Codable, Equatable {
     var wideBody = true
     /// Dove c'è il tasto Controllo fotocamera, ci si girano le ghiere della macchina.
     var controlRings = true
+    /// Riavvolgere, caricare e sviluppare si vedono fare: una figura di un paio di secondi, che un tocco salta.
+    var rites = true
 
     init() {}
 
@@ -122,6 +124,7 @@ struct Settings: Codable, Equatable {
         flag(.latitude, \.latitude)
         flag(.wideBody, \.wideBody)
         flag(.controlRings, \.controlRings)
+        flag(.rites, \.rites)
         if let w = try? c.decodeIfPresent(LabWait.self, forKey: .labWait) { labWait = w }
         if let b = try? c.decodeIfPresent(BorderStyle.self, forKey: .border) { border = b }
     }

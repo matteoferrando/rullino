@@ -34,6 +34,8 @@ Il sito: [rullino.matteoferrando.com](https://rullino.matteoferrando.com).
 - **La macchina per il lungo**: girando il telefono i comandi si ridispongono attorno al mirino largo, come su una macchina tenuta coricata: calotta e accessori da una parte, carica, scatto e pellicola dall'altra. Stigmometro e pozzetto seguono la macchina, e la fotografia esce per il lungo. Dalle Note si può lasciare tutto fermo.
 - **Il Controllo fotocamera**: sugli iPhone che hanno il tasto (da iOS 18), sfiorandolo si girano le ghiere della macchina — diaframma, tempi, correzione, focale, distanza — le stesse che stanno sotto il mirino, e la macchina a schermo le segue. Premuto a fondo scatta. Si spegne dalle Note.
 - **La meccanica**: leva di carica, rotella, châssis per le lastre, contapose, rumori di otturatore e motore, vibrazioni. Le macchine col motore avanzano da sole, le usa e getta hanno la loro pellicola e 27 pose.
+- **I gesti della pellicola**: cambiando rullino si vede la pellicola tornare nel caricatore (o il rullo 120 finire di avvolgersi, con la sua fascetta) e quella nuova entrare in macchina: la coda nel rocchetto, il dorso che si chiude, i due scatti a vuoto. Cartucce, pacchi di istantanee e châssis hanno ciascuno il suo gesto. Chiedendo lo sviluppo si vede la tank, bagno dopo bagno, oppure la busta del laboratorio col suo numero. Sono figure da libretto d'istruzioni, durano un paio di secondi e un tocco le salta; dalle Note si spengono, e con «Riduci movimento» non compaiono.
+- **I rumori della tua macchina**: se hai la macchina vera, puoi registrarne lo scatto e la carica e darli all'app (un file audio qualunque, per esempio un memo vocale). L'app ne tiene il rumore, lo ripulisce dai silenzi e lo fa suonare al posto di quello ricostruito, per quella macchina soltanto. La registrazione resta sul telefono.
 - **I provini**: ogni rullino resta in archivio come foglio di provini a contatto, che si può condividere come immagine. Con la matita rossa si cerchiano le pose buone e si lascia un appunto; il taglio deciso in ristampa compare segnato sul provino, e si possono guardare le sole pose segnate. Nel visore la stampa è appoggiata su un piano con l'etichetta dei dati di scatto, le diapositive stanno nel telaietto sul piano luminoso, e tenendo il dito fermo compare il lentino. Ogni fotografia si può mandare da sola, con la scheda dei dati (anche in piedi, o col bordo della pellicola), nel telaietto se è una diapositiva, in dittico con la vicina se è mezzo formato.
 - **La copia su iCloud**: fotografie, negativi e archivio vengono copiati nella cartella dell'app sul tuo iCloud Drive. La copia nella libreria Foto resta spenta finché non la accendi.
 - **I nomi**: quelli veri, oppure «nomi descrittivi» senza marche (Reflex 1982 B, Negativo colore 400 A), oppure quelli che dai tu tenendo premuto su una scheda.
@@ -52,6 +54,8 @@ App nativa: SwiftUI per l'interfaccia, AVFoundation per la ripresa, Metal per il
 | `App/Core/Catalog` | Tipi del catalogo, lettura e controllo di coerenza |
 | `App/Core/Resources` | Tutto il catalogo in JSON: macchine, ottiche, innesti, pellicole, filtri, rivelatori |
 | `App/Core/Sound` | I rumori della meccanica, sintetizzati |
+| `App/Model/Rumori.swift` | I rumori registrati da chi usa l'app: lettura, pulizia, uno per macchina |
+| `App/Model/Riti.swift`, `App/UI/RitiView.swift` | Riavvolgere, caricare, sviluppare: quali gesti si vedono, e le figure che li disegnano |
 | `App/Camera` | Fotocamera del telefono e mirino |
 | `App/Model` | Stato dell'app, archivio dei rullini e dei negativi, camera oscura, corredi, copia su iCloud |
 | `App/Model/TavolaDiProva.swift`, `App/Model/Campioni.swift` | La tavola di prova disegnata e i campioni di resa che il motore ne stampa per il catalogo |
@@ -64,6 +68,7 @@ App nativa: SwiftUI per l'interfaccia, AVFoundation per la ripresa, Metal per il
 | `Estensioni/Comandi` | Il comando per schermata di blocco, Centro di Controllo e tasto Azione |
 | `Estensioni/Comune` | Il comando condiviso fra app ed estensioni |
 | `Tools/render` | Lo stesso motore da riga di comando, per provare una resa su un file |
+| `Tools/icon` | Il programma che disegna l'icona, nelle sue tre vesti: cromata, in vernice nera per l'aspetto scuro, in grigi per quello colorato |
 
 ## Compilare
 
@@ -89,7 +94,7 @@ La copia su iCloud chiede il contenitore `iCloud.app.rullino.pellicola`: compila
 
 ## Quello che non è
 
-Le rese sono ricostruzioni tarate a mano, non misure di laboratorio; i tempi di sviluppo sono indicativi. Lo sfocato dello sfondo è ricostruito: dalle distanze misurate dove c'è il LiDAR (che oltre i cinque metri circa non arriva), riconoscendo il soggetto altrove, e ogni tanto sbaglia un bordo. Il mosso c'è solo dal secondo in su e in posa B. Il flash è sempre quello del telefono, anche quando sulla macchina figura un lampeggiatore a slitta, e solo sulle macchine che avevano un flash o un contatto per montarne uno. Sulla schermata di blocco c'è soltanto la macchina: corredo, provini e cambio del rullino restano nell'app. Sfocato misurato e schermata di blocco sono provati con dati finti sul Mac, non ancora su un telefono. Il «negativo» è la posa com'è uscita dall'ottica, prima dello sviluppo: non un file grezzo del sensore. Anche i rumori sono ricostruiti, non registrati dalle macchine vere. I campioni del catalogo sono una tavola disegnata passata dal motore: servono a confrontare una resa con l'altra, non a prevedere una fotografia.
+Le rese sono ricostruzioni tarate a mano, non misure di laboratorio; i tempi di sviluppo sono indicativi. Lo sfocato dello sfondo è ricostruito: dalle distanze misurate dove c'è il LiDAR (che oltre i cinque metri circa non arriva), riconoscendo il soggetto altrove, e ogni tanto sbaglia un bordo. Il mosso c'è solo dal secondo in su e in posa B. Il flash è sempre quello del telefono, anche quando sulla macchina figura un lampeggiatore a slitta, e solo sulle macchine che avevano un flash o un contatto per montarne uno. Sulla schermata di blocco c'è soltanto la macchina: corredo, provini e cambio del rullino restano nell'app. Sfocato misurato e schermata di blocco sono provati con dati finti sul Mac, non ancora su un telefono. Il «negativo» è la posa com'è uscita dall'ottica, prima dello sviluppo: non un file grezzo del sensore. Anche i rumori sono ricostruiti, non registrati dalle macchine vere, a meno che non ci metta i suoi chi la macchina ce l'ha. I campioni del catalogo sono una tavola disegnata passata dal motore: servono a confrontare una resa con l'altra, non a prevedere una fotografia.
 
 ## Marchi e immagini
 
