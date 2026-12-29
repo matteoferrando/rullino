@@ -50,8 +50,8 @@ struct GuideOverlay: View {
                 let top = (frames[.camera]?.maxY ?? geo.size.height * 0.12) + 10
                 let bottom = (frames[.lens]?.minY ?? geo.size.height * 0.75) - 10
                 let room = max(200, bottom - top)
-                let row = min(23, max(15, (room - 118) / CGFloat(GuideSpot.allCases.count)))
-                let height = 118 + row * CGFloat(GuideSpot.allCases.count)
+                let row = min(23, max(15, (room - 140) / CGFloat(GuideSpot.allCases.count)))
+                let height = 140 + row * CGFloat(GuideSpot.allCases.count)
                 let fit = min(1, room / height)
                 booklet(width: min(308, geo.size.width - 36), row: row)
                     .scaleEffect(fit)
@@ -122,6 +122,14 @@ struct GuideOverlay: View {
                 }
                 .frame(height: row)
             }
+            Text("Interruttori e preferenze: nel corredo, sotto «Note».")
+                .font(.typed(11.5))
+                .foregroundStyle(Ink.print.opacity(0.75))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 18)
+                .padding(.top, 5)
             Text("TOCCA PER COMINCIARE")
                 .font(.futura(11, bold: true))
                 .tracking(2)
@@ -129,7 +137,7 @@ struct GuideOverlay: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 30)
                 .background(Ink.print)
-                .padding(.top, 10)
+                .padding(.top, 9)
         }
         .padding(.horizontal, 16)
         .padding(.top, 14)

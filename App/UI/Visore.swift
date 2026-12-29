@@ -22,6 +22,9 @@ struct PhotoViewer: View {
         _current = State(initialValue: start.id)
     }
 
+    /// Il lentino non ha un tasto: lo si dice le prime volte che si apre il visore.
+    static var loupeHint: String { tr("Tieni premuto sulla fotografia per il lentino; due tocchi la ingrandiscono.") }
+
     /// Una diapositiva si guarda nel telaietto, sul piano luminoso: purché sia rimasta com'è uscita dal suo bagno.
     /// Con un margine, ritagliata o sviluppata in un altro bagno è una stampa come le altre.
     static func onLightTable(_ shot: Shot, state: AppState) -> Bool {
@@ -102,6 +105,18 @@ struct PhotoViewer: View {
             writing = false
         }
         .onChange(of: shots.count) { _, n in if n == 0 { dismiss() } }
+        .onAppear {
+            // i gesti che non si vedono si dicono, le prime volte
+            if Hint.due("visore.lentino", times: 2) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    withAnimation { state.notice = Self.loupeHint }
+                }
+            }
+        }
+        .onDisappear {
+            // chiuso il visore, il suggerimento non ha più niente da dire
+            if state.notice == Self.loupeHint { state.notice = nil }
+        }
         .fullScreenCover(item: $reprinting) { ReprintBench(shot: $0, state: state).environmentObject(state) }
         .sheet(item: $sharing) { ActivityView(url: $0.url) }
         #if DEBUG

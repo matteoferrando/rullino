@@ -148,7 +148,7 @@ struct SampleSheet: View {
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { comparing.toggle() }
 
-                    Text("La tavola è disegnata, ed è sempre la stessa: così una resa si confronta con l'altra. Il campione passa dallo stesso sviluppo delle tue fotografie; i particolari sono ingranditi come su una stampa grande, per vedere la grana.")
+                    Text("La tavola è disegnata ed è sempre la stessa: così una resa si confronta con l'altra. I particolari sono ingranditi, per vedere la grana.")
                         .font(.typed(12)).foregroundStyle(Ink.printSoft).lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 30)

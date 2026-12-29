@@ -533,9 +533,9 @@ struct ReprintBench: View {
         text("Sotto l'ingranditore si tiene in ombra una zona per schiarirla, o le si dà altra luce per scurirla. Passa il dito sul provino: ogni passata vale un terzo di stop.")
 
         bar("Attrezzo", toolNote)
-        words([(bench.tool == .dodge, "MASCHERA", { bench.tool = .dodge }),
-               (bench.tool == .burn, "BRUCIA", { bench.tool = .burn }),
-               (bench.tool == .erase, "TOGLI", { bench.tool = .erase })])
+        words([(bench.tool == .dodge, "SCHIARISCI", { bench.tool = .dodge }),
+               (bench.tool == .burn, "SCURISCI", { bench.tool = .burn }),
+               (bench.tool == .erase, "GOMMA", { bench.tool = .erase })])
             .padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 14)
 
         bar("Misura", "")
@@ -563,8 +563,8 @@ struct ReprintBench: View {
 
     private var toolNote: String {
         switch bench.tool {
-        case .dodge: return "tiene in ombra: schiarisce"
-        case .burn: return "dà altra luce: scurisce"
+        case .dodge: return "la mascheratura: tiene in ombra"
+        case .burn: return "la bruciatura: dà altra luce"
         case .erase: return "riporta com'era"
         }
     }

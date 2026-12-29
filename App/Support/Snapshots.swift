@@ -677,7 +677,9 @@ enum Snapshots {
             let cat = state.catalog
             state.settings.manualFocus = true
             state.debugNoteAnchor = "unavolta"
+            state.debugNoteOpen = "Fuoco a mano"
             await bag(.settings, "90-fuoco-note")
+            state.debugNoteOpen = nil
             state.debugNoteAnchor = "latitudine"
             await bag(.settings, "90-latitudine-note")
             state.debugNoteAnchor = nil
@@ -891,6 +893,11 @@ enum Snapshots {
             state.debugViewerRequest += 1
             await pause(2.2)
             await shot("17-visore")
+            state.notice = PhotoViewer.loupeHint
+            await pause(0.6)
+            await shot("17a-visore-suggerimento")
+            state.notice = nil
+            await pause(0.4)
             state.debugLoupe = true
             await pause(0.7)
             await shot("17b-lentino")

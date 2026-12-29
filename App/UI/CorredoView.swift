@@ -162,8 +162,10 @@ private struct Tick: View {
                 }
             }
         }
-        .frame(width: 15, height: 15)
+        .frame(width: Self.side, height: Self.side)
     }
+
+    static let side: CGFloat = 15
 }
 
 private func matches(_ query: String, _ fields: String...) -> Bool {
@@ -1065,49 +1067,58 @@ private struct SettingsPage: View {
     @State private var report: SharedFile?
     @State private var pickingSound = false
     @State private var soundSlot = SoundSlot.shot
+    /// Le spiegazioni lunghe stanno piegate sotto il loro interruttore: si aprono a richiesta.
+    @State private var unfolded = Set<String>()
 
     var body: some View {
       ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                SectionBar(title: "Mirino")
-                toggle("Anteprima della pellicola", "Nel mirino vedi già colori, grana e contrasto del rullino. Spenta, guardi attraverso l'ottica e basta: il risultato lo scopri dopo.",
-                       \.filmPreview)
+                index(proxy)
+                SectionBar(title: "Mirino").id("mirino")
+                toggle("Anteprima della pellicola", "Nel mirino vedi già colori e grana del rullino. Spenta, il risultato lo scopri dopo.", \.filmPreview)
                 toggle("Mirino specchiato", "Pozzetti e vetri smerigliati mostrano l'immagine ribaltata, come dal vero.", \.mirrorFinder)
-                toggle("Macchina in orizzontale", "Quando giri il telefono i comandi si ridispongono attorno al mirino largo, come su una macchina tenuta per il lungo. Spento, restano fermi e gira soltanto la fotografia.", \.wideBody)
+                toggle("Macchina in orizzontale", "Girando il telefono, i comandi si dispongono attorno al mirino largo. Spento, gira soltanto la fotografia.", \.wideBody)
 
                 SectionBar(title: "Come una volta", note: "per chi vuole fare tutto a mano").id("unavolta")
-                toggle("Fuoco a mano", "Sulle macchine senza autofocus compare la ghiera delle distanze, e il fuoco lo metti tu. Nelle reflex guardi lo stigmometro al centro del mirino: quando le due metà dell'immagine combaciano, sei a fuoco. Nelle macchine a telemetro fai coincidere le due immagini nel riquadro; su pozzetti e banchi ottici guardi quando il vetro smerigliato è nitido. Nelle macchine a stima scegli la distanza a occhio, e in quelle a fuoco fisso i soggetti troppo vicini vengono morbidi. Se sbagli, la fotografia viene sfocata. Le distanze sulla ghiera sono indicative: le misura l'autofocus del telefono.", \.manualFocus)
-                toggle("Tempi veri", "Il telefono espone davvero per il tempo che hai scelto: a 1/15 chi si muove viene mosso, a 1/1000 resta fermo. La luce la pareggia la sensibilità del sensore; se il tempo è troppo lungo o troppo breve per la luce che c'è, il telefono si ferma al più vicino che regge. Vale sotto il secondo e senza flash: dal secondo in su il mosso c'è già. Lo scatto parte un attimo dopo.", \.trueShutter)
+                toggle("Fuoco a mano", "Sulle macchine senza autofocus il fuoco lo metti tu, con la ghiera delle distanze. Se sbagli, la fotografia viene sfocata.",
+                       more: "Nelle reflex guardi lo stigmometro al centro del mirino: quando le due metà dell'immagine combaciano, sei a fuoco. Nelle macchine a telemetro fai coincidere le due immagini nel riquadro; su pozzetti e banchi ottici guardi quando il vetro smerigliato è nitido. Nelle macchine a stima scegli la distanza a occhio, e in quelle a fuoco fisso i soggetti troppo vicini vengono morbidi. Le distanze sulla ghiera sono indicative: le misura l'autofocus del telefono.", \.manualFocus)
+                toggle("Tempi veri", "Il telefono espone davvero per il tempo che scegli: a 1/15 chi si muove viene mosso, a 1/1000 resta fermo.",
+                       more: "La luce la pareggia la sensibilità del sensore; se il tempo è troppo lungo o troppo breve per la luce che c'è, il telefono si ferma al più vicino che regge. Vale sotto il secondo e senza flash: dal secondo in su il mosso c'è già. Lo scatto parte un attimo dopo.", \.trueShutter)
 
                 SectionBar(title: "Meccanica").id("meccanica")
                 if state.phone.controlsSupported {
-                    toggle("Ghiere sul Controllo fotocamera", "Il tasto Controllo fotocamera dell'iPhone gira le ghiere della macchina: sfioralo per aprire una ghiera, sfioralo due volte per sceglierne un'altra, scorri col dito per girarla. Sono le stesse che vedi sotto il mirino: diaframma, tempi, correzione, focale, distanza. Premuto a fondo scatta, come sempre.", \.controlRings)
+                    toggle("Ghiere sul Controllo fotocamera", "Il tasto Controllo fotocamera dell'iPhone gira le ghiere della macchina. Premuto a fondo scatta, come sempre.",
+                           more: "Sfioralo per aprire una ghiera, sfioralo due volte per sceglierne un'altra, scorri col dito per girarla. Sono le stesse che vedi sotto il mirino: diaframma, tempi, correzione, focale, distanza.", \.controlRings)
                 }
-                toggle("Leva di carica", "Sulle fotocamere senza motore la pellicola va fatta avanzare a mano dopo ogni scatto: trascina la leva, oppure toccala e basta.", \.manualWind)
-                toggle("Automatismi su ogni macchina", "Programma, priorità dei tempi e di diaframma anche sulle fotocamere nate solo manuali. Spento, ogni macchina ha soltanto i modi che aveva davvero.", \.allModes)
-                toggle("Sfocato dell'ottica", "Lo sfondo si sfoca quanto lo sfocherebbe quell'ottica a quel diaframma su quel formato: molto con un luminoso tutto aperto, niente a f/11. Il telefono deve riconoscere il soggetto, e non sempre ci azzecca.", \.lensBlur)
+                toggle("Leva di carica", "Sulle macchine senza motore la pellicola si fa avanzare a mano dopo ogni scatto: trascina la leva, o toccala.", \.manualWind)
+                toggle("Automatismi su ogni macchina", "Programma e priorità anche sulle macchine nate solo manuali. Spento, ognuna ha i modi che aveva davvero.", \.allModes)
+                toggle("Sfocato dell'ottica", "Lo sfondo si sfoca come con quell'ottica a quel diaframma: molto a tutta apertura, niente a f/11.",
+                       more: "Conta anche il formato: più è grande, più sfoca. Il telefono deve riconoscere il soggetto, e non sempre ci azzecca.", \.lensBlur)
                 if state.phone.canMeasureDepth, state.settings.lensBlur {
-                    toggle("Distanze misurate", "Questo iPhone ha il LiDAR, che misura le distanze: lo sfocato cresce con la distanza dal piano a fuoco, davanti e dietro, come in un'ottica vera. Il fuoco sta sul soggetto, oppure dove tocchi il mirino. Oltre i cinque metri circa il LiDAR non arriva più. Spento, si torna al solo riconoscimento del soggetto.", \.measuredBlur)
+                    toggle("Distanze misurate", "Il LiDAR di questo iPhone misura le distanze: lo sfocato cresce davanti e dietro il piano a fuoco, come dal vero.",
+                           more: "Il fuoco sta sul soggetto, oppure dove tocchi il mirino. Oltre i cinque metri circa il LiDAR non arriva più. Spento, si torna al solo riconoscimento del soggetto.", \.measuredBlur)
                 }
-                toggle("Latitudine di posa", "La pellicola riceve anche la luce che il telefono di solito schiaccia sotto il bianco: sottoesponendo tornano le nuvole e i riflessi, e un negativo sovraesposto regge come reggeva davvero. Se uno scatto non porta con sé quella luce, si sviluppa come sempre. I negativi occupano un po' di più.", \.latitude)
+                toggle("Latitudine di posa", "Sottoesponendo tornano le nuvole e i riflessi; un negativo sovraesposto regge come reggeva davvero.",
+                       more: "La pellicola riceve anche la luce che il telefono di solito schiaccia sotto il bianco. Se uno scatto non porta con sé quella luce, si sviluppa come sempre. I negativi occupano un po' di più.", \.latitude)
                     .id("latitudine")
                 toggle("Infiltrazioni di luce", "Le fotocamere dalla tenuta incerta ogni tanto bruciano un bordo del fotogramma.", \.lightLeaks)
-                toggle("Rumori della meccanica", "Otturatore, specchio, leva di carica, motore e ghiere si fanno sentire, ogni macchina con la sua voce. Con l'iPhone in silenzioso tacciono.", \.sounds)
+                toggle("Rumori della meccanica", "Otturatore, specchio, leva e ghiere si fanno sentire, ogni macchina con la sua voce. In silenzioso tacciono.", \.sounds)
                     .id("rumori")
                 if state.settings.sounds { ownSounds }
                 toggle("Vibrazioni", "Un colpetto sotto le dita a ogni scatto e a ogni tacca delle ghiere.", \.haptics)
-                toggle("I gesti della pellicola", "Cambiando rullino si vede la pellicola tornare nel caricatore e quella nuova entrare in macchina; sviluppando, la tank o la busta del laboratorio. Un paio di secondi, e un tocco li salta. Con «Riduci movimento» acceso non compaiono.", \.rites)
+                toggle("I gesti della pellicola", "Cambiando rullino e sviluppando si vedono i gesti di una volta: riavvolgere, caricare, la tank. Un tocco li salta.",
+                       more: "Durano un paio di secondi. Con «Riduci movimento» acceso nelle impostazioni del telefono non compaiono.", \.rites)
                     .id("gesti")
 
                 SectionBar(title: "Sviluppo").id("sviluppo")
-                toggle("Sviluppa solo a rullino finito", "Le pose restano latenti sulla pellicola e si sviluppano tutte insieme alla fine, col bagno che scegli allora. Spento, ogni fotografia è pronta appena scattata.", \.developWhenFinished)
+                toggle("Sviluppa solo a rullino finito", "Le pose si sviluppano tutte insieme a fine rullino, col bagno che scegli allora. Spento, ogni fotografia è pronta subito.", \.developWhenFinished)
                 toggle("Attesa del laboratorio", "Il rullino finito va al laboratorio e le fotografie tornano dopo un po', con un avviso. Spento, le hai subito.", \.lab)
                 if state.settings.lab { labWait }
-                toggle("Conserva i negativi", "Ogni posa resta in archivio com'è uscita dall'ottica: così una fotografia si può ristampare con un'altra carta, un altro viraggio, più chiara o più scura.", \.keepNegatives)
+                toggle("Conserva i negativi", "Ogni posa resta in archivio com'è uscita dall'ottica: così la puoi ristampare più chiara, più scura, su un'altra carta.", \.keepNegatives)
                 negatives
 
-                SectionBar(title: "Stampa")
+                SectionBar(title: "Stampa").id("stampa")
                 toggle("Datario", "Stampa la data in cifre arancioni sulle fotocamere che hanno il dorso datario.", \.dateStamp)
                 ForEach(BorderStyle.allCases) { b in
                     Button { state.settings.border = b } label: {
@@ -1128,19 +1139,19 @@ private struct SettingsPage: View {
                 }
 
                 if LockScreen.available {
-                    SectionBar(title: "Schermata di blocco").id("blocco")
-                    Text("La macchina si apre anche a telefono bloccato. Tieni premuto sulla schermata di blocco, tocca Personalizza e metti «Rullino» al posto di uno dei due comandi in basso. Lo stesso comando si può aggiungere al Centro di Controllo e al tasto Azione, e Rullino si può scegliere nelle impostazioni del Controllo fotocamera. Lì trovi la macchina col corredo che hai lasciato qui: si inquadra, si regola e si scatta. Le pose restano latenti e si sviluppano quando riapri Rullino.")
-                        .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(3)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(18)
+                    SectionBar(title: "Fuori dall'app").id("blocco")
+                    outside("La macchina a telefono bloccato", "Tieni premuto sulla schermata di blocco, tocca Personalizza e metti «Rullino» al posto di uno dei due comandi in basso. Le pose scattate da lì si sviluppano quando riapri l'app.")
+                    outside("Altri modi di aprirla", "Lo stesso comando c'è per il Centro di Controllo e per il tasto Azione; Rullino si può scegliere anche nelle impostazioni del Controllo fotocamera.")
+                    outside("Il contapose sulla Home", "Tieni premuto sulla Home, tocca Modifica e poi Aggiungi widget: cerca Rullino. Lo stesso widget c'è per la schermata di blocco.")
+                    outside("Il tagliando del laboratorio", "Se l'attesa del laboratorio è di dieci minuti o di un'ora, finché il rullino è via il tagliando con l'ora del ritiro resta sulla schermata di blocco.")
                 }
 
                 SectionBar(title: "Archivio").id("archivio")
-                toggle("Copia su iCloud", "Fotografie, negativi e archivio vengono copiati nella cartella dell'app sul tuo iCloud Drive. È una copia in più: dal telefono non toglie niente, e resta soltanto tua.", \.cloudBackup)
+                toggle("Copia su iCloud", "Fotografie e negativi vengono copiati nella cartella dell'app su iCloud Drive. È una copia in più: dal telefono non toglie niente.", \.cloudBackup)
                 cloud
                 toggle("Copia in Foto", "Ogni fotografia sviluppata finisce anche nella libreria del telefono.", \.saveToPhotos)
 
-                SectionBar(title: "Nomi")
+                SectionBar(title: "Nomi").id("nomi")
                 if Names.forced {
                     Text("In questa versione il corredo è descritto per quello che è: tipo di macchina, anno, focale, sensibilità. Tieni premuto su una scheda per darle il nome che vuoi, oppure importa un file di nomi.")
                         .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(3)
@@ -1162,7 +1173,7 @@ private struct SettingsPage: View {
 
                 SectionBar(title: "Diagnostica").id("diagnostica")
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Se qualcosa non torna, un'ottica che non inquadra come dovrebbe o uno scatto rifiutato, qui si prepara un rapporto: modello del telefono, corredo montato, numeri della fotocamera e ultimi fatti dell'app. Niente fotografie, niente posizioni, niente nomi. Resta sul telefono: lo leggi e decidi tu se mandarlo, e a chi.")
+                    Text("Se qualcosa non torna, qui si prepara un rapporto: telefono, corredo montato, numeri della fotocamera, ultimi fatti dell'app. Niente fotografie, posizioni o nomi. Resta sul telefono: decidi tu se mandarlo, e a chi.")
                         .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(3)
                         .fixedSize(horizontal: false, vertical: true)
                     Button {
@@ -1175,7 +1186,7 @@ private struct SettingsPage: View {
                 .padding(18)
 
                 SectionBar(title: "Onestà")
-                Text("Rullino imita la resa di pellicole, ottiche e bagni con modelli messi a punto a occhio, non con misure di laboratorio: è un omaggio, non una perizia. Lo sfocato è ricostruito: dalle distanze misurate sugli iPhone col LiDAR, riconoscendo il soggetto sugli altri. Il mosso c'è soltanto dal secondo in su e in posa B. Anche i rumori sono ricostruiti, non registrati dalle macchine vere: se hai la macchina, puoi metterci i suoi.")
+                Text("Rullino imita la resa di pellicole, ottiche e bagni con modelli messi a punto a occhio, non con misure di laboratorio: è un omaggio, non una perizia. Lo sfocato è ricostruito, e così i rumori: se hai la macchina vera, puoi metterci i suoi.")
                     .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(3)
                     .padding(18)
 
@@ -1194,7 +1205,10 @@ private struct SettingsPage: View {
             }
         }
         #if DEBUG
-        .onAppear { if let a = state.debugNoteAnchor { proxy.scrollTo(a, anchor: .top) } }
+        .onAppear {
+            if let open = state.debugNoteOpen { unfolded.insert(open) }
+            if let a = state.debugNoteAnchor { proxy.scrollTo(a, anchor: .top) }
+        }
         #endif
       }
         .confirmationDialog("Buttare i negativi già stampati?", isPresented: $confirmDiscard, titleVisibility: .visible) {
@@ -1253,7 +1267,7 @@ private struct SettingsPage: View {
     /// I rumori della macchina vera, per chi ce l'ha e l'ha registrata.
     private var ownSounds: some View {
         VStack(alignment: .leading, spacing: 11) {
-            Text(tr("Hai la %@ vera? Registrane lo scatto e la carica: qui suonerà con la sua voce. Va bene qualunque file audio, per esempio un memo vocale salvato in File; l'app ne tiene il rumore, fino a quattro secondi. Resta sul telefono.", Names.camera(state.camera)))
+            Text(tr("Hai la %@ vera? Importa una registrazione del suo scatto e della sua carica, per esempio un memo vocale salvato in File: qui suonerà con la sua voce. Resta sul telefono.", Names.camera(state.camera)))
                 .font(.typed(12)).foregroundStyle(Ink.printSoft).lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(SoundSlot.allCases) { slot in
@@ -1341,9 +1355,54 @@ private struct SettingsPage: View {
         }
     }
 
-    private func toggle(_ title: String, _ detail: String, _ key: WritableKeyPath<Settings, Bool>) -> some View {
+    /// L'indice in cima alle Note: una fila di linguette che porta alla sezione.
+    private func index(_ proxy: ScrollViewProxy) -> some View {
+        var entries: [(String, String)] = [("mirino", "Mirino"), ("unavolta", "Come una volta"), ("meccanica", "Meccanica"),
+                                           ("sviluppo", "Sviluppo"), ("stampa", "Stampa")]
+        if LockScreen.available { entries.append(("blocco", "Fuori dall'app")) }
+        entries += [("archivio", "Archivio"), ("nomi", "Nomi"), ("diagnostica", "Diagnostica")]
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 7) {
+                ForEach(entries, id: \.0) { entry in
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(entry.0, anchor: .top) }
+                    } label: {
+                        // scritta come sulla fascia della sezione, così in inglese dicono la stessa parola
+                        Text(entry.1.uppercased())
+                            .font(.futura(10, bold: true)).tracking(1.2).foregroundStyle(Ink.print)
+                            .padding(.horizontal, 10).frame(height: 30)
+                            .overlay(Rectangle().strokeBorder(Ink.print.opacity(0.55), lineWidth: 0.9))
+                            .frame(height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Porta a questa sezione")
+                }
+            }
+            .padding(.horizontal, 18)
+        }
+        .padding(.vertical, 3)
+    }
+
+    /// Una cosa che si fa fuori dall'app: che cos'è, e come ci si arriva.
+    private func outside(_ title: String, _ steps: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.futura(14, bold: true)).foregroundStyle(Ink.print)
+                Text(steps).font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 18).padding(.vertical, 10)
+            .accessibilityElement(children: .combine)
+            Hairline()
+        }
+    }
+
+    private func toggle(_ title: String, _ detail: String, more: String? = nil, _ key: WritableKeyPath<Settings, Bool>) -> some View {
         let on = state.settings[keyPath: key]
-        return VStack(spacing: 0) {
+        let open = unfolded.contains(title)
+        return VStack(alignment: .leading, spacing: 0) {
             Button { state.settings[keyPath: key].toggle() } label: {
                 HStack(alignment: .top, spacing: 11) {
                     Tick(on: on).padding(.top, 3)
@@ -1354,14 +1413,44 @@ private struct SettingsPage: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 18).padding(.vertical, 10)
+                .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, more == nil ? 10 : 2)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(on ? .isSelected : [])
+            if let more {
+                // la spiegazione lunga non accende e non spegne niente: si apre e si richiude
+                Button {
+                    withAnimation(.easeOut(duration: 0.18)) {
+                        if open { unfolded.remove(title) } else { unfolded.insert(title) }
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(open ? "CHIUDI LA SPIEGAZIONE" : "COME FUNZIONA")
+                            .font(.futura(9.5, bold: true)).tracking(1.3)
+                        Triangle().frame(width: 7, height: 5).rotationEffect(.degrees(open ? 0 : 180))
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(Ink.printSoft)
+                    .padding(.leading, Self.textInset).padding(.trailing, 18)
+                    .frame(height: 36)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(open ? tr("Chiudi la spiegazione di %@", Lingua.translate(title)) : tr("Come funziona %@", Lingua.translate(title)))
+                if open {
+                    Text(more).font(.typed(12.5)).foregroundStyle(Ink.print.opacity(0.82)).lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.leading, Self.textInset).padding(.trailing, 18).padding(.bottom, 12)
+                        .transition(.opacity)
+                }
+            }
             Hairline()
         }
     }
+
+    /// Dove comincia il testo di un interruttore: dopo il margine, la casella e il suo spazio.
+    private static let textInset: CGFloat = 18 + Tick.side + 11
 }
 
 /// Lo stato della copia su iCloud, e il ripristino.

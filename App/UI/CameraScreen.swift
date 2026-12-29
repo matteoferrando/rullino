@@ -60,15 +60,15 @@ struct CameraScreen: View {
                 // un'usa e getta non si ricarica: se ne prende un'altra
                 Button("Prendine un'altra uguale") { state.load(film: state.film) }
             } else {
-                Button(tr("Carica un'altra %@", Names.filmName(state.film))) { state.load(film: state.film) }
+                Button(state.latentCount > 0 ? "Sviluppa e caricane un'altra uguale" : "Caricane un'altra uguale") { state.load(film: state.film) }
                 Button("Scegli un'altra pellicola") {
                     // il foglio si apre quando il riquadro ha finito di chiudersi
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { state.openBag = .film }
                 }
             }
             if state.latentCount > 0 {
-                Button("Sviluppa e basta") { state.developRoll(state.roll.id, shown: true) }
-                Button("Cambia lo sviluppo, prima") {
+                Button("Sviluppa soltanto") { state.developRoll(state.roll.id, shown: true) }
+                Button("Scegli prima lo sviluppo") {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { state.openBag = .darkroom }
                 }
             }
@@ -291,6 +291,11 @@ struct NoticeStrip: View {
     /// A macchina coricata lo spazio è largo: l'avviso non si allunga da un capo all'altro.
     var maxWidth: CGFloat? = nil
 
+    /// Quanto resta in vista: il tempo di leggerlo, non meno di tre secondi e non più di nove.
+    static func seconds(for text: String) -> Double {
+        min(9, max(3.2, Double(Lingua.translate(text).count) * 0.058))
+    }
+
     var body: some View {
         Group {
             if let text = state.notice {
@@ -308,7 +313,7 @@ struct NoticeStrip: View {
                     .padding(.top, top)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .task(id: text) {
-                        try? await Task.sleep(nanoseconds: 3_200_000_000)
+                        try? await Task.sleep(nanoseconds: UInt64(Self.seconds(for: text) * 1_000_000_000))
                         withAnimation { state.notice = nil }
                     }
                     .onTapGesture { withAnimation { state.notice = nil } }
@@ -735,9 +740,15 @@ struct LensBarrel: View {
             .guideSpot(.lens)
             .accessibilityLabel(state.camera.hasInterchangeableLenses ? tr("Ottica: %@. Cambia", Names.lens(state.lens)) : tr("Ottica fissa: %@", Names.lens(state.lens)))
 
-            Din("≈\(equiv)", size: 14, color: finish.warning, tracking: 0.4)
-                .frame(width: 38, alignment: .trailing)
-                .accessibilityLabel("Equivalente a \(equiv) millimetri sul 35mm")
+            // sul 35mm la focale è già quella: l'equivalente si scrive solo sugli altri formati
+            if abs(Double(equiv) - state.lens.focal) >= 1.5 {
+                Din("≈\(equiv)MM", size: 13, color: finish.warning, tracking: 0.4)
+                    .fixedSize()
+                    .frame(minWidth: 38, alignment: .trailing)
+                    .accessibilityLabel(tr("Equivalente a %@ millimetri sul 35mm", "\(equiv)"))
+            } else {
+                Color.clear.frame(width: 38, height: 1).accessibilityHidden(true)
+            }
         }
         .padding(.horizontal, 12)
         .frame(height: 38)

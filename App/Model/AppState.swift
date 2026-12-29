@@ -137,6 +137,8 @@ final class AppState: ObservableObject {
     @Published var debugLoupe = false
     @Published var debugKitsRequest = 0
     var debugNoteAnchor: String?
+    /// Nelle prove: l'interruttore delle Note con la spiegazione già aperta.
+    var debugNoteOpen: String?
     #endif
     /// L'ottica è più grandangolare di quanto il telefono riesca a inquadrare.
     @Published var fovLimited = false

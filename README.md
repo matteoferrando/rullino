@@ -40,6 +40,7 @@ Il sito: [rullino.matteoferrando.com](https://rullino.matteoferrando.com).
 - **I provini**: ogni rullino resta in archivio come foglio di provini a contatto, che si può condividere come immagine. Con la matita rossa si cerchiano le pose buone e si lascia un appunto; il taglio deciso in ristampa compare segnato sul provino, e si possono guardare le sole pose segnate. Nel visore la stampa è appoggiata su un piano con l'etichetta dei dati di scatto, le diapositive stanno nel telaietto sul piano luminoso, e tenendo il dito fermo compare il lentino. Ogni fotografia si può mandare da sola, con la scheda dei dati (anche in piedi, o col bordo della pellicola), nel telaietto se è una diapositiva, in dittico con la vicina se è mezzo formato.
 - **La copia su iCloud**: fotografie, negativi e archivio vengono copiati nella cartella dell'app sul tuo iCloud Drive. La copia nella libreria Foto resta spenta finché non la accendi.
 - **I nomi**: quelli veri, oppure «nomi descrittivi» senza marche (Reflex 1982 B, Negativo colore 400 A), oppure quelli che dai tu tenendo premuto su una scheda.
+- **Le Note**: tutte le preferenze stanno in una pagina del corredo. Ogni interruttore ha due righe che dicono che cosa fa; dove serve, un «come funziona» apre la spiegazione lunga. In cima un indice porta alle sezioni, e «Fuori dall'app» spiega a passi il comando sulla schermata di blocco, il widget e il tagliando del laboratorio.
 
 ## Com'è fatta
 

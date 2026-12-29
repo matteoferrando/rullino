@@ -1369,6 +1369,10 @@ enum Selftest {
         print("— widget")
         await showcase(state, check: check)
 
+        // 5o · le cose che servono a capirsi: avvisi e suggerimenti
+        print("— uso")
+        usability(state, check: check)
+
         // 6 · l'archivio regge il riavvio, e una fotografia si può buttare
         print("— archivio")
         let again = Library()
