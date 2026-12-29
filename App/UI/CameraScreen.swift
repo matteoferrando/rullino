@@ -708,9 +708,17 @@ private struct LensBarrel: View {
         let finish = BarrelFinish.of(state.lens, camera: state.camera)
         VStack(spacing: 0) {
             identity(finish)
-            if state.lens.isZoom {
-                // sulle compatte lo zoom è a motore, con il bilanciere; sulle altre è una ghiera da girare
-                if state.lens.powerZoom == true { zoomRocker(finish) } else { zoomRing(finish) }
+            if state.lens.isZoom, state.lens.powerZoom == true {
+                // sulle compatte lo zoom è a motore, con il bilanciere
+                zoomRocker(finish)
+            } else if state.lens.isZoom || state.hasFocusRing {
+                // dal davanti: la ghiera delle focali e quella delle distanze, affiancate come sugli zoom a due ghiere
+                HStack(spacing: 0) {
+                    if state.lens.isZoom { zoomRing(finish) }
+                    if state.lens.isZoom, state.hasFocusRing { groove }
+                    if state.hasFocusRing { focusRing(finish) }
+                }
+                .frame(height: 59)
             }
             // due ghiere affiancate: a sinistra ciò che scegli tu, a destra l'altra regolazione
             HStack(spacing: 0) {
@@ -804,6 +812,15 @@ private struct LensBarrel: View {
                  selection: Binding(get: { state.lens.focal }, set: { state.zoom(to: $0) }), finish: finish,
                  label: { Exposure.ring(aperture: $0) },
                  color: { $0 == state.lens.zoomStops.first || $0 == state.lens.zoomStops.last ? finish.warning : nil })
+    }
+
+    /// La ghiera delle distanze: c'è quando il fuoco si mette a mano.
+    private func focusRing(_ finish: BarrelFinish) -> some View {
+        let stops = state.focusStops
+        return RingDial(caption: "DISTANZA · M", values: stops,
+                        selection: Binding(get: { state.focusRing }, set: { state.focusDistance = $0 }), finish: finish,
+                        label: { ManualFocus.label($0) },
+                        color: { $0 == stops.first || $0 == stops.last ? finish.warning : nil })
     }
 
     /// Il bilanciere W/T delle compatte con lo zoom a motore.

@@ -82,6 +82,8 @@ struct Settings: Codable, Equatable {
     var cloudBackup = true
     /// Il corredo si mostra senza marche: tipo, anno e dati tecnici.
     var plainNames = false
+    /// Sulle macchine senza autofocus il fuoco si mette a mano, sulla ghiera delle distanze.
+    var manualFocus = false
 
     init() {}
 
@@ -107,6 +109,7 @@ struct Settings: Codable, Equatable {
         flag(.measuredBlur, \.measuredBlur)
         flag(.cloudBackup, \.cloudBackup)
         flag(.plainNames, \.plainNames)
+        flag(.manualFocus, \.manualFocus)
         if let w = try? c.decodeIfPresent(LabWait.self, forKey: .labWait) { labWait = w }
         if let b = try? c.decodeIfPresent(BorderStyle.self, forKey: .border) { border = b }
     }

@@ -360,6 +360,61 @@ enum Snapshots {
             pick("nikon-fm2")
         }
 
+        // 7c · il fuoco a mano: l'interruttore nelle Note, stigmometro, telemetro, vetro smerigliato, scala a stima
+        if wanted("fuoco") {
+            let cat = state.catalog
+            state.settings.manualFocus = true
+            state.debugNoteAnchor = "unavolta"
+            await bag(.settings, "90-fuoco-note")
+            state.debugNoteAnchor = nil
+            pick("nikon-fm2")
+            // nel giro completo si arriva qui a rullino finito: se ne carica uno nuovo, per vedere il mirino
+            if let trix = Films.get("trix400") { state.load(film: trix) }
+            if let normal = cat.defaultLens(for: state.camera) { state.select(lens: normal) }
+            state.aperture = state.apertures.first ?? state.aperture
+            state.debugSet(subjectMeters: 1.5)
+            for (name, distance) in [("91-fuoco-reflex-a-fuoco", 1.5), ("92-fuoco-reflex-una-tacca", 2.0), ("93-fuoco-reflex-infinito", Double.infinity)] {
+                state.focusDistance = distance
+                await pause(0.7)
+                await shot(name)
+            }
+            if let zoom = cat.lenses(for: state.camera).first(where: \.isZoom) {
+                state.select(lens: zoom)
+                state.focusDistance = 3
+                await pause(0.7)
+                await shot("94-fuoco-zoom-due-ghiere")
+            }
+            pick("leica-m6")
+            for (name, distance) in [("95-fuoco-telemetro-a-fuoco", 1.5), ("96-fuoco-telemetro-fuori", 3.0)] {
+                state.focusDistance = distance
+                await pause(0.7)
+                await shot(name)
+            }
+            if let waist = cat.cameras.first(where: { $0.viewfinder == "waist" && $0.focusing == .manual }) {
+                state.select(camera: waist)
+                state.focusDistance = .infinity
+                await pause(0.7)
+                await shot("97-fuoco-pozzetto-fuori")
+            }
+            if let scale = cat.cameras.first(where: { $0.focusing == .scale }) {
+                state.select(camera: scale)
+                state.focusDistance = 3
+                await pause(0.7)
+                await shot("98-fuoco-a-stima")
+            }
+            // una fotografia scattata fuori fuoco, da guardare nei provini
+            pick("nikon-fm2")
+            if let normal = cat.defaultLens(for: state.camera) { state.select(lens: normal) }
+            state.aperture = state.apertures.first ?? state.aperture
+            state.focusDistance = 0.6
+            await pause(0.5)
+            await expose(1)
+            state.focusDistance = 1.5
+            await pause(0.3)
+            state.settings.manualFocus = false
+            await pause(0.5)
+        }
+
         // 8 · provini e visore
         if wanted("provini") {
             state.showProvini = true

@@ -8,6 +8,14 @@ import Vision
 enum Defocus {
     private static let context = CIContext(options: [.cacheIntermediates: false])
 
+    /// Com'era il fuoco, messo a mano, al momento dello scatto.
+    struct FocusShot: Sendable {
+        /// Di quanto la ghiera era fuori fuoco, in diottrie: positivo se era regolata più vicino del soggetto.
+        var error: Double
+        /// Macchine a fuoco fisso: il piano su cui sono regolate, in diottrie. Serve quando le distanze sono misurate.
+        var plane: Double? = nil
+    }
+
     /// Diametro del cerchio di sfocatura dello sfondo lontano, in rapporto al lato lungo del fotogramma.
     /// Soggetto a mezza figura (il lato lungo copre circa 1,3 m): ingrandimento m = lato lungo / 1300,
     /// cerchio di un punto all'infinito = f · m / N, cioè f / (1300 · N) del lato lungo.
@@ -34,24 +42,49 @@ enum Defocus {
     ///   - over: la parte dell'immagine che finirà nel fotogramma (centro e semilati, 0…1).
     ///   - depth: le distanze misurate dal telefono per questa immagine, se ci sono.
     ///   - phoneTan: tangente di metà campo dell'obiettivo del telefono usato.
+    ///   - focus: il fuoco messo a mano; vuoto se lo ha messo il telefono.
+    ///   - background: lo sfondo si sfoca come lo sfocherebbe l'ottica (spento, resta solo l'errore di fuoco).
     static func apply(to image: CGImage, lens: Lens, format: FilmFormat, aperture: Double, over: [Float],
-                      depth: DepthMap? = nil, phoneTan: Double = 0) async -> CGImage {
+                      depth: DepthMap? = nil, phoneTan: Double = 0, focus: FocusShot? = nil, background: Bool = true) async -> CGImage {
+        let miss = focus?.error ?? 0
+        // a fuoco, e senza sfocato dell'ottica: non c'è niente da fare
+        guard background || miss != 0 || focus?.plane != nil else { return image }
         let frameLong = Double(max(image.width, image.height)) * Double(over.count == 4 ? max(over[2], over[3]) * 2 : 1)
+        let wanted = circle(focal: lens.focal, aperture: aperture, format: format)
         if let depth {
             // quello che il telefono sfoca già per conto suo, riportato al campo dell'ottica simulata
             let own = phoneTan > 0 ? 0.0027 * phoneTan / (format.w / (2 * lens.focal)) : 0
-            let wanted = circle(focal: lens.focal, aperture: aperture, format: format)
             let gain = max(0, wanted * wanted - own * own).squareRoot() / 2
             let done = await Task.detached(priority: .userInitiated) {
-                measured(image, depth: depth, gain: gain, frameLong: frameLong)
+                measured(image, depth: depth, gain: gain, frameLong: frameLong, shift: Float(miss), plane: focus?.plane.map { Float($0) })
             }.value
             if let done { return done }
         }
-        let amount = strength(focal: lens.focal, aperture: aperture)
-        // sotto questa soglia la differenza non si vede: si lascia stare lo scatto
-        guard amount > 0.006 else { return image }
-        let radius = amount * frameLong / 2
-        return await Task.detached(priority: .userInitiated) { blur(image, radius: radius) ?? image }.value
+        let amount = background ? strength(focal: lens.focal, aperture: aperture) : 0
+        guard miss != 0 else {
+            // sotto questa soglia la differenza non si vede: si lascia stare lo scatto
+            guard amount > 0.006 else { return image }
+            let radius = amount * frameLong / 2
+            return await Task.detached(priority: .userInitiated) { blur(image, radius: radius) ?? image }.value
+        }
+        // fuori fuoco senza distanze misurate: il soggetto si sfoca di quanto dice l'errore; lo sfondo di più se il fuoco
+        // è caduto davanti al soggetto, di meno se è caduto dietro, verso di lui
+        let soft = min(abs(miss) * wanted, 0.05)
+        let behind = min(abs(amount + (miss > 0 ? soft : -soft)), 0.06)
+        let subjectRadius = soft * frameLong / 2, backRadius = behind * frameLong / 2
+        // sotto il mezzo punto non si vedrebbe niente
+        guard max(subjectRadius, backRadius) >= 0.6 else { return image }
+        return await Task.detached(priority: .userInitiated) {
+            blur(image, radius: max(backRadius, 1.5), subject: subjectRadius) ?? uniform(image, radius: subjectRadius) ?? image
+        }.value
+    }
+
+    /// Tutta l'immagine sfocata allo stesso modo: il fuoco è caduto altrove e non c'è un soggetto da distinguere.
+    private static func uniform(_ cg: CGImage, radius: Double) -> CGImage? {
+        guard radius >= 0.6 else { return cg }
+        let image = CIImage(cgImage: cg)
+        let out = image.clampedToExtent().applyingFilter("CIDiscBlur", parameters: [kCIInputRadiusKey: radius]).cropped(to: image.extent)
+        return context.createCGImage(out, from: image.extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
     }
 
     /// Dove sta il soggetto: copertura del fotogramma e bordo inferiore (0 = in alto, 1 = in basso).
@@ -107,8 +140,11 @@ enum Defocus {
     /// Lo sfocato calcolato punto per punto dalla distanza: nitido il piano a fuoco, sempre più morbido
     /// quello che se ne allontana, davanti e dietro.
     /// - Parameter gain: raggio del cerchio di sfocatura, in rapporto al lato lungo, per unità di differenza di disparità.
+    /// - Parameter shift: fuoco messo a mano, di quanto il piano a fuoco è lontano dal soggetto (in 1/m; positivo = più vicino).
+    /// - Parameter plane: fuoco fisso, dove sta il piano a fuoco (in 1/m), qualunque cosa ci sia nell'inquadratura.
     /// - Returns: nil se la mappa non basta per lavorare (e allora si ripiega sul riconoscimento del soggetto).
-    static func measured(_ cg: CGImage, depth: DepthMap, gain: Double, frameLong: Double, recognise: Bool = true) -> CGImage? {
+    static func measured(_ cg: CGImage, depth: DepthMap, gain: Double, frameLong: Double, recognise: Bool = true,
+                         shift: Float = 0, plane: Float? = nil) -> CGImage? {
         guard depth.width >= 8, depth.height >= 8, depth.values.count == depth.width * depth.height else { return nil }
         // un'ottica che sfoca meno del telefono: non c'è niente da aggiungere
         guard gain > 0 else { return cg }
@@ -128,7 +164,16 @@ enum Defocus {
             subject = DepthMap.median(zip(cells, depth.values).compactMap { $0 > 127 ? $1 : nil })
         }
         let focus: Float
-        if let p = depth.chosen, let d = depth.median(around: p, half: 0.04) {
+        if let plane {
+            // fuoco fisso: resta nitido solo quello che sta a quella distanza, soggetto o no
+            focus = plane
+            mask = nil
+        } else if shift != 0 {
+            // fuoco a mano, sbagliato: l'aiuto del mirino guardava il centro, ed è da lì che il piano si è spostato
+            guard let d = depth.median(around: CGPoint(x: 0.5, y: 0.5), half: 0.06) ?? subject else { return nil }
+            focus = max(0, d + shift)
+            mask = nil
+        } else if let p = depth.chosen, let d = depth.median(around: p, half: 0.04) {
             focus = d
             // il fuoco è stato messo altrove: il soggetto riconosciuto non ha diritto a restare nitido
             let on = mask != nil && cells[min(depth.height - 1, Int(p.y * Double(depth.height))) * depth.width
@@ -236,7 +281,8 @@ enum Defocus {
 
     // MARK: - Riconoscendo il soggetto
 
-    private static func blur(_ cg: CGImage, radius: Double) -> CGImage? {
+    /// - Parameter subjectRadius: fuoco a mano, sbagliato: di quanto è sfocato anche il soggetto (0 = nitido).
+    private static func blur(_ cg: CGImage, radius: Double, subject subjectRadius: Double = 0) -> CGImage? {
         let image = CIImage(cgImage: cg)
         let extent = image.extent
         guard let mask = subjectMask(cg, extent: extent) else { return nil }
@@ -250,6 +296,12 @@ enum Defocus {
         let smallExtent = smallImage.extent
         let smallMask = mask.transformed(by: down)
         let r = max(1.5, radius * Double(scale))
+        // il soggetto: nitido, oppure sfocato anche lui se il fuoco è caduto altrove
+        let missed = subjectRadius >= 0.6
+        let subjectLayer = missed
+            ? image.clampedToExtent().applyingFilter("CIDiscBlur", parameters: [kCIInputRadiusKey: subjectRadius]).cropped(to: extent)
+            : image
+        let smallSubject = missed ? subjectLayer.transformed(by: down).cropped(to: smallExtent) : smallImage
 
         // lo sfondo senza il soggetto: così, sfocandolo, il soggetto non ci sbava dentro
         let wide = smallMask.applyingFilter("CIMorphologyMaximum", parameters: [kCIInputRadiusKey: max(2, r * 0.18)])
@@ -279,7 +331,7 @@ enum Defocus {
         let full = ramp(from: foot + span * 0.5, to: foot + span)
         // davanti al soggetto (sotto i suoi piedi) si sfoca di meno, e più in fretta
         let front = ramp(from: foot, to: foot - h * 0.30)
-        var ground = near.applyingFilter("CIBlendWithRedMask", parameters: [kCIInputBackgroundImageKey: smallImage, kCIInputMaskImageKey: half])
+        var ground = near.applyingFilter("CIBlendWithRedMask", parameters: [kCIInputBackgroundImageKey: smallSubject, kCIInputMaskImageKey: half])
         ground = far.applyingFilter("CIBlendWithRedMask", parameters: [kCIInputBackgroundImageKey: ground, kCIInputMaskImageKey: full])
         if !subject.cut {
             ground = near.applyingFilter("CIBlendWithRedMask", parameters: [kCIInputBackgroundImageKey: ground, kCIInputMaskImageKey: front])
@@ -288,8 +340,9 @@ enum Defocus {
         // di nuovo in grande, e il soggetto nitido sopra, col bordo appena ammorbidito
         let up = CGAffineTransform(scaleX: extent.width / smallExtent.width, y: extent.height / smallExtent.height)
         let behind = ground.clampedToExtent().transformed(by: up).cropped(to: extent)
-        let edge = mask.clampedToExtent().applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(1.2, radius * 0.05)]).cropped(to: extent)
-        let out = image.applyingFilter("CIBlendWithRedMask", parameters: [kCIInputBackgroundImageKey: behind, kCIInputMaskImageKey: edge])
+        let edge = mask.clampedToExtent()
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(1.2, radius * 0.05, subjectRadius * 0.6)]).cropped(to: extent)
+        let out = subjectLayer.applyingFilter("CIBlendWithRedMask", parameters: [kCIInputBackgroundImageKey: behind, kCIInputMaskImageKey: edge])
         return context.createCGImage(out, from: extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
     }
 }

@@ -1024,6 +1024,9 @@ private struct SettingsPage: View {
                        \.filmPreview)
                 toggle("Mirino specchiato", "Pozzetti e vetri smerigliati mostrano l'immagine ribaltata, come dal vero.", \.mirrorFinder)
 
+                SectionBar(title: "Come una volta", note: "per chi vuole fare tutto a mano").id("unavolta")
+                toggle("Fuoco a mano", "Sulle macchine senza autofocus compare la ghiera delle distanze, e il fuoco lo metti tu. Nelle reflex guardi lo stigmometro al centro del mirino: quando le due metà dell'immagine combaciano, sei a fuoco. Nelle macchine a telemetro fai coincidere le due immagini nel riquadro; su pozzetti e banchi ottici guardi quando il vetro smerigliato è nitido. Nelle macchine a stima scegli la distanza a occhio, e in quelle a fuoco fisso i soggetti troppo vicini vengono morbidi. Se sbagli, la fotografia viene sfocata. Le distanze sulla ghiera sono indicative: le misura l'autofocus del telefono.", \.manualFocus)
+
                 SectionBar(title: "Meccanica").id("meccanica")
                 toggle("Leva di carica", "Sulle fotocamere senza motore la pellicola va fatta avanzare a mano dopo ogni scatto: trascina la leva, oppure toccala e basta.", \.manualWind)
                 toggle("Automatismi su ogni macchina", "Programma, priorità dei tempi e di diaframma anche sulle fotocamere nate solo manuali. Spento, ogni macchina ha soltanto i modi che aveva davvero.", \.allModes)

@@ -37,6 +37,8 @@ struct LensU {
     float4 gain;        // filtri × esposizione × dominante dell'ottica
     float4 grad;        // filtro digradante: rgb = trasmissione in alto, a = intensità (0 = assente)
     float4 gradGeom;    // xy = direzione del cielo nel fotogramma, z = morbidezza del passaggio
+    float4 aid;         // fuoco a mano nel mirino: x = aiuto (1 stigmometro e microprismi, 2 telemetro), y = scarto, z = sfocatura del vetro
+    float4 aidGeom;     // stigmometro: x = raggio del cerchio spezzato, y = della corona; telemetro: xy = semilati del riquadro
 };
 
 static inline float3 srcAt(texture2d<float> src, sampler s, float4 crop, float expand, float2 p) {
@@ -65,12 +67,39 @@ fragment float4 fs_lens(VOut in [[stage_in]],
     float r2 = dot(pa, pa);
     float k = u.optics.x;
     float2 pd = p * (1.0 + k * r2) / (1.0 + max(k, 0.0));
+    // fuoco a mano: fuori fuoco il vetro smerigliato sfoca, ma dentro l'aiuto l'immagine resta nitida e si sposta
+    float view = u.aid.z;
+    float ghost = 0.0;
+    if (u.aid.x > 0.5) {
+        // senza le specchiature del mirino: l'aiuto sta fermo al centro
+        float2 q = float2(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0) * asp;
+        if (u.aid.x < 1.5) {
+            float rq = length(q);
+            if (rq < u.aidGeom.x) {
+                // stigmometro: le due metà scorrono in versi opposti
+                pd.x += (q.y > 0.0 ? u.aid.y : -u.aid.y) / asp.x * u.aspectFlip.z;
+                view = 0.0;
+            } else if (rq < u.aidGeom.y) {
+                // microprismi: ogni piccolo prisma sposta il suo pezzetto d'immagine per conto suo
+                float2 cell = floor(q / (u.aidGeom.y * 0.07));
+                float odd = fmod(abs(cell.x + cell.y), 2.0) < 0.5 ? 1.0 : -1.0;
+                float2 dir = fmod(abs(cell.x), 2.0) < 0.5 ? float2(0.7071, 0.7071) : float2(0.7071, -0.7071);
+                pd += odd * dir * u.aid.y * 0.9 / asp * u.aspectFlip.zw;
+                view = 0.0;
+            }
+        } else {
+            // telemetro: nel riquadro una seconda immagine, dorata, si somma a quella del mirino
+            float edge = min(u.aidGeom.x, u.aidGeom.y) * 0.12;
+            ghost = smoothstep(0.0, edge, u.aidGeom.x - abs(q.x)) * smoothstep(0.0, edge, u.aidGeom.y - abs(q.y));
+        }
+    }
     int taps = int(u.soft.z);
     float3 acc = float3(0.0);
     if (taps <= 1) {
         acc = srcCA(src, s, u.crop, u.soft.w, u.optics.y, pd);
     } else {
         float rad = u.soft.x + u.soft.y * r2 * r2;
+        rad = sqrt(rad * rad + view * view);
         float2 tang = float2(-pa.y, pa.x) / max(sqrt(r2), 1e-4);
         float sw = u.optics.z * r2;
         float n = float(taps);
@@ -83,6 +112,11 @@ fragment float4 fs_lens(VOut in [[stage_in]],
             acc += srcCA(src, s, u.crop, u.soft.w, u.optics.y, pd + off / asp);
         }
         acc /= n;
+    }
+    if (ghost > 0.0) {
+        float2 pg = pd + float2(u.aid.y / asp.x * u.aspectFlip.z, 0.0);
+        float3 second = srcAt(src, s, u.crop, u.soft.w, pg);
+        acc = mix(acc, acc * 0.80 + second * float3(0.62, 0.52, 0.24), ghost);
     }
     float vig = exp2(-u.optics.w * (0.6 * r2 + 0.4 * r2 * r2));
     float3 gain = u.gain.rgb;

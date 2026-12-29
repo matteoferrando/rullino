@@ -778,6 +778,47 @@ enum Selftest {
                     check(false, "mappa delle distanze: il ritaglio fallisce")
                 }
                 check(up.cropped(to: CGRect(x: 0, y: 0.6, width: 1, height: 0.4))?.chosen == nil, "mappa delle distanze: resta un punto di fuoco fuori dal ritaglio")
+
+                // ── il fuoco messo a mano, con le distanze misurate ──
+                // tutto a due metri: sulla tacca giusta la fotografia resta com'è, mezza diottria più in là si sfoca
+                let flat = DepthMap(width: dw, height: dh, values: [Float](repeating: 0.5, count: dw * dh))
+                func missed(_ n: Double, _ shift: Float) -> Double {
+                    Defocus.measured(board, depth: flat, gain: gain(n), frameLong: Double(h), recognise: false, shift: shift).map { crisp($0, above) } ?? -1
+                }
+                let onTarget = missed(1.4, 0), off = missed(1.4, 0.5), offBehind = missed(1.4, -0.4), offClosed = missed(11, 0.5)
+                check(onTarget > sharp * 0.98, "fuoco a mano: sulla tacca giusta la fotografia si sfoca (\(onTarget) su \(sharp))")
+                check(off >= 0 && off < sharp * 0.4, "fuoco a mano: mezza diottria fuori a f/1,4 e la fotografia resta nitida (\(off) su \(sharp))")
+                check(offBehind >= 0 && offBehind < sharp * 0.5, "fuoco a mano: il fuoco caduto dietro non sfoca (\(offBehind) su \(sharp))")
+                check(offClosed > off * 1.5, "fuoco a mano: a f/11 lo stesso errore si vede quanto a f/1,4 (\(offClosed), \(off))")
+                // fuoco fisso sullo sfondo: resta nitido quello che sta là, non quello che sta a due metri
+                let both = DepthMap(width: dw, height: dh, values: values)
+                if let out = Defocus.measured(board, depth: both, gain: gain(1.4), frameLong: Double(h), recognise: false, plane: 0.05) {
+                    check(crisp(out, below) > sharp * 0.9, "fuoco fisso: il piano a fuoco non resta nitido")
+                    check(crisp(out, above) < sharp * 0.4, "fuoco fisso: il primo piano non si sfoca")
+                } else {
+                    check(false, "fuoco fisso: nessun risultato")
+                }
+                // senza distanze misurate: la scacchiera non ha un soggetto, quindi si sfoca tutta
+                if let fast = cat.lenses.first(where: { $0.focal == 50 && $0.maxAperture <= 1.4 }) {
+                    let film = Formats.get("135"), whole: [Float] = [0.5, 0.5, 0.5, 0.5]
+                    let same = await Defocus.apply(to: board, lens: fast, format: film, aperture: fast.maxAperture, over: whole,
+                                                   focus: .init(error: 0), background: false)
+                    check(same === board, "fuoco a mano: a fuoco e senza sfocato dell'ottica, lo scatto cambia")
+                    let soft = await Defocus.apply(to: board, lens: fast, format: film, aperture: fast.maxAperture, over: whole,
+                                                   focus: .init(error: 0.5), background: false)
+                    // errori piccoli, per confrontarli: con quelli grandi la scacchiera è già tutta grigia
+                    let slight = await Defocus.apply(to: board, lens: fast, format: film, aperture: fast.maxAperture, over: whole,
+                                                     focus: .init(error: 0.05), background: false)
+                    let more = await Defocus.apply(to: board, lens: fast, format: film, aperture: fast.maxAperture, over: whole,
+                                                   focus: .init(error: -0.15), background: false)
+                    let closed = await Defocus.apply(to: board, lens: fast, format: film, aperture: 11, over: whole,
+                                                     focus: .init(error: 0.5), background: false)
+                    let a = crisp(soft, above), c = crisp(closed, above)
+                    let small = crisp(slight, above), larger = crisp(more, above)
+                    check(a < sharp * 0.5, "fuoco a mano senza distanze: mezza diottria fuori e la fotografia resta nitida (\(a) su \(sharp))")
+                    check(small < sharp * 0.98 && larger < small * 0.8, "fuoco a mano senza distanze: più si sbaglia e meno si sfoca (\(larger), \(small), \(sharp))")
+                    check(c > a * 1.5, "fuoco a mano senza distanze: a f/11 lo stesso errore pesa quanto a f/1,4 (\(c), \(a))")
+                }
             } else {
                 check(false, "sfocato: non riesco a preparare la scacchiera di prova")
             }
@@ -802,6 +843,86 @@ enum Selftest {
                     CGImageDestinationFinalize(dest)
                 }
             }
+        }
+
+        // 5f bis · il fuoco a mano: chi ha la ghiera, la tacca giusta, il mirino che lo fa vedere
+        print("— fuoco a mano")
+        do {
+            let before = state.settings.manualFocus
+            // spento: nessuna macchina ha la ghiera, e niente cambia
+            state.settings.manualFocus = false
+            for cam in cat.cameras.prefix(12) {
+                state.select(camera: cam)
+                check(!state.hasFocusRing && state.focusAid == .none && state.focusError == 0 && state.focusShot == nil,
+                      "\(cam.id): fuoco a mano spento, ma la macchina si comporta come se fosse acceso")
+            }
+            state.settings.manualFocus = true
+            var seen = Set<String>()
+            for cam in cat.cameras {
+                state.select(camera: cam)
+                let tag = cam.id
+                let stops = state.focusStops
+                check(state.hasFocusRing == (cam.focusing == .manual || cam.focusing == .scale), "\(tag): ghiera delle distanze fuori posto")
+                check(state.focusByHand == (cam.focusing != .auto), "\(tag): fuoco a mano fuori posto")
+                check(stops.contains(state.focusRing), "\(tag): la ghiera sta su una tacca che non c'è (\(state.focusRing))")
+                guard cam.focusing != .auto else {
+                    check(state.focusShot == nil && state.focusError == 0, "\(tag): autofocus, ma c'è un errore di fuoco")
+                    continue
+                }
+                // il soggetto a un metro e mezzo (o alla distanza minima, se l'ottica non arriva così vicino), poi lontanissimo
+                for subject in [max(1.5, stops[0]), 400.0] {
+                    state.debugSet(subjectMeters: subject)
+                    if cam.focusing == .fixed {
+                        check(state.focusShot?.plane != nil, "\(tag): fuoco fisso senza piano")
+                        check(state.focusError.isFinite, "\(tag): fuoco fisso, errore non finito")
+                        continue
+                    }
+                    guard let target = state.focusTarget else { check(false, "\(tag): nessuna tacca giusta per \(subject) m"); continue }
+                    check(stops.contains(target), "\(tag): la tacca giusta non è sulla ghiera")
+                    state.focusDistance = target
+                    check(state.focusRing == target && state.focusError == 0, "\(tag): sulla tacca giusta c'è ancora un errore (\(state.focusError))")
+                    // dall'altra parte della scala l'errore c'è, e ha il segno giusto
+                    let far = subject > 100 ? stops[0] : .infinity
+                    state.focusDistance = far
+                    let e = state.focusError
+                    check(e != 0 && e.isFinite && (e > 0) == (subject > 100), "\(tag): errore \(e) con la ghiera su \(far) e il soggetto a \(subject) m")
+                }
+                // il mirino lo fa vedere: un esempio per tipo di macchina
+                let kind = cam.viewfinder + "/" + (cam.focus ?? "")
+                if cam.focusing == .manual, seen.insert(kind).inserted {
+                    state.debugSet(subjectMeters: 1.5)
+                    state.focusDistance = 1.5
+                    state.debugRenderFinder()
+                    let sharp = state.debugFinder?.pngData()
+                    state.focusDistance = .infinity
+                    state.debugRenderFinder()
+                    let soft = state.debugFinder?.pngData()
+                    check(sharp != nil && soft != nil && sharp != soft, "\(tag): fuori fuoco il mirino resta identico")
+                    let recipe = RecipeBuilder.build({ var s = state.makeSetup(state.reading); s.focusAid = state.focusAid; s.focusError = state.focusError; return s }(),
+                                                     source: source, portrait: true)
+                    switch state.focusAid {
+                    case .split: check(recipe.aidKind == 1 && recipe.aidOffset != 0 && recipe.viewBlur > 0, "\(tag): stigmometro fermo fuori fuoco")
+                    case .patch: check(recipe.aidKind == 2 && recipe.aidOffset != 0 && recipe.viewBlur == 0, "\(tag): telemetro fermo fuori fuoco")
+                    case .glass: check(recipe.aidKind == 0 && recipe.viewBlur > 0, "\(tag): vetro smerigliato nitido fuori fuoco")
+                    case .none: check(false, "\(tag): macchina a fuoco manuale senza aiuto nel mirino")
+                    }
+                    // la ricetta dello scatto non porta mai l'aiuto sulla pellicola
+                    let print = RecipeBuilder.build(state.makeSetup(state.reading), source: source, portrait: true)
+                    check(print.aidKind == 0 && print.aidOffset == 0 && print.viewBlur == 0, "\(tag): l'aiuto di messa a fuoco finirebbe sulla fotografia")
+                }
+            }
+            check(seen.count >= 3, "fuoco a mano: provati solo \(seen.count) tipi di mirino")
+            // più vicino della distanza minima non si mette a fuoco, su nessuna tacca
+            if let reflex = cat.camera("nikon-fm2") {
+                state.select(camera: reflex)
+                let stops = state.focusStops
+                state.debugSet(subjectMeters: stops[0] * 0.4)
+                state.focusDistance = stops[0]
+                check(state.focusError < 0, "fuoco a mano: a \(stops[0] * 0.4) m, sotto la distanza minima, risulta a fuoco")
+                state.debugSet(subjectMeters: 1.5)
+            }
+            state.settings.manualFocus = before
+            state.focusDistance = .infinity
         }
 
         // 5g · la macchina sulla schermata di blocco, e il ritiro delle sue pose

@@ -45,7 +45,7 @@ public final class FilmEngine {
     private static let grainSigma: Float = 36.0 / 255.0
 
     // Devono rispecchiare le struct Metal in Shaders.swift.
-    private struct LensU { var crop, aspectFlip, optics, soft, gain, grad, gradGeom: SIMD4<Float> }
+    private struct LensU { var crop, aspectFlip, optics, soft, gain, grad, gradGeom, aid, aidGeom: SIMD4<Float> }
     private struct VecU { var p: SIMD4<Float> }
     private struct VecU2 { var p, q: SIMD4<Float> }
     private struct FilmU {
@@ -277,17 +277,19 @@ public final class FilmEngine {
 
         // 1 · ottica
         let halfDiagPx = Float(w * w + h * h).squareRoot() / 2
-        let blurPx = (r.softBase + r.softCorner) * halfDiagPx
+        let blurPx = ((r.softBase * r.softBase + r.viewBlur * r.viewBlur).squareRoot() + r.softCorner) * halfDiagPx
         let swirlPx = r.swirl * halfDiagPx
         let reach = max(blurPx, swirlPx)
-        let taps: Float = reach < 0.45 ? 1 : (reach < 1.5 ? 6 : (reach < 4 ? 12 : 20))
+        let taps: Float = reach < 0.45 ? 1 : (reach < 1.5 ? 6 : (reach < 4 ? 12 : (reach < 9 ? 20 : 32)))
         var lu = LensU(crop: r.crop,
                        aspectFlip: [r.aspect.x, r.aspect.y, r.flip.x, r.flip.y],
                        optics: [r.distort, r.ca, r.swirl, r.vignette],
                        soft: [r.softBase, r.softCorner, taps, r.expand],
                        gain: [r.gain.x, r.gain.y, r.gain.z, 1],
                        grad: [r.gradRGB.x, r.gradRGB.y, r.gradRGB.z, r.gradAmount],
-                       gradGeom: [r.gradUp.x, r.gradUp.y, r.gradSoft, 0])
+                       gradGeom: [r.gradUp.x, r.gradUp.y, r.gradSoft, 0],
+                       aid: [r.aidKind, r.aidOffset, r.viewBlur, 0],
+                       aidGeom: [r.aidSize.x, r.aidSize.y, 0, 0])
         pass(cb, to: scene, pipeline: try pipeline("fs_lens", format: Self.hdr)) { e in
             e.setFragmentTexture(source, index: 0)
             e.setFragmentBytes(&lu, length: MemoryLayout<LensU>.stride, index: 0)

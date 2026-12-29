@@ -261,6 +261,9 @@ extension AppState {
         // con i rumori accesi parla la macchina, non il telefono (dove iOS lo permette)
         let quiet = settings.sounds
         let blur = settings.lensBlur
+        // il fuoco messo a mano resta quello di questo istante, anche se la ghiera si muove mentre si sviluppa
+        let focus = focusShot
+        noteFocus()
         let demo = phone.status == .demo
 
         Task {
@@ -272,11 +275,12 @@ extension AppState {
                                         : try await phone.endLongExposure()
                 var exposed = try await darkroom.expose(photo, focal: setup.lens.focal, format: setup.format)
                 if withFlash, demo { exposed.image = Darkroom.fakeFlash(exposed.image) }
-                if blur {
+                if blur || focus != nil {
                     exposed.image = await Defocus.apply(to: exposed.image, lens: setup.lens, format: setup.format,
                                                         aperture: reading.aperture, over: exposed.geometry.over,
                                                         depth: exposed.depth,
-                                                        phoneTan: exposed.geometry.tanHalfLong * (exposed.geometry.zoom ?? 1))
+                                                        phoneTan: exposed.geometry.tanHalfLong * (exposed.geometry.zoom ?? 1),
+                                                        focus: focus, background: blur)
                     exposed.depth = nil
                 }
                 let date = Date()

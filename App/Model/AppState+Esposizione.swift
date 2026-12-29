@@ -89,6 +89,9 @@ extension AppState {
         s.mirrorFinder = settings.mirrorFinder
         s.uprightRotation = Double(phone.extraRotation)
         s.seed = roll.seed &+ UInt64(roll.exposed)
+        syncFocus()
+        s.focusAid = focusAid
+        s.focusError = focusError
         renderer?.update(setup: s, tanHalfLong: phone.tanHalfLong)
         if phone.status == .demo { showDemoFrame() }
     }
@@ -110,6 +113,9 @@ extension AppState {
         s.filmPreview = settings.filmPreview
         s.mirrorFinder = settings.mirrorFinder
         s.seed = roll.seed &+ UInt64(roll.exposed)
+        syncFocus()
+        s.focusAid = focusAid
+        s.focusError = focusError
         let info = SourceInfo(width: img.width, height: img.height, tanHalfLong: phone.tanHalfLong)
         let recipe = RecipeBuilder.build(s, source: info, portrait: true)
         let h = 1400, w = max(16, Int(1400 * frameAspect))

@@ -29,6 +29,10 @@ public struct ShotSetup: Sendable {
     /// Correzione data in stampa, in stop: + = stampa più chiara. Non tocca il negativo.
     public var printStops: Double = 0
     public var seed: UInt64 = 1
+    /// Solo nel mirino, mettendo a fuoco a mano: l'aiuto che il mirino dà…
+    public var focusAid: ManualFocus.Aid = .none
+    /// …e di quanto la ghiera è fuori fuoco, in diottrie (positivo: regolata più vicino del soggetto).
+    public var focusError: Double = 0
 
     public init(camera: Camera, lens: Lens, film: FilmStock, format: FilmFormat, aperture: Double) {
         self.camera = camera; self.lens = lens; self.film = film; self.format = format; self.aperture = aperture
@@ -61,6 +65,14 @@ public struct Recipe: Sendable {
     public var vignette: Float = 0
     public var softBase: Float = 0
     public var softCorner: Float = 0
+    /// Mirino, fuoco a mano: 0 nessun aiuto, 1 stigmometro con microprismi, 2 telemetro.
+    public var aidKind: Float = 0
+    /// Di quanto l'aiuto sposta le sue due immagini (angolo del fotogramma = 1; il segno dice da che parte).
+    public var aidOffset: Float = 0
+    /// Stigmometro: raggio del cerchio spezzato e della corona. Telemetro: semilati del riquadro.
+    public var aidSize: SIMD2<Float> = .zero
+    /// Quanto è sfocata l'immagine sul vetro smerigliato quando si è fuori fuoco (raggio, angolo = 1).
+    public var viewBlur: Float = 0
     public var expand: Float = 1
     public var gain: SIMD3<Float> = [1, 1, 1]
     public var mist: Float = 0
@@ -278,6 +290,36 @@ public enum RecipeBuilder {
         return ([0.5, 0.5, Float(hw), Float(hh)], k < 0.95)
     }
 
+    /// Quello che il mirino fa vedere a chi mette a fuoco a mano. Sulla pellicola non lascia traccia.
+    static func focusAid(_ s: ShotSetup, into r: inout Recipe) {
+        guard s.focusAid != .none else { return }
+        let side = Double(min(r.aspect.x, r.aspect.y))
+        let miss = abs(s.focusError), sign: Double = s.focusError < 0 ? -1 : 1
+        // sul vetro smerigliato si guarda a tutta apertura: il cerchio di confusione è quello dell'ottica spalancata.
+        // Un filo di morbidezza c'è anche a una sola tacca di distanza, altrimenti sul telefono non la si coglie.
+        let circle = ManualFocus.circle(focal: s.lens.focal, aperture: s.lens.maxAperture, error: miss)
+        let glass = miss > 0 ? min(0.035, max(0.003, circle / s.format.diagonal * 1.5)) : 0
+        switch s.focusAid {
+        case .none:
+            break
+        case .glass:
+            r.viewBlur = Float(glass)
+        case .split:
+            r.viewBlur = Float(glass)
+            r.aidKind = 1
+            r.aidSize = [Float(side * 0.13), Float(side * 0.26)]
+            // il cuneo sposta l'immagine in proporzione a quanto il fuoco cade lontano dal vetro:
+            // lo spostamento cresce meno che in proporzione, così anche l'ultima tacca prima del fuoco si vede
+            let shift = s.lens.focal * s.lens.focal * miss / 1000
+            r.aidOffset = Float(sign * min(0.06, 0.0135 * pow(shift, 0.62)))
+        case .patch:
+            r.aidKind = 2
+            r.aidSize = [Float(side * 0.17), Float(side * 0.11)]
+            // il telemetro lavora con la sua base, non con la focale: è sensibile allo stesso modo con ogni ottica
+            r.aidOffset = Float(sign * min(0.085, 0.11 * pow(miss, 0.8)))
+        }
+    }
+
     /// Costruisce la ricetta completa.
     /// - Parameters:
     ///   - portrait: fotogramma verticale (lato lungo in verticale).
@@ -316,6 +358,7 @@ public enum RecipeBuilder {
         r.softBase = Float(total / hd)
         r.softCorner = Float(lens.cornerSoft * 0.14 * (0.35 + 0.65 * exp(-0.6 * stopsDown)) / hd)
         r.swirl = Float(lens.swirl * 0.035 * exp(-0.7 * stopsDown))
+        focusAid(s, into: &r)
         r.distort = Float(lens.distortion)
         r.ca = Float(lens.ca * 0.0022)
         let tanCorner = hd / lens.focal

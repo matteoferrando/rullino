@@ -18,6 +18,12 @@ final class AppState: ObservableObject {
     /// Il modo di esposizione scelto su ciascuna fotocamera (lettera P, A, S o M).
     @Published var modeByCamera: [String: String] { didSet { saved.modeByCamera = modeByCamera } }
     @Published var compensation: Double = 0
+    /// Messa a fuoco a mano: la distanza scelta sulla ghiera, in metri (infinito compreso).
+    @Published var focusDistance: Double { didSet { saved.focusDiopters = ManualFocus.diopters(focusDistance) } }
+    /// La tacca che metterebbe a fuoco quello che il telefono vede adesso. Vuota finché il telefono non sa dirlo.
+    @Published var focusTarget: Double?
+    /// L'ultima distanza letta dal telefono, in diottrie.
+    var subjectDiopters: Double?
     @Published var filterIDs: [String]
     @Published var settings = Settings.load() {
         didSet {
@@ -125,6 +131,8 @@ final class AppState: ObservableObject {
         var modeByCamera: [String: String]? = nil
         /// Su che focale è rimasto ogni zoom.
         var zoomByLens: [String: Double]? = nil
+        /// Dov'è rimasta la ghiera delle distanze, in diottrie (0 = infinito).
+        var focusDiopters: Double? = nil
         var aperture = 5.6
         var shutter = 1.0 / 125
     }
@@ -216,6 +224,7 @@ final class AppState: ObservableObject {
         aperture = Exposure.nearest(s.aperture, in: Exposure.apertures(for: set))
         shutter = Exposure.nearest(s.shutter, in: Exposure.shutters(for: cam))
         modeByCamera = s.modeByCamera ?? [:]
+        focusDistance = s.focusDiopters.map { $0 > 0 ? 1 / $0 : .infinity } ?? .infinity
         filterIDs = s.filterIDs.filter { Filters.get($0) != nil }
         saved = s
         let renderer = (try? FilmEngine()).map { PreviewRenderer(engine: $0) }
@@ -236,6 +245,9 @@ final class AppState: ObservableObject {
                 let next = self.sceneEV * 0.55 + ev * 0.45
                 if abs(next - self.sceneEV) > 0.02 { self.sceneEV = next }
             }
+        }
+        phone.onFocus = { [weak self] diopters in
+            DispatchQueue.main.async { self?.subject(at: diopters) }
         }
         phone.$moduleTans.sink { [weak self] _ in DispatchQueue.main.async { self?.syncPhoneLens() } }.store(in: &bag)
         // il campo dell'obiettivo principale, una volta misurato, cambia il «N×» scritto sulle schede delle ottiche

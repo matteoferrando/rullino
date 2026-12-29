@@ -56,6 +56,9 @@ final class CameraController: NSObject, ObservableObject {
     var onFrame: ((CVPixelBuffer, Double) -> Void)?
     /// Chiamata sulla coda video qualche volta al secondo con l'EV della scena riferito a ISO 100.
     var onMeter: ((Double) -> Void)?
+    /// Chiamata sulla coda video qualche volta al secondo con la distanza a cui il telefono ha messo a fuoco,
+    /// in diottrie (1/m). Vuota se questo obiettivo non sa dirla.
+    var onFocus: ((Double?) -> Void)?
     /// Immagine fissa usata quando non c'è una fotocamera (simulatore).
     private(set) var demoImage: CGImage?
 
@@ -97,6 +100,10 @@ final class CameraController: NSObject, ObservableObject {
     /// Il punto toccato per mettere a fuoco (0…1 nel fotogramma verticale, origine in alto a sinistra).
     /// Vuoto quando il telefono mette a fuoco da solo.
     private var focusPoint: CGPoint?
+    /// Il fuoco si mette a mano sulla ghiera dell'app: il telefono resta in autofocus continuo al centro
+    /// e fa da telemetro. Toccare il mirino sposta soltanto la lettura della luce.
+    private var byHand = false
+    private var byHandWanted = false
     /// Si vogliono le distanze misurate (lo dice AppState, prima ancora che la sessione parta).
     private var wantsDepth = false
     private var input: AVCaptureDeviceInput?
@@ -607,11 +614,11 @@ final class CameraController: NSObject, ObservableObject {
     func focus(at p: CGPoint) {
         sessionQueue.async {
             guard let d = self.current else { return }
-            self.focusPoint = p
+            self.focusPoint = self.byHand ? nil : p
             // il sensore è orizzontale: il fotogramma verticale è ruotato di 90° in senso orario
             let poi = CGPoint(x: p.y, y: 1 - p.x)
             guard (try? d.lockForConfiguration()) != nil else { return }
-            if d.isFocusPointOfInterestSupported, d.isFocusModeSupported(.autoFocus) {
+            if !self.byHand, d.isFocusPointOfInterestSupported, d.isFocusModeSupported(.autoFocus) {
                 d.focusPointOfInterest = poi
                 d.focusMode = .autoFocus
             }
@@ -620,6 +627,21 @@ final class CameraController: NSObject, ObservableObject {
                 d.exposureMode = .continuousAutoExposure
             }
             d.isSubjectAreaChangeMonitoringEnabled = true
+            d.unlockForConfiguration()
+        }
+    }
+
+    /// Il fuoco si mette a mano (o di nuovo da solo). Chiamata dal filo principale, anche spesso.
+    func setManualFocus(_ on: Bool) {
+        guard on != byHandWanted else { return }
+        byHandWanted = on
+        sessionQueue.async {
+            self.byHand = on
+            guard on, let d = self.current, (try? d.lockForConfiguration()) != nil else { return }
+            // il telemetro guarda al centro, dove sta l'aiuto di messa a fuoco
+            self.focusPoint = nil
+            if d.isFocusPointOfInterestSupported { d.focusPointOfInterest = CGPoint(x: 0.5, y: 0.5) }
+            if d.isFocusModeSupported(.continuousAutoFocus) { d.focusMode = .continuousAutoFocus }
             d.unlockForConfiguration()
         }
     }
@@ -876,6 +898,15 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
                 // quanto l'automatismo del telefono è ancora lontano dal suo obiettivo
                 let offset = Double(d.exposureTargetOffset)
                 onMeter?(log2(n * n / t) - log2(iso / 100) + (offset.isFinite ? offset : 0))
+            }
+            if let onFocus {
+                // mentre la lente si muove la distanza non è ancora quella: si aspetta che si fermi
+                let near = Double(d.minimumFocusDistance) / 1000
+                if near <= 0 {
+                    onFocus(nil)
+                } else if !d.isAdjustingFocus {
+                    onFocus(ManualFocus.subjectDiopters(lensPosition: Double(d.lensPosition), minimumFocus: near))
+                }
             }
         }
     }
