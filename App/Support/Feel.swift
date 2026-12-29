@@ -123,8 +123,9 @@ final class Feel {
     }
 
     /// Una tacca di una ghiera dell'ottica.
-    func detent() {
-        if canTouch { pick.selectionChanged(); pick.prepare() }
+    /// - Parameter touch: falso quando la tacca arriva dal Controllo fotocamera, che sotto il dito vibra già di suo.
+    func detent(touch: Bool = true) {
+        if touch, canTouch { pick.selectionChanged(); pick.prepare() }
         if canHear { box.play(.detent) }
     }
 

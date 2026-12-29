@@ -650,8 +650,6 @@ struct LensBarrel: View {
     let openLens: () -> Void
     let openFilters: () -> Void
 
-    private static let compensations: [Double] = [-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2]
-
     var body: some View {
         let finish = BarrelFinish.of(state.lens, camera: state.camera)
         VStack(spacing: 0) {
@@ -834,12 +832,8 @@ struct LensBarrel: View {
     }
 
     private func compensationRing(_ finish: BarrelFinish) -> some View {
-        RingDial(caption: "CORREZIONE", values: Self.compensations, selection: $state.compensation, finish: finish,
-                 label: { v in
-                     if v == 0 { return "0" }
-                     let whole = Int(abs(v)), half = abs(v) - Double(whole) > 0.1
-                     return (v > 0 ? "+" : "−") + (whole > 0 ? "\(whole)" : "") + (half ? "½" : "")
-                 },
+        RingDial(caption: "CORREZIONE", values: ControlRings.compensations, selection: $state.compensation, finish: finish,
+                 label: { ControlRings.label(compensation: $0) },
                  color: { $0 == 0 ? nil : ($0 > 0 ? finish.warning : (finish == .black ? Color(red: 0.55, green: 0.75, blue: 0.95) : Color(red: 0.10, green: 0.28, blue: 0.62))) })
     }
 

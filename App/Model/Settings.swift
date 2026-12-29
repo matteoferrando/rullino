@@ -90,6 +90,8 @@ struct Settings: Codable, Equatable {
     var latitude = false
     /// A telefono coricato i comandi si ridispongono attorno al mirino largo.
     var wideBody = true
+    /// Dove c'è il tasto Controllo fotocamera, ci si girano le ghiere della macchina.
+    var controlRings = true
 
     init() {}
 
@@ -119,6 +121,7 @@ struct Settings: Codable, Equatable {
         flag(.trueShutter, \.trueShutter)
         flag(.latitude, \.latitude)
         flag(.wideBody, \.wideBody)
+        flag(.controlRings, \.controlRings)
         if let w = try? c.decodeIfPresent(LabWait.self, forKey: .labWait) { labWait = w }
         if let b = try? c.decodeIfPresent(BorderStyle.self, forKey: .border) { border = b }
     }

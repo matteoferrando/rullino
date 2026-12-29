@@ -249,6 +249,11 @@ final class AppState: ObservableObject {
         phone.onFocus = { [weak self] diopters in
             DispatchQueue.main.async { self?.subject(at: diopters) }
         }
+        // il Controllo fotocamera gira le ghiere, e le ghiere sul tasto seguono la macchina
+        phone.onControl = { [weak self] kind, index, value in self?.turned(kind, index: index, value: value) }
+        objectWillChange.throttle(for: .milliseconds(200), scheduler: RunLoop.main, latest: true)
+            .sink { [weak self] _ in self?.syncControls() }.store(in: &bag)
+        DispatchQueue.main.async { [weak self] in self?.syncControls() }
         phone.$moduleTans.sink { [weak self] _ in DispatchQueue.main.async { self?.syncPhoneLens() } }.store(in: &bag)
         // il campo dell'obiettivo principale, una volta misurato, cambia il «N×» scritto sulle schede delle ottiche
         phone.$mainTan.removeDuplicates().dropFirst().sink { [weak self] _ in DispatchQueue.main.async { self?.objectWillChange.send() } }.store(in: &bag)

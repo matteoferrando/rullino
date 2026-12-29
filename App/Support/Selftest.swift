@@ -1247,6 +1247,112 @@ enum Selftest {
             check(false, "coricata: manca la macchina di prova")
         }
 
+        // 5j · le ghiere sul Controllo fotocamera: sono quelle della macchina, e girano nei due sensi
+        print("— controllo fotocamera")
+        if let cam = cat.camera("nikon-fm2") {
+            let old = state.settings
+            state.settings.manualFocus = false
+            state.settings.allModes = true
+            state.settings.controlRings = true
+            state.select(camera: cam)
+            if let fixed = cat.lenses(for: cam).first(where: { !$0.isZoom }) { state.select(lens: fixed) }
+            func kinds() -> [ControlRing.Kind] { state.controlRings.map(\.kind) }
+            func ring(_ kind: ControlRing.Kind) -> ControlRing? { state.controlRings.first { $0.kind == kind } }
+            func onButton(_ kind: ControlRing.Kind) -> ControlRing? { state.phone.debugControls.first { $0.kind == kind } }
+
+            state.select(mode: .manual)
+            check(kinds() == [.aperture, .shutter], "controllo fotocamera: in manuale le ghiere sono \(kinds())")
+            if let a = ring(.aperture), let s = ring(.shutter) {
+                check(a.values == state.apertures && a.labels == state.apertures.map { Exposure.label(aperture: $0) } && a.values[a.selected] == state.aperture,
+                      "controllo fotocamera: la ghiera dei diaframmi non è quella dell'ottica")
+                check(s.values == state.shutters && s.values[s.selected] == state.shutter, "controllo fotocamera: la ghiera dei tempi non è quella della macchina")
+                check(!a.title.isEmpty && !a.symbol.isEmpty && a.labels.allSatisfy { !$0.isEmpty }, "controllo fotocamera: ghiera senza nome")
+            }
+            // il dito gira dal tasto: la macchina segue, e al tasto torna la tacca giusta
+            state.syncControls()
+            let last = state.apertures.count - 1
+            state.phone.debugTurnControl(.aperture, index: last)
+            check(state.aperture == state.apertures[last], "controllo fotocamera: girato il diaframma dal tasto, la macchina resta a f/\(state.aperture)")
+            check(onButton(.aperture)?.selected == last, "controllo fotocamera: al tasto non torna la tacca del diaframma")
+            state.phone.debugTurnControl(.shutter, index: 0)
+            check(state.shutter == state.shutters[0], "controllo fotocamera: girati i tempi dal tasto, la macchina resta a \(state.shutter)")
+            // …e girando sullo schermo, il tasto segue
+            state.aperture = state.apertures[0]
+            state.syncControls()
+            check(onButton(.aperture)?.selected == 0, "controllo fotocamera: girato il diaframma a schermo, il tasto non segue")
+            // una tacca che non c'è non fa niente
+            state.phone.debugTurnControl(.aperture, index: 99)
+            check(state.aperture == state.apertures[0], "controllo fotocamera: una tacca inesistente sposta il diaframma")
+
+            state.select(mode: .aperturePriority)
+            check(kinds() == [.aperture, .compensation], "controllo fotocamera: a priorità di diaframma le ghiere sono \(kinds())")
+            state.syncControls()
+            state.phone.debugTurnControl(.compensation, index: 0)
+            check(state.compensation == -2, "controllo fotocamera: la correzione dal tasto dà \(state.compensation)")
+            // i tempi non sono più in mano al fotografo: una mossa arrivata in ritardo non li tocca
+            let kept = state.shutter
+            state.turned(.shutter, index: 0, value: state.shutters.last ?? kept)
+            check(state.shutter == kept, "controllo fotocamera: a priorità di diaframma il tasto cambia i tempi")
+            state.compensation = 0
+            state.select(mode: .shutterPriority)
+            check(kinds() == [.shutter, .compensation], "controllo fotocamera: a priorità di tempi le ghiere sono \(kinds())")
+            state.select(mode: .program)
+            check(kinds() == [.compensation], "controllo fotocamera: in programma le ghiere sono \(kinds())")
+            state.select(mode: .manual)
+
+            // il fuoco a mano porta la ghiera delle distanze
+            state.settings.manualFocus = true
+            check(kinds() == [.aperture, .shutter, .focus], "controllo fotocamera: col fuoco a mano le ghiere sono \(kinds())")
+            if let f = ring(.focus) {
+                check(f.values == state.focusStops && f.labels.last == "∞", "controllo fotocamera: la ghiera delle distanze non è quella dell'ottica")
+                state.syncControls()
+                state.phone.debugTurnControl(.focus, index: 0)
+                check(state.focusRing == state.focusStops[0], "controllo fotocamera: la distanza dal tasto dà \(state.focusRing)")
+                state.phone.debugTurnControl(.focus, index: f.values.count - 1)
+                check(!state.focusRing.isFinite, "controllo fotocamera: dal tasto non si arriva all'infinito")
+            }
+            state.settings.manualFocus = false
+
+            // uno zoom porta la ghiera delle focali; se si chiude mentre si allunga, il diaframma lo segue
+            if let zoom = cat.lenses(for: cam).first(where: { $0.isZoom }) {
+                state.select(lens: zoom)
+                check(kinds() == [.aperture, .shutter, .focal], "controllo fotocamera: con uno zoom le ghiere sono \(kinds())")
+                state.syncControls()
+                let far = state.lens.zoomStops.count - 1
+                state.phone.debugTurnControl(.focal, index: far)
+                check(state.lens.focal == state.lens.zoomStops[far], "controllo fotocamera: la focale dal tasto dà \(state.lens.focal)")
+                check(state.apertures.contains(state.aperture), "controllo fotocamera: dopo lo zoom dal tasto il diaframma \(state.aperture) non è sulla ghiera")
+                check(onButton(.focal)?.selected == far, "controllo fotocamera: al tasto non torna la tacca della focale")
+                if let fixed = cat.lenses(for: cam).first(where: { !$0.isZoom }) { state.select(lens: fixed) }
+            } else {
+                check(false, "controllo fotocamera: la macchina di prova non ha uno zoom")
+            }
+
+            // spento nelle Note, sul tasto non resta niente
+            state.settings.controlRings = false
+            state.syncControls()
+            check(state.controlRings.isEmpty && state.phone.debugControls.isEmpty, "controllo fotocamera: spento nelle Note, le ghiere restano sul tasto")
+            state.settings.controlRings = true
+
+            // le macchine a esposizione fissa non hanno ghiere da girare
+            if let box = cat.cameras.first(where: { c in c.fixedExposure != nil && !(cat.defaultLens(for: c)?.isZoom ?? false) }) {
+                state.select(camera: box)
+                check(kinds().isEmpty, "controllo fotocamera: la \(box.id) a esposizione fissa ha le ghiere \(kinds())")
+            }
+            // e in tutto il corredo ogni ghiera ha la tacca dentro la scala
+            for c in cat.cameras {
+                state.select(camera: c)
+                for r in state.controlRings {
+                    check(r.values.count > 1 && r.values.count == r.labels.count && r.values.indices.contains(r.selected),
+                          "controllo fotocamera: \(c.id), ghiera \(r.kind.name) con \(r.values.count) tacche e la \(r.selected) scelta")
+                }
+            }
+            state.select(camera: cam)
+            state.settings = old
+        } else {
+            check(false, "controllo fotocamera: manca la macchina di prova")
+        }
+
         // 6 · l'archivio regge il riavvio, e una fotografia si può buttare
         print("— archivio")
         let again = Library()

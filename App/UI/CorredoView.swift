@@ -1030,6 +1030,9 @@ private struct SettingsPage: View {
                 toggle("Tempi veri", "Il telefono espone davvero per il tempo che hai scelto: a 1/15 chi si muove viene mosso, a 1/1000 resta fermo. La luce la pareggia la sensibilità del sensore; se il tempo è troppo lungo o troppo breve per la luce che c'è, il telefono si ferma al più vicino che regge. Vale sotto il secondo e senza flash: dal secondo in su il mosso c'è già. Lo scatto parte un attimo dopo.", \.trueShutter)
 
                 SectionBar(title: "Meccanica").id("meccanica")
+                if state.phone.controlsSupported {
+                    toggle("Ghiere sul Controllo fotocamera", "Il tasto Controllo fotocamera dell'iPhone gira le ghiere della macchina: sfioralo per aprire una ghiera, sfioralo due volte per sceglierne un'altra, scorri col dito per girarla. Sono le stesse che vedi sotto il mirino: diaframma, tempi, correzione, focale, distanza. Premuto a fondo scatta, come sempre.", \.controlRings)
+                }
                 toggle("Leva di carica", "Sulle fotocamere senza motore la pellicola va fatta avanzare a mano dopo ogni scatto: trascina la leva, oppure toccala e basta.", \.manualWind)
                 toggle("Automatismi su ogni macchina", "Programma, priorità dei tempi e di diaframma anche sulle fotocamere nate solo manuali. Spento, ogni macchina ha soltanto i modi che aveva davvero.", \.allModes)
                 toggle("Sfocato dell'ottica", "Lo sfondo si sfoca quanto lo sfocherebbe quell'ottica a quel diaframma su quel formato: molto con un luminoso tutto aperto, niente a f/11. Il telefono deve riconoscere il soggetto, e non sempre ci azzecca.", \.lensBlur)

@@ -53,6 +53,8 @@ final class CameraController: NSObject, ObservableObject {
     @Published private(set) var extraRotation: Int = 0
     /// Il telefono ha un sensore che misura le distanze (LiDAR).
     @Published private(set) var canMeasureDepth = false
+    /// Il telefono ha il tasto Controllo fotocamera, e ci si possono portare le ghiere (da iOS 18).
+    @Published private(set) var controlsSupported = false
 
     /// Chiamata sulla coda video a ogni fotogramma (già ruotato in verticale), con il campo di quel fotogramma.
     var onFrame: ((CVPixelBuffer, Double) -> Void)?
@@ -61,6 +63,9 @@ final class CameraController: NSObject, ObservableObject {
     /// Chiamata sulla coda video qualche volta al secondo con la distanza a cui il telefono ha messo a fuoco,
     /// in diottrie (1/m). Vuota se questo obiettivo non sa dirla.
     var onFocus: ((Double?) -> Void)?
+    /// Chiamata sulla coda principale quando una ghiera viene girata dal Controllo fotocamera:
+    /// quale, su che tacca, e il valore inciso su quella tacca.
+    var onControl: ((ControlRing.Kind, Int, Double) -> Void)?
     /// Immagine fissa usata quando non c'è una fotocamera (simulatore).
     private(set) var demoImage: CGImage?
 
@@ -115,6 +120,12 @@ final class CameraController: NSObject, ObservableObject {
     /// Si vogliono le distanze misurate (lo dice AppState, prima ancora che la sessione parta).
     private var wantsDepth = false
     private var input: AVCaptureDeviceInput?
+    /// Le ghiere sul Controllo fotocamera (un `ControlDeck`, che esiste solo da iOS 18). Solo sulla coda della sessione.
+    private var controlDeck: AnyObject?
+    /// Le ghiere chieste dall'app, anche prima che la sessione sia pronta. Solo sulla coda della sessione.
+    private var controlRings: [ControlRing] = []
+    /// Le ultime ghiere chieste: per non ripetere la stessa richiesta. Solo sulla coda principale.
+    private var shownControls: [ControlRing] = []
     private var rotation: AVCaptureDevice.RotationCoordinator?
     private var rotationObservation: NSKeyValueObservation?
     private var delegates: [Int64: PhotoDelegate] = [:]
@@ -189,6 +200,44 @@ final class CameraController: NSObject, ObservableObject {
         DispatchQueue.main.async { self.status = s }
     }
 
+    // MARK: - Controllo fotocamera
+
+    /// Le ghiere da tenere sul Controllo fotocamera. Va chiamata dalla coda principale.
+    /// - Parameter answering: la mossa del dito sul tasto di cui l'app sta dando conto.
+    func setControls(_ rings: [ControlRing], answering: (kind: ControlRing.Kind, index: Int)? = nil) {
+        guard answering != nil || rings != shownControls else { return }
+        shownControls = rings
+        sessionQueue.async {
+            self.controlRings = rings
+            if #available(iOS 18.0, *), let deck = self.controlDeck as? ControlDeck { deck.set(rings, answering: answering) }
+        }
+    }
+
+    @available(iOS 18.0, *)
+    private func installControls() {
+        guard session.supportsControls, session.maxControlsCount > 0 else {
+            Diario.shared.fact("controllo fotocamera", "questo telefono non ce l'ha")
+            return
+        }
+        let deck = ControlDeck(session: session, queue: sessionQueue) { [weak self] kind, index, value in
+            DispatchQueue.main.async { self?.onControl?(kind, index, value) }
+        }
+        controlDeck = deck
+        DispatchQueue.main.async { self.controlsSupported = true }
+        deck.set(controlRings, answering: nil)
+    }
+
+    #if DEBUG
+    /// Nelle prove: le ghiere che in questo momento starebbero sul tasto.
+    var debugControls: [ControlRing] { shownControls }
+
+    /// Nelle prove: il dito gira una ghiera dal tasto.
+    func debugTurnControl(_ kind: ControlRing.Kind, index: Int) {
+        guard let ring = shownControls.first(where: { $0.kind == kind }), ring.values.indices.contains(index) else { return }
+        onControl?(kind, index, ring.values[index])
+    }
+    #endif
+
     private func startDemo() {
         demoImage = Self.loadDemoImage()
         DispatchQueue.main.async {
@@ -196,6 +245,7 @@ final class CameraController: NSObject, ObservableObject {
             self.tanHalfLong = 17.31 / 26
             self.mainTan = 17.31 / 26
             self.canMeasureDepth = ProcessInfo.processInfo.environment["RULLINO_DEMO_DEPTH"] != nil
+            self.controlsSupported = ProcessInfo.processInfo.environment["RULLINO_DEMO_CONTROLS"] != nil
             self.status = .demo
         }
     }
@@ -295,6 +345,7 @@ final class CameraController: NSObject, ObservableObject {
 
         let first = pick(wantedTan) ?? modules.first { $0.device.deviceType == .builtInWideAngleCamera } ?? modules[0]
         activate(first)
+        if #available(iOS 18.0, *) { installControls() }
         configured = true
         session.startRunning()
         publish(session.isRunning ? .running : .failed("La fotocamera non si è avviata."))

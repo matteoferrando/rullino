@@ -30,6 +30,7 @@ Il sito: [rullino.matteoferrando.com](https://rullino.matteoferrando.com).
 - **Lo sfocato**: lo sfondo si sfoca quanto lo sfocherebbe quell'ottica a quel diaframma su quel formato. Sugli iPhone col LiDAR le distanze sono misurate: lo sfocato cresce con la distanza dal piano a fuoco, davanti e dietro, e il fuoco sta dove tocchi il mirino. Sugli altri si riconosce il soggetto.
 - **La schermata di blocco**: da iOS 18 la macchina si apre anche a telefono bloccato, dal comando sulla schermata di blocco, dal Centro di Controllo, dal tasto Azione o dal Controllo fotocamera. C'è la macchina col corredo lasciato nell'app; le pose restano latenti e l'app le ritira e le sviluppa quando la riapri.
 - **La macchina per il lungo**: girando il telefono i comandi si ridispongono attorno al mirino largo, come su una macchina tenuta coricata: calotta e accessori da una parte, carica, scatto e pellicola dall'altra. Stigmometro e pozzetto seguono la macchina, e la fotografia esce per il lungo. Dalle Note si può lasciare tutto fermo.
+- **Il Controllo fotocamera**: sugli iPhone che hanno il tasto (da iOS 18), sfiorandolo si girano le ghiere della macchina — diaframma, tempi, correzione, focale, distanza — le stesse che stanno sotto il mirino, e la macchina a schermo le segue. Premuto a fondo scatta. Si spegne dalle Note.
 - **La meccanica**: leva di carica, rotella, châssis per le lastre, contapose, rumori di otturatore e motore, vibrazioni. Le macchine col motore avanzano da sole, le usa e getta hanno la loro pellicola e 27 pose.
 - **I provini**: ogni rullino resta in archivio come foglio di provini a contatto, che si può condividere come immagine; ogni fotografia si può mandare anche con la scheda dei dati di scatto.
 - **La copia su iCloud**: fotografie, negativi e archivio vengono copiati nella cartella dell'app sul tuo iCloud Drive. La copia nella libreria Foto resta spenta finché non la accendi.
@@ -44,6 +45,7 @@ App nativa: SwiftUI per l'interfaccia, AVFoundation per la ripresa, Metal per il
 | `App/Core/Engine` | Il motore: curve della pellicola, grana, alone, resa dell'ottica, shader Metal |
 | `App/Core/Engine/PhoneZoom.swift` | L'aritmetica che fa combaciare l'ottica scelta con lo zoom del telefono |
 | `App/Core/Engine/ManualFocus.swift` | La ghiera delle distanze: tacche, distanza minima, errore di fuoco |
+| `App/Core/Engine/ControlRings.swift` | Le ghiere sul Controllo fotocamera: le tacche, e chi ha mosso per ultimo fra il dito e l'app |
 | `App/Core/Engine/TrueShutter.swift` | I tempi veri: come pareggiare tempo e sensibilità, e quanto resta da recuperare |
 | `App/Core/Catalog` | Tipi del catalogo, lettura e controllo di coerenza |
 | `App/Core/Resources` | Tutto il catalogo in JSON: macchine, ottiche, innesti, pellicole, filtri, rivelatori |
@@ -53,7 +55,7 @@ App nativa: SwiftUI per l'interfaccia, AVFoundation per la ripresa, Metal per il
 | `App/Model/Latitudine.swift` | La luce oltre il bianco: lettura dello scatto, controllo, negativo a dieci bit |
 | `App/UI` | Schermata di ripresa (in piedi in `CameraScreen.swift`, coricata in `CameraWide.swift`, i pezzi comuni in `CameraParts.swift`), corredo, provini |
 | `App/Support` | Lingua (`en.json`), nomi, laboratorio, schermata di blocco, diario e rapporto di diagnostica, autotest, schermate |
-| `Tests/RullinoCoreTests` | I test del motore, del catalogo, dello zoom, del fuoco e dei tempi (`swift test`) |
+| `Tests/RullinoCoreTests` | I test del motore, del catalogo, dello zoom, del fuoco, dei tempi e delle ghiere sul tasto (`swift test`) |
 | `Estensioni/Scatto` | L'estensione che porta la macchina sulla schermata di blocco (riusa il codice di `App/`) |
 | `Estensioni/Comandi` | Il comando per schermata di blocco, Centro di Controllo e tasto Azione |
 | `Estensioni/Comune` | Il comando condiviso fra app ed estensioni |
