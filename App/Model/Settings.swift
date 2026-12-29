@@ -84,6 +84,10 @@ struct Settings: Codable, Equatable {
     var plainNames = false
     /// Sulle macchine senza autofocus il fuoco si mette a mano, sulla ghiera delle distanze.
     var manualFocus = false
+    /// Sotto il secondo il telefono espone davvero per il tempo scelto sulla ghiera: il mosso è quello vero.
+    var trueShutter = false
+    /// La pellicola riceve anche la luce che il telefono schiaccia sotto il bianco (la mappa delle alte luci dello scatto).
+    var latitude = false
 
     init() {}
 
@@ -110,6 +114,8 @@ struct Settings: Codable, Equatable {
         flag(.cloudBackup, \.cloudBackup)
         flag(.plainNames, \.plainNames)
         flag(.manualFocus, \.manualFocus)
+        flag(.trueShutter, \.trueShutter)
+        flag(.latitude, \.latitude)
         if let w = try? c.decodeIfPresent(LabWait.self, forKey: .labWait) { labWait = w }
         if let b = try? c.decodeIfPresent(BorderStyle.self, forKey: .border) { border = b }
     }

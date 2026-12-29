@@ -39,18 +39,22 @@ struct LensU {
     float4 gradGeom;    // xy = direzione del cielo nel fotogramma, z = morbidezza del passaggio
     float4 aid;         // fuoco a mano nel mirino: x = aiuto (1 stigmometro e microprismi, 2 telemetro), y = scarto, z = sfocatura del vetro
     float4 aidGeom;     // stigmometro: x = raggio del cerchio spezzato, y = della corona; telemetro: xy = semilati del riquadro
+    float4 source;      // x = quanto rendere allo scatto prima di tutto (tempi veri), y = livello oltre il quale le alte luci non si riaprono più
 };
 
-static inline float3 srcAt(texture2d<float> src, sampler s, float4 crop, float expand, float2 p) {
+// ex: x = quanto riaprire le alte luci, y = luce da rendere allo scatto, z = livello oltre il quale non si riapre più
+static inline float3 srcAt(texture2d<float> src, sampler s, float4 crop, float3 expand, float2 p) {
     float2 uv = crop.xy + float2(p.x, -p.y) * crop.zw;
-    float3 lin = src.sample(s, uv).rgb;
+    // tempi veri: quello che è mancato allo scatto si rende qui, prima di ogni altro conto
+    float3 lin = src.sample(s, uv).rgb * expand.y;
     // il telefono comprime le alte luci: qui si riaprono, così la spalla della pellicola ha materia su cui lavorare
-    // (sul livello complessivo, non per canale: i colori saturi non devono cambiare tinta)
-    float w = min(0.75 * dot(lin, float3(0.2126, 0.7152, 0.0722)) + 0.25 * max(lin.r, max(lin.g, lin.b)), 1.0);
-    return lin * mix(1.0, 1.0 / (1.02 - 0.72 * w), expand);
+    // (sul livello complessivo, non per canale: i colori saturi non devono cambiare tinta).
+    // Uno scatto che porta già la sua luce oltre il bianco si riapre solo nei mezzi toni: il resto ce l'ha di suo.
+    float w = min(0.75 * dot(lin, float3(0.2126, 0.7152, 0.0722)) + 0.25 * max(lin.r, max(lin.g, lin.b)), expand.z);
+    return lin * mix(1.0, 1.0 / (1.02 - 0.72 * w), expand.x);
 }
 
-static inline float3 srcCA(texture2d<float> src, sampler s, float4 crop, float expand, float ca, float2 p) {
+static inline float3 srcCA(texture2d<float> src, sampler s, float4 crop, float3 expand, float ca, float2 p) {
     if (ca <= 0.0) return srcAt(src, s, crop, expand, p);
     return float3(srcAt(src, s, crop, expand, p * (1.0 + ca)).r,
                   srcAt(src, s, crop, expand, p).g,
@@ -96,7 +100,7 @@ fragment float4 fs_lens(VOut in [[stage_in]],
     int taps = int(u.soft.z);
     float3 acc = float3(0.0);
     if (taps <= 1) {
-        acc = srcCA(src, s, u.crop, u.soft.w, u.optics.y, pd);
+        acc = srcCA(src, s, u.crop, float3(u.soft.w, u.source.x, u.source.y), u.optics.y, pd);
     } else {
         float rad = u.soft.x + u.soft.y * r2 * r2;
         rad = sqrt(rad * rad + view * view);
@@ -109,13 +113,13 @@ fragment float4 fs_lens(VOut in [[stage_in]],
             float th = fi * 2.39996323;
             float2 d = rr * float2(cos(th), sin(th));
             float2 off = d * rad + tang * d.x * sw;
-            acc += srcCA(src, s, u.crop, u.soft.w, u.optics.y, pd + off / asp);
+            acc += srcCA(src, s, u.crop, float3(u.soft.w, u.source.x, u.source.y), u.optics.y, pd + off / asp);
         }
         acc /= n;
     }
     if (ghost > 0.0) {
         float2 pg = pd + float2(u.aid.y / asp.x * u.aspectFlip.z, 0.0);
-        float3 second = srcAt(src, s, u.crop, u.soft.w, pg);
+        float3 second = srcAt(src, s, u.crop, float3(u.soft.w, u.source.x, u.source.y), pg);
         acc = mix(acc, acc * 0.80 + second * float3(0.62, 0.52, 0.24), ghost);
     }
     float vig = exp2(-u.optics.w * (0.6 * r2 + 0.4 * r2 * r2));

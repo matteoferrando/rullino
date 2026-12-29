@@ -265,15 +265,21 @@ extension AppState {
         let focus = focusShot
         noteFocus()
         let demo = phone.status == .demo
+        // tempi veri: sotto il secondo, senza lampo e senza doppia esposizione (due pose con recuperi diversi non si sommano)
+        let held: Double? = settings.trueShutter && long == nil && !withFlash && !first && pending == nil && reading.shutter < 1
+            ? reading.shutter : nil
+        // sulla schermata di blocco la memoria è poca: lì la fotografia resta quella normale
+        let latitude = settings.latitude && locked == nil && Latitude.capable
 
         Task {
             // se il telefono viene bloccato subito dopo lo scatto, lo sviluppo ha ancora qualche secondo per finire
             let pass = BackgroundPass("sviluppo")
             defer { pass.end() }
             do {
-                let photo = long == nil ? try await phone.capture(detail: zoom, quiet: quiet, flash: withFlash)
+                let photo = long == nil ? try await phone.capture(detail: zoom, quiet: quiet, flash: withFlash, shutter: held)
                                         : try await phone.endLongExposure()
-                var exposed = try await darkroom.expose(photo, focal: setup.lens.focal, format: setup.format)
+                setup.sourceLift = photo.lift
+                var exposed = try await darkroom.expose(photo, focal: setup.lens.focal, format: setup.format, latitude: latitude)
                 if withFlash, demo { exposed.image = Darkroom.fakeFlash(exposed.image) }
                 if blur || focus != nil {
                     exposed.image = await Defocus.apply(to: exposed.image, lens: setup.lens, format: setup.format,
@@ -331,18 +337,20 @@ extension AppState {
         // sulla schermata di blocco le pose restano latenti: le sviluppa l'app, quando le ritira
         let immediate = locked == nil && (!settings.developWhenFinished || setup.film.category == .instant)
         let keep = settings.keepNegatives || !immediate
-        let negative = Negative(id: id, rollID: rollNow.id, frame: frame, date: date, cameraID: setup.camera.id, lensID: setup.lens.id,
+        var negative = Negative(id: id, rollID: rollNow.id, frame: frame, date: date, cameraID: setup.camera.id, lensID: setup.lens.id,
                                 filmID: setup.film.id, formatID: setup.format.id, aperture: reading.aperture, shutter: reading.shutter,
                                 delta: delta, ei: rollNow.ei, expired: rollNow.expired, filters: setup.filters.map(\.id), leak: setup.leak,
                                 seed: setup.seed, geometry: exposed.geometry,
                                 file: "\(folder)/\(String(format: "%02d", frame))-\(id.uuidString.prefix(8))-n.heic",
                                 flash: flash ? true : nil, double: double ? true : nil,
-                                focal: setup.lens.isZoom ? setup.lens.focal : nil)
+                                focal: setup.lens.isZoom ? setup.lens.focal : nil,
+                                lift: setup.sourceLift > 0 ? setup.sourceLift : nil)
         if keep {
             let image = exposed.image
-            let data = await Task.detached(priority: .userInitiated) { Darkroom.negativeData(image) }.value
-            guard let data else { throw DarkroomError.encode }
-            try data.write(to: library.url(negative.file), options: .atomic)
+            let saved = await Task.detached(priority: .userInitiated) { Darkroom.negativeData(image) }.value
+            guard let saved else { throw DarkroomError.encode }
+            try saved.data.write(to: library.url(negative.file), options: .atomic)
+            if saved.wide { negative.wide = true }
             library.add(negative)
         }
         guard immediate else { return }

@@ -45,7 +45,7 @@ public final class FilmEngine {
     private static let grainSigma: Float = 36.0 / 255.0
 
     // Devono rispecchiare le struct Metal in Shaders.swift.
-    private struct LensU { var crop, aspectFlip, optics, soft, gain, grad, gradGeom, aid, aidGeom: SIMD4<Float> }
+    private struct LensU { var crop, aspectFlip, optics, soft, gain, grad, gradGeom, aid, aidGeom, source: SIMD4<Float> }
     private struct VecU { var p: SIMD4<Float> }
     private struct VecU2 { var p, q: SIMD4<Float> }
     private struct FilmU {
@@ -193,8 +193,33 @@ public final class FilmEngine {
         return (t, cv)
     }
 
-    /// Texture (lettura lineare) da un'immagine, convertita in sRGB a 8 bit.
+    /// Un'immagine che porta luce oltre il bianco: sedici bit in virgola mobile.
+    /// Con uno scatto che porta la luce oltre il bianco, le alte luci si riaprono «a stima» solo fino a qui: sopra, la luce è quella vera.
+    public static let wideKnee: Float = 0.6
+
+    public static func isWide(_ image: CGImage) -> Bool {
+        image.bitsPerComponent == 16 && image.bitmapInfo.contains(.floatComponents)
+    }
+
+    /// Texture in virgola mobile da un'immagine che porta luce oltre il bianco: i valori restano quelli, lineari.
+    private func wideTexture(from image: CGImage) -> MTLTexture? {
+        let w = image.width, h = image.height
+        let info = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.floatComponents.rawValue | CGBitmapInfo.byteOrder16Little.rawValue
+        guard w > 0, h > 0, let space = CGColorSpace(name: CGColorSpace.extendedLinearSRGB),
+              let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 16, bytesPerRow: w * 8, space: space, bitmapInfo: info),
+              let data = ctx.data else { return nil }
+        ctx.interpolationQuality = .high
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba16Float, width: w, height: h, mipmapped: false)
+        d.usage = .shaderRead
+        guard let t = device.makeTexture(descriptor: d) else { return nil }
+        t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: data, bytesPerRow: ctx.bytesPerRow)
+        return t
+    }
+
+    /// Texture (lettura lineare) da un'immagine: sRGB a 8 bit, oppure in virgola mobile se porta luce oltre il bianco.
     public func texture(from image: CGImage) -> MTLTexture? {
+        if Self.isWide(image), let wide = wideTexture(from: image) { return wide }
         let w = image.width, h = image.height
         guard w > 0, h > 0, let space = CGColorSpace(name: CGColorSpace.sRGB),
               let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space,
@@ -289,7 +314,9 @@ public final class FilmEngine {
                        grad: [r.gradRGB.x, r.gradRGB.y, r.gradRGB.z, r.gradAmount],
                        gradGeom: [r.gradUp.x, r.gradUp.y, r.gradSoft, 0],
                        aid: [r.aidKind, r.aidOffset, r.viewBlur, 0],
-                       aidGeom: [r.aidSize.x, r.aidSize.y, 0, 0])
+                       aidGeom: [r.aidSize.x, r.aidSize.y, 0, 0],
+                       // uno scatto in virgola mobile porta già la luce delle sue alte luci: lì non c'è da indovinarla
+                       source: [max(r.sourceGain, 0.01), source.pixelFormat == .rgba16Float ? Self.wideKnee : 1, 0, 0])
         pass(cb, to: scene, pipeline: try pipeline("fs_lens", format: Self.hdr)) { e in
             e.setFragmentTexture(source, index: 0)
             e.setFragmentBytes(&lu, length: MemoryLayout<LensU>.stride, index: 0)

@@ -19,6 +19,8 @@ struct CapturedPhoto {
     var depth: DepthMap? = nil
     /// Lo zoom che la fotocamera aveva già applicato: `tanHalfLong` è il campo che ne resta.
     var zoom: Double = 1
+    /// Tempi veri: di quanti stop lo scatto è arrivato più scuro del dovuto, perché la sensibilità non bastava.
+    var lift: Double = 0
 }
 
 enum CameraError: LocalizedError {
@@ -103,6 +105,12 @@ final class CameraController: NSObject, ObservableObject {
     /// Il fuoco si mette a mano sulla ghiera dell'app: il telefono resta in autofocus continuo al centro
     /// e fa da telemetro. Toccare il mirino sposta soltanto la lettura della luce.
     private var byHand = false
+    #if DEBUG
+    /// Nelle prove: lo scatto successivo fotografa questa scena invece di quella dimostrativa (serve per la luce oltre il bianco).
+    var debugScene: CGImage?
+    #endif
+    /// Tempi veri: da quando il telefono sta esponendo col tempo scelto per uno scatto (vuoto = espone da solo). Solo sulla coda della sessione.
+    private var customSince: Date?
     private var byHandWanted = false
     /// Si vogliono le distanze misurate (lo dice AppState, prima ancora che la sessione parta).
     private var wantsDepth = false
@@ -748,13 +756,58 @@ final class CameraController: NSObject, ObservableObject {
                        bitmapInfo: info, provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
+    // MARK: Tempi veri
+
+    /// Regola il telefono sul tempo scelto, pareggiando con la sensibilità, e aspetta che sia così. Da chiamare sulla coda della sessione.
+    /// - Returns: quello che si è potuto fare, oppure nil se si scatta come sempre.
+    private func holdShutter(_ seconds: Double, on d: AVCaptureDevice) -> TrueShutter.Plan? {
+        guard d.isExposureModeSupported(.custom) else {
+            Diario.shared.note("tempi veri: questo obiettivo non li permette")
+            return nil
+        }
+        let f = d.activeFormat
+        guard let plan = TrueShutter.plan(wanted: seconds, nowDuration: CMTimeGetSeconds(d.exposureDuration), nowISO: Double(d.iso),
+                                          offset: Double(d.exposureTargetOffset),
+                                          minDuration: CMTimeGetSeconds(f.minExposureDuration), maxDuration: CMTimeGetSeconds(f.maxExposureDuration),
+                                          minISO: Double(f.minISO), maxISO: Double(f.maxISO)),
+              (try? d.lockForConfiguration()) != nil else { return nil }
+        let set = DispatchSemaphore(value: 0)
+        let refused = RLTentare {
+            d.setExposureModeCustom(duration: CMTime(seconds: plan.duration, preferredTimescale: 1_000_000), iso: Float(plan.iso)) { _ in set.signal() }
+        }
+        d.unlockForConfiguration()
+        if let refused {
+            Diario.shared.note("tempi veri rifiutati: \(refused)")
+            releaseShutter(force: true)
+            return nil
+        }
+        customSince = Date()
+        // lo scatto parte quando il telefono espone davvero così; se non lo conferma in tempo si scatta lo stesso
+        let late = set.wait(timeout: .now() + 0.4) == .timedOut
+        Diario.shared.note(String(format: "tempi veri: chiesto 1/%.0f, il telefono espone 1/%.0f a %.0f ISO, da recuperare %.1f stop%@",
+                                  1 / seconds, 1 / plan.duration, plan.iso, plan.lift, late ? " (conferma in ritardo)" : ""))
+        return plan
+    }
+
+    /// Finito lo scatto il telefono torna a esporre da solo. Da chiamare sulla coda della sessione.
+    /// - Parameter olderThan: lascia stare una regolazione più recente di così (è quella di uno scatto che sta partendo).
+    private func releaseShutter(force: Bool = false, olderThan: TimeInterval = 0) {
+        guard force || customSince.map({ Date().timeIntervalSince($0) >= olderThan }) == true else { return }
+        customSince = nil
+        guard let d = current, (try? d.lockForConfiguration()) != nil else { return }
+        if d.isExposureModeSupported(.continuousAutoExposure) { d.exposureMode = .continuousAutoExposure }
+        d.unlockForConfiguration()
+    }
+
     /// - Parameter detail: quanto il fotogramma verrà ancora ritagliato dopo lo zoom: decide quanto grande chiedere la fotografia.
     /// - Parameter flash: fa scattare il lampo del telefono, dove c'è.
-    func capture(detail: Double, quiet: Bool = false, flash: Bool = false) async throws -> CapturedPhoto {
+    /// - Parameter shutter: tempi veri: il telefono espone per questo tempo, in secondi. Vuoto = sceglie lui.
+    func capture(detail: Double, quiet: Bool = false, flash: Bool = false, shutter: Double? = nil) async throws -> CapturedPhoto {
         if demoImage != nil {
             let f = field()
             var photo = CapturedPhoto(data: nil, image: demoFrame, extraRotation: 0, tanHalfLong: f.tan, zoom: f.zoom)
             #if DEBUG
+            if let debugScene { photo.image = debugScene }
             if ProcessInfo.processInfo.environment["RULLINO_DEMO_DEPTH"] != nil, wantsDepthDemo { photo.depth = DepthMap.demo() }
             #endif
             return photo
@@ -769,6 +822,8 @@ final class CameraController: NSObject, ObservableObject {
                 var field = self.field()
                 let extra = (Int((self.rotation?.videoRotationAngleForHorizonLevelCapture ?? 90).rounded()) - 90 + 360) % 360
                 let focus = self.focusPoint
+                var lift = 0.0
+                if let shutter, !flash { lift = self.holdShutter(shutter, on: device)?.lift ?? 0 }
 
                 /// Prepara e fa partire lo scatto. Restituisce il motivo, se AVFoundation lo rifiuta.
                 func fire(depth: Bool) -> String? {
@@ -779,18 +834,25 @@ final class CameraController: NSObject, ObservableObject {
                         settings = AVCapturePhotoSettings()
                     }
                     let id = settings.uniqueID
+                    let taken = lift
                     let delegate = PhotoDelegate(depth: depth, focus: focus) { [weak self] result in
-                        self?.sessionQueue.async { self?.delegates[id] = nil }
+                        self?.sessionQueue.async {
+                            self?.delegates[id] = nil
+                            self?.releaseShutter()
+                        }
                         switch result {
                         case .success(let shot):
                             cont.resume(returning: CapturedPhoto(data: shot.data, image: nil, extraRotation: extra, tanHalfLong: field.tan,
-                                                                 depth: shot.depth, zoom: field.zoom))
+                                                                 depth: shot.depth, zoom: field.zoom, lift: taken))
                         case .failure(let e):
                             cont.resume(throwing: e)
                         }
                     }
+                    // l'otturatore si è chiuso: il telefono può tornare a esporre da solo, senza aspettare che la fotografia sia pronta
+                    delegate.captured = { [weak self] in self?.sessionQueue.async { self?.releaseShutter() } }
                     let refused = RLTentare {
-                        settings.photoQualityPrioritization = .balanced
+                        // coi tempi veri serve una posa sola: più pose fuse insieme cancellerebbero il mosso che si è voluto
+                        settings.photoQualityPrioritization = self.customSince != nil ? .speed : .balanced
                         settings.flashMode = flash && self.photoOutput.supportedFlashModes.contains(.on) ? .on : .off
                         // il «clic» di sistema si può togliere solo dove iOS lo consente (non in Giappone o in Corea)
                         if quiet, #available(iOS 18.0, macCatalyst 18.0, *), self.photoOutput.isShutterSoundSuppressionSupported {
@@ -826,10 +888,13 @@ final class CameraController: NSObject, ObservableObject {
                     Diario.shared.note("scatto con le distanze rifiutato: da qui in poi se ne fa a meno")
                     self.depthBroken = true
                     self.activate(m)
-                    // la fotocamera è cambiata: campo e zoom sono i suoi
+                    // la fotocamera è cambiata: campo e zoom sono i suoi, e il tempo va chiesto di nuovo
                     field = self.field()
+                    self.customSince = nil
+                    if let shutter, !flash, let again = self.current { lift = self.holdShutter(shutter, on: again)?.lift ?? 0 }
                 }
                 if let reason = fire(depth: false) {
+                    self.releaseShutter(force: true)
                     Diario.shared.note("scatto rifiutato: \(reason)")
                     cont.resume(throwing: CameraError.capture(reason))
                 }
@@ -890,6 +955,8 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
         if let long { accumulate(pb, into: long) }
         onFrame?(pb, fieldTan(sampleBuffer, pb))
         frameCount += 1
+        // rete di sicurezza dei tempi veri: se uno scatto non ha rimesso l'esposizione automatica, la si rimette qui
+        if frameCount % 45 == 0 { sessionQueue.async { self.releaseShutter(olderThan: 4) } }
         if frameCount % 6 == 0, let d = current {
             let t = CMTimeGetSeconds(d.exposureDuration)
             let n = Double(d.lensAperture)
@@ -923,6 +990,8 @@ private final class PhotoDelegate: NSObject, AVCapturePhotoCaptureDelegate {
     /// Il punto toccato per mettere a fuoco, se ce n'è uno.
     private let focus: CGPoint?
     private var finished = false
+    /// Chiamata quando l'esposizione è stata fatta, prima che la fotografia sia pronta.
+    var captured: (() -> Void)?
 
     init(depth: Bool, focus: CGPoint?, done: @escaping (Result<Shot, Error>) -> Void) {
         self.depth = depth
@@ -940,6 +1009,11 @@ private final class PhotoDelegate: NSObject, AVCapturePhotoCaptureDelegate {
         } else {
             done(.failure(CameraError.noData))
         }
+    }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, didCapturePhotoFor resolvedSettings: AVCaptureResolvedPhotoSettings) {
+        captured?()
+        captured = nil
     }
 
     /// Se lo scatto fallisce prima di produrre un'immagine, il primo metodo non arriva mai: si chiude qui.

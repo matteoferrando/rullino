@@ -25,6 +25,8 @@ Il sito: [rullino.matteoferrando.com](https://rullino.matteoferrando.com).
 - **L'inquadratura dell'ottica**: ogni ottica inquadra quanto inquadrerebbe davvero su quel formato. L'app sceglie l'obiettivo del telefono più adatto e gli chiede lo zoom vero fino al fotogramma (un 50 mm sul 24×36 è il 2× di un iPhone col 24 mm), così il mirino resta nitido e la fotografia nasce dal sensore, non da un ritaglio. Il campo si legge dalla calibrazione di ogni fotogramma, dove il telefono la dà. Su ogni scheda c'è scritto a quale zoom del telefono corrisponde.
 - **Gli zoom**: gli zoom d'epoca delle reflex hanno la ghiera delle focali, con le tacche incise sul barilotto; le compatte zoom hanno il bilanciere W/T. Più lo zoom si allunga più si chiude, se era a luminosità variabile, e cambia la distorsione, dal barile al cuscinetto. Ogni fotografia ricorda a che focale era, e la ristampa la ritrova.
 - **Il fuoco a mano** (nelle Note, spento di fabbrica): sulle macchine senza autofocus compare la ghiera delle distanze, con le tacche incise, e il fuoco lo metti tu. Nelle reflex c'è lo stigmometro con la corona di microprismi, nelle telemetro la doppia immagine nel riquadro, su pozzetti e banchi ottici il vetro smerigliato; le macchine a stima vogliono la distanza a occhio, e quelle a fuoco fisso hanno il loro piano e basta. A fare da telemetro è l'autofocus del telefono: se sbagli tacca la fotografia viene sfocata, tanto più quanto l'ottica è luminosa e aperta.
+- **I tempi veri** (nelle Note, spento di fabbrica): sotto il secondo il telefono espone davvero per il tempo scelto sulla ghiera, e la sensibilità del sensore pareggia la luce. A 1/15 chi si muove viene mosso, a 1/1000 resta fermo. Se il tempo non regge con la luce che c'è, il telefono si ferma al più vicino possibile e il laboratorio recupera il resto.
+- **La latitudine di posa** (nelle Note, spenta di fabbrica): lo scatto si legge con la luce vera delle alte luci, quella che il telefono conserva a parte e di solito schiaccia sotto il bianco. Arriva alla pellicola in virgola mobile, e il negativo la conserva (HEIF a dieci bit): sottoesponendo o ristampando più scuro, nuvole e riflessi tornano. Se uno scatto non la porta con sé, o se le due letture non combaciano nei mezzi toni, si sviluppa come sempre.
 - **Lo sfocato**: lo sfondo si sfoca quanto lo sfocherebbe quell'ottica a quel diaframma su quel formato. Sugli iPhone col LiDAR le distanze sono misurate: lo sfocato cresce con la distanza dal piano a fuoco, davanti e dietro, e il fuoco sta dove tocchi il mirino. Sugli altri si riconosce il soggetto.
 - **La schermata di blocco**: da iOS 18 la macchina si apre anche a telefono bloccato, dal comando sulla schermata di blocco, dal Centro di Controllo, dal tasto Azione o dal Controllo fotocamera. C'è la macchina col corredo lasciato nell'app; le pose restano latenti e l'app le ritira e le sviluppa quando la riapri.
 - **La meccanica**: leva di carica, rotella, châssis per le lastre, contapose, rumori di otturatore e motore, vibrazioni. Le macchine col motore avanzano da sole, le usa e getta hanno la loro pellicola e 27 pose.
@@ -41,14 +43,16 @@ App nativa: SwiftUI per l'interfaccia, AVFoundation per la ripresa, Metal per il
 | `App/Core/Engine` | Il motore: curve della pellicola, grana, alone, resa dell'ottica, shader Metal |
 | `App/Core/Engine/PhoneZoom.swift` | L'aritmetica che fa combaciare l'ottica scelta con lo zoom del telefono |
 | `App/Core/Engine/ManualFocus.swift` | La ghiera delle distanze: tacche, distanza minima, errore di fuoco |
+| `App/Core/Engine/TrueShutter.swift` | I tempi veri: come pareggiare tempo e sensibilità, e quanto resta da recuperare |
 | `App/Core/Catalog` | Tipi del catalogo, lettura e controllo di coerenza |
 | `App/Core/Resources` | Tutto il catalogo in JSON: macchine, ottiche, innesti, pellicole, filtri, rivelatori |
 | `App/Core/Sound` | I rumori della meccanica, sintetizzati |
 | `App/Camera` | Fotocamera del telefono e mirino |
 | `App/Model` | Stato dell'app, archivio dei rullini e dei negativi, camera oscura, corredi, copia su iCloud |
+| `App/Model/Latitudine.swift` | La luce oltre il bianco: lettura dello scatto, controllo, negativo a dieci bit |
 | `App/UI` | Schermata di ripresa, corredo, provini |
 | `App/Support` | Lingua (`en.json`), nomi, laboratorio, schermata di blocco, diario e rapporto di diagnostica, autotest, schermate |
-| `Tests/RullinoCoreTests` | I test del motore, del catalogo, dello zoom e del fuoco (`swift test`) |
+| `Tests/RullinoCoreTests` | I test del motore, del catalogo, dello zoom, del fuoco e dei tempi (`swift test`) |
 | `Estensioni/Scatto` | L'estensione che porta la macchina sulla schermata di blocco (riusa il codice di `App/`) |
 | `Estensioni/Comandi` | Il comando per schermata di blocco, Centro di Controllo e tasto Azione |
 | `Estensioni/Comune` | Il comando condiviso fra app ed estensioni |

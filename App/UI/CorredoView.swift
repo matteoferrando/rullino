@@ -1026,6 +1026,7 @@ private struct SettingsPage: View {
 
                 SectionBar(title: "Come una volta", note: "per chi vuole fare tutto a mano").id("unavolta")
                 toggle("Fuoco a mano", "Sulle macchine senza autofocus compare la ghiera delle distanze, e il fuoco lo metti tu. Nelle reflex guardi lo stigmometro al centro del mirino: quando le due metà dell'immagine combaciano, sei a fuoco. Nelle macchine a telemetro fai coincidere le due immagini nel riquadro; su pozzetti e banchi ottici guardi quando il vetro smerigliato è nitido. Nelle macchine a stima scegli la distanza a occhio, e in quelle a fuoco fisso i soggetti troppo vicini vengono morbidi. Se sbagli, la fotografia viene sfocata. Le distanze sulla ghiera sono indicative: le misura l'autofocus del telefono.", \.manualFocus)
+                toggle("Tempi veri", "Il telefono espone davvero per il tempo che hai scelto: a 1/15 chi si muove viene mosso, a 1/1000 resta fermo. La luce la pareggia la sensibilità del sensore; se il tempo è troppo lungo o troppo breve per la luce che c'è, il telefono si ferma al più vicino che regge. Vale sotto il secondo e senza flash: dal secondo in su il mosso c'è già. Lo scatto parte un attimo dopo.", \.trueShutter)
 
                 SectionBar(title: "Meccanica").id("meccanica")
                 toggle("Leva di carica", "Sulle fotocamere senza motore la pellicola va fatta avanzare a mano dopo ogni scatto: trascina la leva, oppure toccala e basta.", \.manualWind)
@@ -1034,6 +1035,8 @@ private struct SettingsPage: View {
                 if state.phone.canMeasureDepth, state.settings.lensBlur {
                     toggle("Distanze misurate", "Questo iPhone ha il LiDAR, che misura le distanze: lo sfocato cresce con la distanza dal piano a fuoco, davanti e dietro, come in un'ottica vera. Il fuoco sta sul soggetto, oppure dove tocchi il mirino. Oltre i cinque metri circa il LiDAR non arriva più. Spento, si torna al solo riconoscimento del soggetto.", \.measuredBlur)
                 }
+                toggle("Latitudine di posa", "La pellicola riceve anche la luce che il telefono di solito schiaccia sotto il bianco: sottoesponendo tornano le nuvole e i riflessi, e un negativo sovraesposto regge come reggeva davvero. Se uno scatto non porta con sé quella luce, si sviluppa come sempre. I negativi occupano un po' di più.", \.latitude)
+                    .id("latitudine")
                 toggle("Infiltrazioni di luce", "Le fotocamere dalla tenuta incerta ogni tanto bruciano un bordo del fotogramma.", \.lightLeaks)
                 toggle("Rumori della meccanica", "Otturatore, specchio, leva di carica, motore e ghiere si fanno sentire, ogni macchina con la sua voce. Con l'iPhone in silenzioso tacciono.", \.sounds)
                 toggle("Vibrazioni", "Un colpetto sotto le dita a ogni scatto e a ogni tacca delle ghiere.", \.haptics)

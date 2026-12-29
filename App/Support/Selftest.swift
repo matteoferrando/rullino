@@ -1046,6 +1046,131 @@ enum Selftest {
             state.wind()
         }
 
+        // 5h · la latitudine di posa: la luce oltre il bianco arriva alla pellicola, al negativo e alla ristampa
+        print("— latitudine di posa")
+        if let wide = Latitude.ramp(width: 600, height: 800, peak: 6), let plain = Latitude.plain(wide) {
+            /// Una fascia verticale della parte alta (la rampa), e la banda di grigio medio in basso.
+            func strip(_ x: Double) -> CGRect { CGRect(x: x - 0.04, y: 0.1, width: 0.08, height: 0.5) }
+            let band = CGRect(x: 0.3, y: 0.82, width: 0.4, height: 0.12)
+            func light(_ image: CGImage?, _ zone: CGRect) -> Double { image.flatMap { Latitude.light($0, zone) } ?? -1 }
+            func near(_ a: Double, _ b: Double, _ tolerance: Double) -> Bool { abs(a - b) <= tolerance * max(abs(b), 0.02) }
+
+            // la scena di prova è quella che ci si aspetta
+            check(Latitude.isWide(wide) && !Latitude.isWide(plain), "latitudine: la scena di prova non è in virgola mobile")
+            check(near(light(wide, strip(0.5)), 3, 0.05) && near(light(wide, strip(0.9)), 5.4, 0.05) && near(light(wide, band), 0.18, 0.05),
+                  "latitudine: la scena di prova ha \(light(wide, strip(0.5))), \(light(wide, strip(0.9))), \(light(wide, band))")
+            check(light(plain, strip(0.5)) < 1.02 && light(plain, strip(0.9)) < 1.02 && near(light(plain, band), 0.18, 0.06),
+                  "latitudine: la copia normale tiene luce oltre il bianco (\(light(plain, strip(0.9))))")
+
+            // il controllo dei mezzi toni: passa quando le due letture raccontano la stessa fotografia, e solo allora
+            let ciWide = CIImage(cgImage: wide), ciPlain = CIImage(cgImage: plain)
+            if case .success(let stops) = Latitude.agree(ciWide, ciPlain) {
+                check(stops > 2.2 && stops < 2.7, "latitudine: \(stops) stop oltre il bianco, invece di circa 2,5")
+            } else {
+                check(false, "latitudine: due letture che combaciano vengono rifiutate")
+            }
+            let brighter = ciWide.applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: 1.5, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: 1.5, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: 1.5, w: 0)])
+            if case .success = Latitude.agree(brighter, ciPlain) { check(false, "latitudine: mezzi toni più chiari del 50% e nessuno se ne accorge") }
+            if case .success = Latitude.agree(ciPlain, ciPlain) { check(false, "latitudine: senza luce oltre il bianco si passa lo stesso alla virgola mobile") }
+            if case .wide(let small, _) = Latitude.decode(wide: ciWide, plain: ciPlain, maxPixel: 400) {
+                check(Latitude.isWide(small) && max(small.width, small.height) == 400 && near(light(small, strip(0.9)), 5.4, 0.06),
+                      "latitudine: la lettura ridotta è \(small.width)x\(small.height) con \(light(small, strip(0.9)))")
+            } else {
+                check(false, "latitudine: la lettura con la luce vera non riesce")
+            }
+            if let ordinary = Darkroom.negativeData(plain) {
+                check(!ordinary.wide, "latitudine: un negativo normale risulta a dieci bit")
+                if case .wide = Latitude.decode(ordinary.data, maxPixel: 400) { check(false, "latitudine: un file senza mappa delle alte luci viene letto come se l'avesse") }
+            }
+
+            // il negativo a dieci bit: andata e ritorno
+            let temp = FileManager.default.temporaryDirectory.appendingPathComponent("latitudine-\(UUID().uuidString).heic")
+            if let saved = Darkroom.negativeData(wide), saved.wide, (try? saved.data.write(to: temp)) != nil {
+                let back = Darkroom.loadNegative(temp, wide: true)
+                check(back.map(Latitude.isWide) == true && back?.width == wide.width && back?.height == wide.height, "latitudine: il negativo riletto non è in virgola mobile")
+                for (x, v) in [(0.1, 0.6), (0.5, 3.0), (0.9, 5.4)] {
+                    check(near(light(back, strip(x)), v, 0.06), "latitudine: nel negativo riletto \(light(back, strip(x))) invece di \(v)")
+                }
+                check(near(light(back, band), 0.18, 0.06), "latitudine: nel negativo riletto il grigio medio è \(light(back, band))")
+                try? FileManager.default.removeItem(at: temp)
+            } else {
+                check(false, "latitudine: il negativo a dieci bit non si salva")
+            }
+
+            // la pellicola: sottoesposta di due stop, con la luce vera le alte luci hanno ancora un disegno
+            if let cam = cat.camera("nikon-fm2"), let film = Films.get("portra400"), let lens = cat.defaultLens(for: cam), let engine = try? FilmEngine() {
+                var setup = ShotSetup(camera: cam, lens: lens, film: film, format: Formats.get("135"), aperture: 8)
+                func printed(_ image: CGImage, _ delta: Double) -> CGImage? {
+                    setup.exposureDelta = delta
+                    let recipe = RecipeBuilder.build(setup, source: SourceInfo(width: 600, height: 800, tanHalfLong: 0.6), portrait: true,
+                                                     cropOverride: SIMD4<Float>(0.5, 0.5, 0.5, 0.5))
+                    return try? engine.develop(image, recipe: recipe, width: 450, height: 600)
+                }
+                let underWide = printed(wide, -3), underPlain = printed(plain, -3)
+                let a = light(underWide, strip(0.3)), b = light(underWide, strip(0.88)), c = light(underPlain, strip(0.3)), d = light(underPlain, strip(0.88))
+                // sulla stampa la spalla della carta schiaccia: basta che il disegno ci sia, dove senza la luce vera è piatto
+                check(a > 0 && b > a * 1.08, "latitudine: sottoesposta, con la luce vera le alte luci restano piatte (\(a), \(b))")
+                check(c > 0 && abs(d - c) < c * 0.06, "latitudine: senza la luce vera le alte luci dovrebbero essere piatte (\(c), \(d))")
+                check(b > d * 1.08, "latitudine: sottoesposta, la luce vera non dà più luce alla stampa (\(b) contro \(d))")
+                // i mezzi toni restano quelli: a esposizione giusta la banda di grigio viene uguale, o quasi (la luce in più vela un poco)
+                let greyWide = light(printed(wide, 0), band), greyPlain = light(printed(plain, 0), band)
+                check(greyPlain > 0 && abs(greyWide - greyPlain) < greyPlain * 0.2, "latitudine: il grigio medio cambia (\(greyWide) contro \(greyPlain))")
+                // tempi veri: quello che manca allo scatto si recupera prima della pellicola, e la stampa torna uguale
+                let dim = CIImage(cgImage: plain).applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: 0.5, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: 0.5, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: 0.5, w: 0)])
+                if let half = CIContext().createCGImage(dim, from: dim.extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)) {
+                    setup.sourceLift = 1
+                    let lifted = light(printed(half, 0), band)
+                    setup.sourceLift = 0
+                    let dark = light(printed(half, 0), band)
+                    check(abs(lifted - greyPlain) < greyPlain * 0.08, "tempi veri: lo stop recuperato non riporta il grigio dov'era (\(lifted) contro \(greyPlain))")
+                    check(dark < greyPlain * 0.8, "tempi veri: senza recupero lo scatto scuro dovrebbe restare scuro (\(dark) contro \(greyPlain))")
+                }
+            } else {
+                check(false, "latitudine: il motore non parte")
+            }
+
+            // sfocato e doppia esposizione non tagliano la luce
+            if let fast = cat.lenses.first(where: { $0.focal == 50 && $0.maxAperture <= 1.4 }) {
+                let soft = await Defocus.apply(to: wide, lens: fast, format: Formats.get("135"), aperture: fast.maxAperture, over: [0.5, 0.5, 0.5, 0.5],
+                                               focus: .init(error: 0.5), background: false)
+                check(soft !== wide && Latitude.isWide(soft) && light(soft, strip(0.85)) > 4, "latitudine: lo sfocato taglia la luce oltre il bianco (\(light(soft, strip(0.85))))")
+            }
+            let twice = Darkroom.blend(wide, wide, weight: 0.5), mixed = Darkroom.blend(wide, plain, weight: 0.5)
+            check(twice.map(Latitude.isWide) == true && near(light(twice, strip(0.5)), 3, 0.05), "latitudine: la doppia esposizione taglia la luce (\(light(twice, strip(0.5))))")
+            check(near(light(mixed, strip(0.5)), 2, 0.06), "latitudine: una posa con la luce vera e una senza danno \(light(mixed, strip(0.5))) invece di 2")
+
+            // il giro intero: scatto, negativo in archivio, ristampa dal file
+            if let cam = cat.camera("nikon-fm2") {
+                state.select(camera: cam)
+                let wait = state.settings.developWhenFinished, keeps = state.settings.keepNegatives
+                state.settings.developWhenFinished = false
+                state.settings.keepNegatives = true
+                if state.roll.isFinished, let film = Films.get("portra400") { state.load(film: film) }
+                if state.needsWind { state.wind() }
+                state.phone.debugScene = wide
+                let shot = await expose("latitudine")
+                state.phone.debugScene = nil
+                if let shot, let negative = state.library.negatives.first(where: { $0.id == shot.negativeID }) {
+                    check(negative.wide == true, "latitudine: il negativo in archivio non conserva la luce oltre il bianco")
+                    let stored = Darkroom.loadNegative(state.library.url(negative.file), wide: true)
+                    check(stored.map(Latitude.isWide) == true, "latitudine: il negativo in archivio non si rilegge in virgola mobile")
+                    let ok = await state.reprint(shot, grade: 2, toning: .none, printStops: -1, border: .none)
+                    check(ok, "latitudine: la ristampa dal negativo a dieci bit non riesce: \(state.notice ?? "")")
+                } else {
+                    check(false, "latitudine: lo scatto di prova non ha lasciato il negativo")
+                }
+                if state.needsWind { state.wind() }
+                state.settings.developWhenFinished = wait
+                state.settings.keepNegatives = keeps
+            }
+        } else {
+            check(false, "latitudine: la scena di prova non si costruisce")
+        }
+
         // 6 · l'archivio regge il riavvio, e una fotografia si può buttare
         print("— archivio")
         let again = Library()

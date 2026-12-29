@@ -53,7 +53,8 @@ actor Darkroom {
     static let outputLong = 3840.0
 
     /// Dallo scatto del telefono al negativo: si tiene solo il campo dell'ottica scelta, alla definizione che serve.
-    func expose(_ photo: CapturedPhoto, focal: Double, format fmt: FilmFormat) throws -> Exposed {
+    /// - Parameter latitude: si prova a leggere lo scatto con la luce vera delle alte luci (vedi `Latitude`).
+    func expose(_ photo: CapturedPhoto, focal: Double, format fmt: FilmFormat, latitude: Bool = false) throws -> Exposed {
         // 1 · dimensioni dello scatto raddrizzato
         var source: CGImageSource?
         var srcW = 0, srcH = 0
@@ -84,14 +85,28 @@ actor Darkroom {
         if let source {
             let scale = min(1, outLong * 1.15 / max(cropLong, 1))
             let maxPixel = Int((Double(max(srcW, srcH)) * scale).rounded(.up))
-            let opts: [CFString: Any] = [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: maxPixel,
-                kCGImageSourceShouldCacheImmediately: true,
-            ]
-            guard let t = CGImageSourceCreateThumbnailAtIndex(source, 0, opts as CFDictionary) else { throw DarkroomError.unreadable }
-            image = t
+            var wide: CGImage?
+            if latitude, let data = photo.data {
+                switch Latitude.decode(data, maxPixel: maxPixel) {
+                case .wide(let found, let stops):
+                    wide = found
+                    Diario.shared.note(String(format: "latitudine: luce fino a %.1f stop oltre il bianco", stops))
+                case .plain(let why):
+                    Diario.shared.note("latitudine: \(why)")
+                }
+            }
+            if let wide {
+                image = wide
+            } else {
+                let opts: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: maxPixel,
+                    kCGImageSourceShouldCacheImmediately: true,
+                ]
+                guard let t = CGImageSourceCreateThumbnailAtIndex(source, 0, opts as CFDictionary) else { throw DarkroomError.unreadable }
+                image = t
+            }
         } else {
             image = photo.image!
         }
@@ -135,18 +150,28 @@ actor Darkroom {
 
     // MARK: - Negativi
 
-    /// Il negativo da tenere in archivio: HEIC dove si può, altrimenti JPEG.
-    static func negativeData(_ image: CGImage) -> Data? {
+    /// Il negativo da tenere in archivio: HEIC dove si può, altrimenti JPEG. Se porta luce oltre il bianco, HEIF a dieci bit.
+    /// - Returns: il file, e se conserva la luce oltre il bianco.
+    static func negativeData(_ image: CGImage) -> (data: Data, wide: Bool)? {
+        var image = image
+        if Latitude.isWide(image) {
+            if let data = Latitude.heif(image) { return (data, true) }
+            // non si è potuto: si conserva come un negativo di sempre
+            guard let plain = Latitude.plain(image) else { return nil }
+            image = plain
+        }
         for (type, quality) in [(UTType.heic, 0.9), (UTType.jpeg, 0.95)] {
             let data = NSMutableData()
             guard let dest = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil) else { continue }
             CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
-            if CGImageDestinationFinalize(dest), data.length > 0 { return data as Data }
+            if CGImageDestinationFinalize(dest), data.length > 0 { return (data as Data, false) }
         }
         return nil
     }
 
-    static func loadNegative(_ url: URL) -> CGImage? {
+    /// - Parameter wide: il negativo è stato salvato con la luce oltre il bianco.
+    static func loadNegative(_ url: URL, wide: Bool = false) -> CGImage? {
+        if wide, let image = Latitude.load(url) { return image }
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
     }
@@ -179,6 +204,7 @@ actor Darkroom {
     /// Due esposizioni sullo stesso fotogramma: la luce si somma, quindi si lavora in luce lineare.
     /// - Parameter weight: quanta parte della luce totale viene dalla seconda esposizione (0…1).
     static func blend(_ first: CGImage, _ second: CGImage, weight: Double) -> CGImage? {
+        if Latitude.isWide(first) || Latitude.isWide(second), let mixed = Latitude.blend(first, second, weight: weight) { return mixed }
         let w = first.width, h = first.height
         guard var a = pixels(first, width: w, height: h), let b = pixels(second, width: w, height: h) else { return nil }
         let lin: [Float] = (0..<256).map { i in

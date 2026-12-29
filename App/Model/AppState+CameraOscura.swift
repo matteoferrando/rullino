@@ -16,7 +16,7 @@ extension AppState {
             source = image
         } else {
             let url = library.url(n.file)
-            guard let loaded = await Task.detached(priority: .userInitiated, operation: { Darkroom.loadNegative(url) }).value else {
+            guard let loaded = await Task.detached(priority: .userInitiated, operation: { Darkroom.loadNegative(url, wide: n.wide == true) }).value else {
                 throw DarkroomError.lostNegative
             }
             source = loaded
@@ -31,6 +31,7 @@ extension AppState {
         s.seed = n.seed
         s.uprightRotation = Double(n.geometry.rotation)
         s.printStops = printStops
+        s.sourceLift = n.lift ?? 0
         let job = PrintJob(image: source, geometry: n.geometry, setup: s, frame: n.frame, date: n.date, aperture: n.aperture,
                            shutter: n.shutter, ei: n.ei, border: border, dateStamp: settings.dateStamp, flash: n.flash ?? false)
         let result = try await develop(job)

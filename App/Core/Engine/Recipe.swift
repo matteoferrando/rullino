@@ -28,6 +28,9 @@ public struct ShotSetup: Sendable {
     public var uprightRotation: Double = 0
     /// Correzione data in stampa, in stop: + = stampa più chiara. Non tocca il negativo.
     public var printStops: Double = 0
+    /// Tempi veri: di quanti stop lo scatto del telefono è arrivato più scuro del dovuto. Si recuperano qui,
+    /// prima che la luce arrivi sulla pellicola: l'esposizione della pellicola non cambia.
+    public var sourceLift: Double = 0
     public var seed: UInt64 = 1
     /// Solo nel mirino, mettendo a fuoco a mano: l'aiuto che il mirino dà…
     public var focusAid: ManualFocus.Aid = .none
@@ -74,6 +77,8 @@ public struct Recipe: Sendable {
     /// Quanto è sfocata l'immagine sul vetro smerigliato quando si è fuori fuoco (raggio, angolo = 1).
     public var viewBlur: Float = 0
     public var expand: Float = 1
+    /// Tempi veri: la luce da rendere allo scatto prima di ogni altro conto (1 = niente).
+    public var sourceGain: Float = 1
     public var gain: SIMD3<Float> = [1, 1, 1]
     public var mist: Float = 0
     public var veil: Float = 0
@@ -412,6 +417,7 @@ public enum RecipeBuilder {
         let real = s.exposureDelta - s.eiStops - s.expired * 0.8 + speed
         let developed = real + 0.8 * Double(s.development.n)
         r.gain = filterRGB * warmth * Float(pow(2, real))
+        r.sourceGain = Float(pow(2, min(max(s.sourceLift, 0), 3)))
         r.norm = Float(real - (1 - Double(L.norm)) * developed - s.printStops)
 
         // ── Diffusione, velatura, alone ──

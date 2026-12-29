@@ -84,7 +84,7 @@ enum Defocus {
         guard radius >= 0.6 else { return cg }
         let image = CIImage(cgImage: cg)
         let out = image.clampedToExtent().applyingFilter("CIDiscBlur", parameters: [kCIInputRadiusKey: radius]).cropped(to: image.extent)
-        return context.createCGImage(out, from: image.extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        return Latitude.render(out, from: image.extent, like: cg, with: context)
     }
 
     /// Dove sta il soggetto: copertura del fotogramma e bordo inferiore (0 = in alto, 1 = in basso).
@@ -114,7 +114,9 @@ enum Defocus {
 
     /// La sagoma di quello che il telefono riconosce come soggetto, grande quanto l'immagine.
     private static func subjectMask(_ cg: CGImage, extent: CGRect) -> CIImage? {
-        let handler = VNImageRequestHandler(cgImage: cg, options: [:])
+        // il riconoscimento guarda una copia normale: la luce oltre il bianco non gli serve
+        let seen = Latitude.isWide(cg) ? (Latitude.plain(cg, maxPixel: 2048) ?? cg) : cg
+        let handler = VNImageRequestHandler(cgImage: seen, options: [:])
         let request = VNGenerateForegroundInstanceMaskRequest()
         do { try handler.perform([request]) } catch { return nil }
         guard let found = request.results?.first, !found.allInstances.isEmpty,
@@ -276,7 +278,7 @@ enum Defocus {
                 .cropped(to: extent)
             final = image.applyingFilter("CIBlendWithRedMask", parameters: [kCIInputBackgroundImageKey: final, kCIInputMaskImageKey: edge])
         }
-        return context.createCGImage(final, from: extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        return Latitude.render(final, from: extent, like: cg, with: context)
     }
 
     // MARK: - Riconoscendo il soggetto
@@ -343,6 +345,6 @@ enum Defocus {
         let edge = mask.clampedToExtent()
             .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(1.2, radius * 0.05, subjectRadius * 0.6)]).cropped(to: extent)
         let out = subjectLayer.applyingFilter("CIBlendWithRedMask", parameters: [kCIInputBackgroundImageKey: behind, kCIInputMaskImageKey: edge])
-        return context.createCGImage(out, from: extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        return Latitude.render(out, from: extent, like: cg, with: context)
     }
 }

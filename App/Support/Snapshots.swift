@@ -366,6 +366,8 @@ enum Snapshots {
             state.settings.manualFocus = true
             state.debugNoteAnchor = "unavolta"
             await bag(.settings, "90-fuoco-note")
+            state.debugNoteAnchor = "latitudine"
+            await bag(.settings, "90-latitudine-note")
             state.debugNoteAnchor = nil
             pick("nikon-fm2")
             // nel giro completo si arriva qui a rullino finito: se ne carica uno nuovo, per vedere il mirino

@@ -74,6 +74,10 @@ struct Negative: Codable, Identifiable, Hashable {
     var double: Bool?
     /// La focale su cui era regolato lo zoom. Manca con le ottiche a focale fissa.
     var focal: Double?
+    /// Il file conserva la luce oltre il bianco (HEIF a dieci bit): va riletto in virgola mobile.
+    var wide: Bool?
+    /// Tempi veri: di quanti stop lo scatto è arrivato più scuro del dovuto. Li recupera il laboratorio a ogni stampa.
+    var lift: Double?
 }
 
 /// Una fotografia sviluppata.
