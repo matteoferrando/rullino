@@ -334,6 +334,7 @@ struct PhotoViewer: View {
             .padding(.horizontal, 10).padding(.vertical, 8)
             .overlay(Rectangle().strokeBorder(ink.opacity(0.8), lineWidth: 1.2))
             .fixedSize()
+            .reach(7)
     }
 
     // MARK: Da mandare in giro

@@ -99,7 +99,7 @@ Rullino Fotografico è gratuita, senza acquisti e senza pubblicità. Se la svilu
 ## Dichiarazioni che non riguardano l'app
 
 - **Dispositivo medico regolamentato**: Apple lo chiede alle app in Salute e fitness o Medicina, o che dichiarano informazioni mediche «frequenti». Non è il nostro caso; se la domanda compare, **No**.
-- **Etichette di accessibilità** (Accessibility Nutrition Labels): oggi sono facoltative; Apple ha scritto che col tempo diventeranno obbligatorie. Consiglio di **non dichiararle adesso** e di compilarle dopo la verifica di accessibilità già in programma: dichiarare VoiceOver o Testo più grande senza averli provati su ogni schermata sarebbe una promessa a vuoto.
+- **Etichette di accessibilità** (Accessibility Nutrition Labels): oggi sono facoltative; Apple ha scritto che col tempo diventeranno obbligatorie. Consiglio di **non dichiararle adesso**. La verifica di accessibilità è stata fatta sul Mac (build 17): zone di tocco di almeno 44 punti sui pulsanti piccoli, contrasto delle scritte chiare, testi da leggere che seguono «Testo più grande» fino a un terzo in più, figure che spariscono con «Riduci movimento», etichette VoiceOver su comandi, ghiere e voci del catalogo. Ma due cose mancano per dichiarare: VoiceOver non è stato provato su un telefono vero, schermata per schermata; e «Testo più grande» vale per catalogo, Note, schede e avvisi, non per le incisioni della macchina, che restano della loro misura (Apple chiede che cresca tutto il testo). La prima che si potrà dichiarare, dopo una prova sul telefono, è «Riduci movimento».
 - **Accordo di licenza**: quello standard di Apple.
 - **Rilascio della versione**: consiglio «manuale», così la data la scegli tu dopo l'approvazione.
 

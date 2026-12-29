@@ -25,6 +25,7 @@ struct CorredoView: View {
                         .foregroundStyle(Ink.paper)
                         .padding(.horizontal, 10).padding(.vertical, 6)
                         .background(Ink.print)
+                        .reach(top: 9, bottom: 9, sides: 6)
                 }
                 .buttonStyle(.plain)
             }
@@ -78,6 +79,7 @@ private struct IndexTabs: View {
                         .overlay(alignment: .bottom) {
                             Rectangle().fill(on ? Ink.paper : Ink.print).frame(height: on ? 2 : 1).padding(.horizontal, on ? 1 : 0)
                         }
+                        .reach(top: 10, bottom: 6)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
@@ -233,7 +235,7 @@ private struct CamerasPage: View {
                     Text(state.kits.isEmpty ? tr("%@ già pronti: macchina, ottica e pellicola scelte insieme", "\(Kits.builtin.count)")
                          : state.kits.count == 1 ? tr("%@ già pronti · 1 tuo", "\(Kits.builtin.count)")
                          : tr("%@ già pronti · %@ tuoi", "\(Kits.builtin.count)", "\(state.kits.count)"))
-                        .font(.typed(12)).foregroundStyle(Ink.print)
+                        .font(.reading(12)).foregroundStyle(Ink.print)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
@@ -263,7 +265,7 @@ private struct CamerasPage: View {
 
     private var empty: some View {
         Text("Nessuna fotocamera con questo nome nel catalogo.")
-            .font(.typed(14)).foregroundStyle(Ink.printSoft).padding(18)
+            .font(.reading(14)).foregroundStyle(Ink.printSoft).padding(18)
     }
 
     private func row(_ cam: Camera) -> some View {
@@ -275,20 +277,20 @@ private struct CamerasPage: View {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(verbatim: Names.cameraBrand(cam).uppercased())
                                 .font(.futura(11, bold: true)).tracking(1.6).foregroundStyle(Ink.spot)
-                            Text(String(cam.year)).font(.typed(12)).foregroundStyle(Ink.printSoft)
+                            Text(String(cam.year)).font(.reading(12)).foregroundStyle(Ink.printSoft)
                         }
                         Text(verbatim: Names.cameraModel(cam) + "\u{00A0}")
-                            .font(.poster(25)).foregroundStyle(Ink.print)
+                            .font(.name(25)).foregroundStyle(Ink.print)
                             .fixedSize(horizontal: false, vertical: true)
                         Text(spec(cam))
-                            .font(.futura(11)).foregroundStyle(Ink.printSoft)
+                            .font(.caption(11)).foregroundStyle(Ink.printSoft)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
                     CameraGlyph(camera: cam).padding(.top, 2)
                 }
                 Text(verbatim: Names.shownBlurb(cam.blurb))
-                    .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
+                    .font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 1)
             }
@@ -339,7 +341,7 @@ private struct LensesPage: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                     Text(intro)
-                        .font(.typed(13)).foregroundStyle(Ink.printSoft)
+                        .font(.reading(13)).foregroundStyle(Ink.printSoft)
                         .padding(.horizontal, 18).padding(.vertical, 12)
                     ForEach(groups(lenses), id: \.0) { title, list in
                         Section {
@@ -388,24 +390,24 @@ private struct LensesPage: View {
         return VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("\(focalText)mm" + "\u{00A0}")
-                        .font(.poster(27)).foregroundStyle(Ink.print)
+                        .font(.name(27)).foregroundStyle(Ink.print)
                     Text("1:\(apertureText)" + "\u{00A0}")
-                        .font(.poster(18)).foregroundStyle(Ink.spot)
+                        .font(.name(18)).foregroundStyle(Ink.spot)
                     Spacer()
-                    Text(String(l.year)).font(.typed(12)).foregroundStyle(Ink.printSoft)
+                    Text(String(l.year)).font(.reading(12)).foregroundStyle(Ink.printSoft)
                 }
                 HStack(alignment: .center, spacing: 10) {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(verbatim: Names.lens(l).unbroken)
-                            .font(.futura(13, bold: true)).foregroundStyle(Ink.print)
+                            .font(.title(13)).foregroundStyle(Ink.print)
                             .fixedSize(horizontal: false, vertical: true)
                         Text(verbatim: [tr("equivale a %@mm", l.isZoom ? "\(short)–\(long)" : "\(short)"), onPhone(l)].joined(separator: " · "))
-                            .font(.futura(11)).foregroundStyle(Ink.printSoft)
+                            .font(.caption(11)).foregroundStyle(Ink.printSoft)
                             .fixedSize(horizontal: false, vertical: true)
                         // senza lamelle e con una sola apertura il diaframma è fisso; senza lamelle e basta, il numero non è documentato
                         Text(verbatim: [l.blades > 0 ? tr("%@ lamelle", "\(l.blades)") : (l.maxApertureShort >= l.minAperture ? tr("diaframma fisso") : nil),
                                         Lingua.translate(coating(l.coating))].compactMap { $0 }.joined(separator: " · "))
-                            .font(.futura(11)).foregroundStyle(Ink.printSoft)
+                            .font(.caption(11)).foregroundStyle(Ink.printSoft)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
@@ -422,7 +424,7 @@ private struct LensesPage: View {
                     SampleButton(spec: SampleSpec(setup: state.sampleSetup(lens: l, aperture: l.maxAperture)), width: 68) { state.sample(lens: l) }
                         .padding(.top, 2)
                     Text(verbatim: Names.shownBlurb(l.blurb))
-                        .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
+                        .font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -531,14 +533,14 @@ private struct FilmsPage: View {
                 FilmLabel(film: state.film, ei: state.roll.ei, width: 88)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("IN MACCHINA").font(.futura(10, bold: true)).tracking(1.6).foregroundStyle(Ink.spot)
-                    Text(verbatim: Names.film(state.film)).font(.futura(14, bold: true)).foregroundStyle(Ink.print)
+                    Text(verbatim: Names.film(state.film)).font(.title(14)).foregroundStyle(Ink.print)
                     Text("\(state.roll.exposed) pose scattate su \(state.roll.frames) · \(Names.filmType(state.camera.filmType))")
-                        .font(.typed(12)).foregroundStyle(Ink.printSoft)
+                        .font(.reading(12)).foregroundStyle(Ink.printSoft)
                 }
             }
             if state.catalog.isSealed(state.camera) {
                 Text("Un'usa e getta esce dalla fabbrica già carica e sigillata: la pellicola è questa, e le pose sono \(state.roll.frames).")
-                    .font(.typed(12)).foregroundStyle(Ink.print).lineSpacing(2)
+                    .font(.reading(12)).foregroundStyle(Ink.print).lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if state.roll.exposed > 0 {
@@ -600,16 +602,16 @@ private struct FilmsPage: View {
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: Names.film(f) + "\u{00A0}")
-                        .font(.poster(20)).foregroundStyle(Ink.print)
+                        .font(.name(20)).foregroundStyle(Ink.print)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("ISO \(f.iso) · \(Names.process(f.process)) · \(f.types.map { Names.filmType($0) }.joined(separator: ", "))")
-                        .font(.futura(11)).foregroundStyle(Ink.printSoft)
+                        .font(.caption(11)).foregroundStyle(Ink.printSoft)
                         .fixedSize(horizontal: false, vertical: true)
                     if f.discontinued {
                         Text("FUORI PRODUZIONE").font(.futura(9, bold: true)).tracking(1.4).foregroundStyle(Ink.spot)
                     }
                     Text(verbatim: Names.shownBlurb(f.blurb))
-                        .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
+                        .font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -657,18 +659,18 @@ private struct FiltersPage: View {
         VStack(alignment: .leading, spacing: 6) {
             if state.filters.isEmpty {
                 Text("Nessun filtro avvitato sull'ottica. Se ne possono impilare fino a tre: sui grandangoli, però, cominciano a entrare nell'inquadratura.")
-                    .font(.typed(13)).foregroundStyle(Ink.printSoft)
+                    .font(.reading(13)).foregroundStyle(Ink.printSoft)
             } else {
                 HStack(spacing: 10) {
                     FilterGlass(filters: state.filters, size: 38)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("SULL'OTTICA").font(.futura(10, bold: true)).tracking(1.6).foregroundStyle(Ink.spot)
                         Text(state.filters.map(\.name).joined(separator: " + "))
-                            .font(.futura(13, bold: true)).foregroundStyle(Ink.print)
+                            .font(.title(13)).foregroundStyle(Ink.print)
                             .fixedSize(horizontal: false, vertical: true)
                         if state.filterStops > 0.05 {
                             Text("tolgono \(stops(state.filterStops)): l'esposimetro ne tiene già conto")
-                                .font(.typed(12)).foregroundStyle(Ink.printSoft)
+                                .font(.reading(12)).foregroundStyle(Ink.printSoft)
                         }
                     }
                 }
@@ -694,11 +696,11 @@ private struct FiltersPage: View {
                     SampleButton(spec: SampleSpec(setup: state.sampleSetup(filters: [f])), width: 66) { state.sample(filter: f) }
                 }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(f.name).font(.futura(15, bold: true)).foregroundStyle(Ink.print)
+                    Text(f.name).font(.title(15)).foregroundStyle(Ink.print)
                     Text(f.stops > 0.05 ? "toglie \(stops(f.stops))" : "non toglie luce")
-                        .font(.futura(11)).foregroundStyle(Ink.printSoft)
+                        .font(.caption(11)).foregroundStyle(Ink.printSoft)
                     Text(f.blurb)
-                        .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
+                        .font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -745,10 +747,10 @@ private struct DarkroomPage: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("SCHEDA DI SVILUPPO" + "\u{00A0}").font(.poster(24)).foregroundStyle(Ink.print)
                     Text(tr("%@ nella %@ — %@ pose scattate", Names.film(film), Names.camera(state.camera), "\(state.roll.exposed)"))
-                        .font(.typed(12)).foregroundStyle(Ink.printSoft)
+                        .font(.reading(12)).foregroundStyle(Ink.printSoft)
                     Text(state.deferred ? "Le scelte valgono per tutto il rullino: lo sviluppi alla fine, tutto insieme."
                                         : "Le scelte valgono per gli scatti che farai da qui in avanti.")
-                        .font(.typed(12)).foregroundStyle(Ink.printSoft)
+                        .font(.reading(12)).foregroundStyle(Ink.printSoft)
                 }
                 .padding(.horizontal, 18).padding(.vertical, 14)
 
@@ -764,7 +766,7 @@ private struct DarkroomPage: View {
                     Text(film.category == .instant
                          ? "Le pellicole istantanee si sviluppano da sole in mano: qui non c'è niente da decidere."
                          : "Questa pellicola aveva un trattamento tutto suo, che nessun laboratorio fa più: la sviluppiamo come si faceva allora.")
-                        .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
+                        .font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(2)
                         .padding(18)
                 } else {
                     SectionBar(title: "2 · Bagno", note: developer.map { "\(Names.developer($0)) \($0.dilution)" } ?? "")
@@ -819,7 +821,7 @@ private struct DarkroomPage: View {
                 .padding(18)
 
                 Text("I tempi sono indicativi, per farsi un'idea: per sviluppare un rullino vero vale sempre il foglio del fabbricante.")
-                    .font(.typed(11)).foregroundStyle(Ink.printSoft)
+                    .font(.reading(11)).foregroundStyle(Ink.printSoft)
                     .padding(.horizontal, 18).padding(.bottom, 30)
             }
         }
@@ -896,12 +898,12 @@ private struct DarkroomPage: View {
                 Spacer()
                 if abs(diff) >= 0.15 {
                     Button { state.updateRoll { $0.ei = film.iso } } label: {
-                        Text("torna a \(film.iso)").font(.typed(12)).underline().foregroundStyle(Ink.spot)
+                        Text("torna a \(film.iso)").font(.reading(12)).underline().foregroundStyle(Ink.spot)
                     }
                     .buttonStyle(.plain)
                 }
             }
-            Text(note).font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
+            Text(note).font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(18)
@@ -928,16 +930,16 @@ private struct DarkroomPage: View {
                 Tick(on: selected, round: true).padding(.top, 3)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(verbatim: Names.developer(d)).font(.futura(15, bold: true)).foregroundStyle(Ink.print)
-                        Text(d.dilution).font(.futura(11)).foregroundStyle(Ink.printSoft)
+                        Text(verbatim: Names.developer(d)).font(.title(15)).foregroundStyle(Ink.print)
+                        Text(d.dilution).font(.caption(11)).foregroundStyle(Ink.printSoft)
                         Spacer(minLength: 0)
                         Text(Names.developerMaker(d)).font(.typed(10)).foregroundStyle(Ink.printSoft).lineLimit(1)
                     }
                     if !native, !outcome.isEmpty {
-                        Text(outcome).font(.typed(12, bold: true)).foregroundStyle(Ink.spot).lineSpacing(2)
+                        Text(outcome).font(.reading(12, bold: true)).foregroundStyle(Ink.spot).lineSpacing(2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    Text(verbatim: Names.shownBlurb(d.blurb)).font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
+                    Text(verbatim: Names.shownBlurb(d.blurb)).font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -975,7 +977,7 @@ private struct DarkroomPage: View {
                 }
             }
             Text(timeNote(dev.n, fixed: fixed))
-                .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
+                .font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(18)
@@ -1006,7 +1008,7 @@ private struct DarkroomPage: View {
             Text(state.settings.lab
                  ? tr("Il rullino è finito: %@ pose aspettano. Scegli qui sotto come svilupparlo, poi portalo al laboratorio: lo riconsegna %@.", "\(state.latentCount)", state.settings.labWait.promise())
                  : tr("Il rullino è finito: %@ pose aspettano. Scegli qui sotto come svilupparlo, poi premi.", "\(state.latentCount)"))
-                .font(.typed(12)).foregroundStyle(Ink.print).lineSpacing(2)
+                .font(.reading(12)).foregroundStyle(Ink.print).lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 18).padding(.bottom, 14)
@@ -1030,7 +1032,7 @@ private struct DarkroomPage: View {
                 }
             }
             Text("Gradazione della carta: 0 e 1 morbide per negativi duri, 2 normale, da 3 a 5 sempre più contrastate, fino al bianco e nero grafico.")
-                .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
+                .font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(18)
@@ -1041,8 +1043,8 @@ private struct DarkroomPage: View {
             HStack(alignment: .top, spacing: 11) {
                 Tick(on: on, round: round).padding(.top, 3)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.futura(14, bold: true)).foregroundStyle(Ink.print)
-                    Text(detail).font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
+                    Text(title).font(.title(14)).foregroundStyle(Ink.print)
+                    Text(detail).font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -1125,8 +1127,8 @@ private struct SettingsPage: View {
                         HStack(alignment: .top, spacing: 11) {
                             Tick(on: state.settings.border == b, round: true).padding(.top, 3)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(b.title).font(.futura(14, bold: true)).foregroundStyle(Ink.print)
-                                Text(borderNote(b)).font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
+                                Text(b.title).font(.title(14)).foregroundStyle(Ink.print)
+                                Text(borderNote(b)).font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -1154,7 +1156,7 @@ private struct SettingsPage: View {
                 SectionBar(title: "Nomi").id("nomi")
                 if Names.forced {
                     Text("In questa versione il corredo è descritto per quello che è: tipo di macchina, anno, focale, sensibilità. Tieni premuto su una scheda per darle il nome che vuoi, oppure importa un file di nomi.")
-                        .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(3)
+                        .font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(3)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(18)
                 } else {
@@ -1174,7 +1176,7 @@ private struct SettingsPage: View {
                 SectionBar(title: "Diagnostica").id("diagnostica")
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Se qualcosa non torna, qui si prepara un rapporto: telefono, corredo montato, numeri della fotocamera, ultimi fatti dell'app. Niente fotografie, posizioni o nomi. Resta sul telefono: decidi tu se mandarlo, e a chi.")
-                        .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(3)
+                        .font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(3)
                         .fixedSize(horizontal: false, vertical: true)
                     Button {
                         if let url = Diagnostica.file(state) { report = SharedFile(url: url) }
@@ -1187,17 +1189,17 @@ private struct SettingsPage: View {
 
                 SectionBar(title: "Onestà")
                 Text("Rullino imita la resa di pellicole, ottiche e bagni con modelli messi a punto a occhio, non con misure di laboratorio: è un omaggio, non una perizia. Lo sfocato è ricostruito, e così i rumori: se hai la macchina vera, puoi metterci i suoi.")
-                    .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(3)
+                    .font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(3)
                     .padding(18)
 
                 SectionBar(title: "Gratis")
                 Text("Rullino Fotografico è gratuita, tutta e per sempre: niente acquisti, niente abbonamenti, niente pubblicità, niente raccolta di dati.")
-                    .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(3)
+                    .font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(3)
                     .padding(18)
 
                 SectionBar(title: "Marchi")
                 Text("I nomi di fotocamere, ottiche, pellicole, filtri e prodotti chimici sono marchi dei rispettivi proprietari. Qui servono soltanto a dire quale attrezzatura l'app prova a imitare.\n\nRullino Fotografico è un progetto indipendente: non è affiliato a quei produttori, non è approvato né sponsorizzato da loro e non ne usa i loghi.")
-                    .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(3)
+                    .font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(3)
                     .padding(18)
                 Text("\(state.catalog.cameras.count) fotocamere · \(state.catalog.lenses.count) ottiche · \(Films.all.count) pellicole · \(Filters.all.count) filtri · \(Developers.all.count) bagni")
                     .font(.futura(10, bold: true)).tracking(1).foregroundStyle(Ink.printSoft)
@@ -1235,6 +1237,7 @@ private struct SettingsPage: View {
             .padding(.horizontal, 12).padding(.vertical, 8)
             .overlay(Rectangle().strokeBorder(Ink.print, lineWidth: 1.4))
             .fixedSize(horizontal: false, vertical: true)
+            .reach(7)
     }
 
     /// Quanto tiene il rullino il laboratorio.
@@ -1251,13 +1254,14 @@ private struct SettingsPage: View {
                             .frame(height: 34)
                             .background(on ? Ink.print : .clear)
                             .overlay(Rectangle().strokeBorder(Ink.print, lineWidth: 0.7))
+                            .reach(5)
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
             Text("Le istantanee non passano dal laboratorio: si sviluppano in mano.")
-                .font(.typed(12)).foregroundStyle(Ink.printSoft)
+                .font(.reading(12)).foregroundStyle(Ink.printSoft)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 18).padding(.top, 4).padding(.bottom, 12)
@@ -1268,14 +1272,14 @@ private struct SettingsPage: View {
     private var ownSounds: some View {
         VStack(alignment: .leading, spacing: 11) {
             Text(tr("Hai la %@ vera? Importa una registrazione del suo scatto e della sua carica, per esempio un memo vocale salvato in File: qui suonerà con la sua voce. Resta sul telefono.", Names.camera(state.camera)))
-                .font(.typed(12)).foregroundStyle(Ink.printSoft).lineSpacing(2)
+                .font(.reading(12)).foregroundStyle(Ink.printSoft).lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(SoundSlot.allCases) { slot in
                 let has = state.ownSounds.contains(slot)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(slot.title).font(.futura(13, bold: true)).foregroundStyle(Ink.print)
-                        Text(has ? "registrazione tua" : "di fabbrica").font(.typed(12)).foregroundStyle(has ? Ink.spot : Ink.printSoft)
+                        Text(slot.title).font(.title(13)).foregroundStyle(Ink.print)
+                        Text(has ? "registrazione tua" : "di fabbrica").font(.reading(12)).foregroundStyle(has ? Ink.spot : Ink.printSoft)
                     }
                     HStack(spacing: 8) {
                         Button { state.hearSound(slot) } label: { outlined("ASCOLTA") }.buttonStyle(.plain)
@@ -1309,7 +1313,7 @@ private struct SettingsPage: View {
         if bytes > 0 {
             HStack(alignment: .center, spacing: 12) {
                 Text(tr("I negativi già stampati occupano %@.", ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)))
-                    .font(.typed(12)).foregroundStyle(Ink.printSoft)
+                    .font(.reading(12)).foregroundStyle(Ink.printSoft)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Button { confirmDiscard = true } label: { outlined("LIBERA SPAZIO") }
@@ -1341,7 +1345,7 @@ private struct SettingsPage: View {
                 }
             }
             Text("Un file di nomi è un elenco che puoi scrivere o farti passare: l'app lo legge e chiama ogni pezzo come c'è scritto lì.")
-                .font(.typed(12)).foregroundStyle(Ink.printSoft).lineSpacing(2)
+                .font(.reading(12)).foregroundStyle(Ink.printSoft).lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 18).padding(.vertical, 12)
@@ -1388,8 +1392,8 @@ private struct SettingsPage: View {
     private func outside(_ title: String, _ steps: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.futura(14, bold: true)).foregroundStyle(Ink.print)
-                Text(steps).font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
+                Text(title).font(.title(14)).foregroundStyle(Ink.print)
+                Text(steps).font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1407,8 +1411,8 @@ private struct SettingsPage: View {
                 HStack(alignment: .top, spacing: 11) {
                     Tick(on: on).padding(.top, 3)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(.futura(14, bold: true)).foregroundStyle(Ink.print)
-                        Text(detail).font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
+                        Text(title).font(.title(14)).foregroundStyle(Ink.print)
+                        Text(detail).font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -1434,12 +1438,12 @@ private struct SettingsPage: View {
                     .foregroundStyle(Ink.printSoft)
                     .padding(.leading, Self.textInset).padding(.trailing, 18)
                     .frame(height: 36)
-                    .contentShape(Rectangle())
+                    .reach(4)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(open ? tr("Chiudi la spiegazione di %@", Lingua.translate(title)) : tr("Come funziona %@", Lingua.translate(title)))
                 if open {
-                    Text(more).font(.typed(12.5)).foregroundStyle(Ink.print.opacity(0.82)).lineSpacing(2)
+                    Text(more).font(.reading(12.5)).foregroundStyle(Ink.print.opacity(0.82)).lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.leading, Self.textInset).padding(.trailing, 18).padding(.bottom, 12)
                         .transition(.opacity)
@@ -1462,7 +1466,7 @@ private struct CloudStatus: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(line)
-                .font(.typed(12)).foregroundStyle(backup.status == .unavailable ? Ink.spot : Ink.printSoft).lineSpacing(2)
+                .font(.reading(12)).foregroundStyle(backup.status == .unavailable ? Ink.spot : Ink.printSoft).lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
             if backup.waiting > 0 {
                 Button {

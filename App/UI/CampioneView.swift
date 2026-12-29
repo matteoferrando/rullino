@@ -88,6 +88,7 @@ struct SampleSheet: View {
                         .font(.futura(11, bold: true)).tracking(1.5).foregroundStyle(Ink.paper)
                         .padding(.horizontal, 10).padding(.vertical, 6)
                         .background(Ink.print)
+                        .reach(top: 9, bottom: 9, sides: 6)
                 }
                 .buttonStyle(.plain)
             }
@@ -98,10 +99,10 @@ struct SampleSheet: View {
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(verbatim: subject.title.unbroken)
-                            .font(.futura(17, bold: true)).foregroundStyle(Ink.print)
+                            .font(.title(17)).foregroundStyle(Ink.print)
                             .fixedSize(horizontal: false, vertical: true)
                         Text(verbatim: subject.caption)
-                            .font(.typed(12)).foregroundStyle(Ink.printSoft).lineSpacing(1.5)
+                            .font(.reading(12)).foregroundStyle(Ink.printSoft).lineSpacing(1.5)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 12)
@@ -149,7 +150,7 @@ struct SampleSheet: View {
                     .accessibilityAction { comparing.toggle() }
 
                     Text("La tavola è disegnata ed è sempre la stessa: così una resa si confronta con l'altra. I particolari sono ingranditi, per vedere la grana.")
-                        .font(.typed(12)).foregroundStyle(Ink.printSoft).lineSpacing(2)
+                        .font(.reading(12)).foregroundStyle(Ink.printSoft).lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 30)
                 }

@@ -409,6 +409,7 @@ struct ReprintBench: View {
             Button { dismiss() } label: {
                 Text("CHIUDI").font(.futura(11, bold: true)).tracking(1.5).foregroundStyle(Ink.paper)
                     .padding(.horizontal, 10).padding(.vertical, 6).background(Ink.print)
+                    .reach(top: 9, bottom: 9, sides: 6)
             }
             .buttonStyle(.plain)
         }
@@ -477,7 +478,7 @@ struct ReprintBench: View {
             segments((0...5).map { g in (g == bench.grade, "\(g)", { bench.grade = g }) })
                 .padding(.horizontal, 18).padding(.top, 18)
             Text("0 e 1 morbide, 2 normale, da 3 a 5 sempre più contrastate.")
-                .font(.typed(12)).foregroundStyle(Ink.printSoft)
+                .font(.reading(12)).foregroundStyle(Ink.printSoft)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 16)
 
@@ -522,7 +523,7 @@ struct ReprintBench: View {
         }
         .padding(.horizontal, 18).padding(.top, 16)
         Text("Trascina il provino per spostare il ritaglio; allarga due dita per ingrandire.")
-            .font(.typed(12)).foregroundStyle(Ink.printSoft)
+            .font(.reading(12)).foregroundStyle(Ink.printSoft)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 18).padding(.top, 12)
     }
@@ -557,7 +558,7 @@ struct ReprintBench: View {
         Text(bench.mask.isNeutral
              ? tr("Il foglio prende ovunque la stessa luce.")
              : tr("Ritocchi fino a %@ stop.", String(format: "%.1f", bench.mask.strongest).replacingOccurrences(of: ".", with: ",")))
-            .font(.typed(12)).foregroundStyle(Ink.printSoft)
+            .font(.reading(12)).foregroundStyle(Ink.printSoft)
             .padding(.horizontal, 18).padding(.top, 10)
     }
 
@@ -573,7 +574,7 @@ struct ReprintBench: View {
 
     private func text(_ s: String) -> some View {
         Text(s)
-            .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
+            .font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(2)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 18).padding(.vertical, 14)
     }
@@ -661,9 +662,9 @@ struct ReprintBench: View {
                     .frame(width: 15, height: 15)
                     .padding(.top, 3)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(.futura(14, bold: true)).foregroundStyle(Ink.print)
+                        Text(title).font(.title(14)).foregroundStyle(Ink.print)
                         if !detail.isEmpty {
-                            Text(detail).font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
+                            Text(detail).font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }

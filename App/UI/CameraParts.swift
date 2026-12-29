@@ -65,6 +65,7 @@ struct ModeControl: View {
                     .frame(height: 20)
                     .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(skin.plateInk.opacity(0.55), lineWidth: 0.9))
                     .shadow(color: skin.plateEdge, radius: 0, x: 0, y: 0.8)
+                    .reach(top: 12, bottom: 12, sides: 4)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(modes[0].title)
@@ -182,7 +183,7 @@ struct DeckCaption: View {
     let skin: Skin
 
     var body: some View {
-        Din(text, size: 10, color: skin.deckInk.opacity(skin.deckIsLight ? 0.6 : 0.45), tracking: 1.5)
+        Din(text, size: 10, color: skin.deckInk.opacity(skin.deckIsLight ? 0.66 : 0.55), tracking: 1.5)
     }
 }
 
@@ -229,6 +230,8 @@ struct DevelopmentTapes: View {
                 if let extra = developmentExtra { DymoTape(text: extra, color: Color(white: 0.09)) }
             }
             .frame(maxWidth: 118)
+            // la fettuccia è alta diciassette punti: il dito la prende anche da sotto, dove non c'è altro
+            .reach(top: 3, bottom: 24, sides: 4)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Sviluppo: \([developmentNote, developmentExtra].compactMap { $0 }.joined(separator: ", ")). Cambia")

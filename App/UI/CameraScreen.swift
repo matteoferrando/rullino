@@ -300,7 +300,7 @@ struct NoticeStrip: View {
         Group {
             if let text = state.notice {
                 Text(text)
-                    .font(.typed(13))
+                    .font(.reading(13))
                     .foregroundStyle(Ink.print)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
@@ -987,7 +987,7 @@ struct ThumbRest: View {
                 )
                 .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(light ? .black.opacity(0.18) : .white.opacity(0.10), lineWidth: 0.7))
                 .frame(width: 50, height: 36)
-            Din(label, size: 10, color: ink.opacity(0.45), tracking: 1.4)
+            Din(label, size: 10, color: ink.opacity(0.55), tracking: 1.4)
         }
         .frame(width: 70)
         .accessibilityHidden(true)
@@ -1052,7 +1052,7 @@ struct SheetHolder: View {
                 .offset(x: shake ? 3 : 0, y: 6 - pull)
             }
             .frame(width: 60, height: 54)
-            Din(armed ? "CAMBIA LASTRA" : "LASTRA PRONTA", size: 10, color: (armed ? Ink.orange : ink.opacity(0.5)), tracking: 1.2)
+            Din(armed ? "CAMBIA LASTRA" : "LASTRA PRONTA", size: 10, color: (armed ? Ink.orange : ink.opacity(0.55)), tracking: 1.2)
         }
         .frame(width: 86)
         .contentShape(Rectangle())

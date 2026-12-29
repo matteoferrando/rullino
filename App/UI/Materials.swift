@@ -19,7 +19,7 @@ enum Ink {
     static let paper = Color(red: 0.925, green: 0.895, blue: 0.825)
     static let paperShade = Color(red: 0.875, green: 0.84, blue: 0.76)
     static let print = Color(red: 0.115, green: 0.105, blue: 0.095)
-    static let printSoft = Color(red: 0.115, green: 0.105, blue: 0.095).opacity(0.62)
+    static let printSoft = Color(red: 0.115, green: 0.105, blue: 0.095).opacity(0.66)
     static let spot = Color(red: 0.76, green: 0.17, blue: 0.11)
 
     // provini
@@ -38,6 +38,37 @@ extension Font {
     static func typed(_ size: CGFloat, bold: Bool = false) -> Font {
         .custom(bold ? "AmericanTypewriter-Bold" : "AmericanTypewriter", fixedSize: size)
     }
+
+    // I testi da leggere sulle pagine di carta seguono «Testo più grande» del telefono (vedi `Reading`).
+    /// Il testo corrente: descrizioni, spiegazioni, avvisi.
+    static func reading(_ size: CGFloat, bold: Bool = false) -> Font { typed(Reading.sized(size), bold: bold) }
+    /// Il titolo di una voce.
+    static func title(_ size: CGFloat) -> Font { futura(Reading.sized(size), bold: true) }
+    /// La riga di dati sotto un titolo.
+    static func caption(_ size: CGFloat) -> Font { futura(Reading.sized(size)) }
+    /// Il nome di una macchina, di un'ottica o di una pellicola nel catalogo.
+    static func name(_ size: CGFloat) -> Font { poster(Reading.sized(size)) }
+}
+
+/// Quanto crescono i testi da leggere quando sul telefono si è scelto un testo più grande: fino a un terzo in più.
+/// Incisioni, ghiere e targhette restano della loro misura, come su una macchina vera; e chi ha scelto un testo
+/// più piccolo vede le pagine com'erano disegnate.
+enum Reading {
+    static let most: CGFloat = 1.35
+
+    static var scale: CGFloat {
+        #if DEBUG
+        // nelle prove la misura si impone da fuori
+        if let forced = ProcessInfo.processInfo.environment["RULLINO_TEXT"].flatMap(Double.init) { return CGFloat(forced) }
+        #endif
+        return scale(for: UIFontMetrics(forTextStyle: .body).scaledValue(for: 100) / 100)
+    }
+
+    /// Dalla misura chiesta al sistema a quella che le pagine reggono.
+    static func scale(for system: CGFloat) -> CGFloat { min(most, max(1, system)) }
+
+    /// Una misura di carattere portata alla scala, al mezzo punto.
+    static func sized(_ size: CGFloat) -> CGFloat { (size * scale * 2).rounded() / 2 }
 }
 
 /// Testo in DIN Condensed: il carattere ha la linea di base alta, qui viene ricentrato.

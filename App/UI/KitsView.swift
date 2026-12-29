@@ -86,6 +86,7 @@ struct KitsSheet: View {
                         Button { dismiss() } label: {
                             Text("CHIUDI").font(.futura(11, bold: true)).tracking(1.5).foregroundStyle(Ink.paper)
                                 .padding(.horizontal, 10).padding(.vertical, 6).background(Ink.print)
+                                .reach(top: 9, bottom: 9, sides: 6)
                         }
                         .buttonStyle(.plain)
                     }
@@ -93,7 +94,7 @@ struct KitsSheet: View {
                 Text(welcome
                      ? "Scegli un corredo già pronto: macchina, ottica e pellicola che stanno bene insieme. Ogni pezzo si cambia quando vuoi, toccandolo sulla macchina."
                      : "Macchina, ottica, pellicola, filtri e sviluppo scelti insieme. Tocca un corredo per prenderlo in mano.")
-                    .font(.typed(13)).foregroundStyle(Ink.print).lineSpacing(2)
+                    .font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -160,7 +161,7 @@ struct KitsSheet: View {
                 Text(state.kits.isEmpty
                      ? "Quando trovi una combinazione che ti piace, salvala: la ritrovi qui con un tocco."
                      : "Tieni premuto su un tuo corredo per cambiargli nome o eliminarlo.")
-                    .font(.typed(12.5)).foregroundStyle(Ink.print).lineSpacing(2)
+                    .font(.reading(12.5)).foregroundStyle(Ink.print).lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
                 Button {
                     name = ""

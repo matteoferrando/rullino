@@ -121,7 +121,7 @@ struct ProviniView: View {
             .padding(.horizontal, 10).padding(.vertical, 7)
             .background(on ? Ink.pencil : .clear)
             .overlay(Rectangle().strokeBorder(Ink.pencil.opacity(on ? 0 : 0.8), lineWidth: 1))
-            .contentShape(Rectangle())
+            .reach(9)
     }
 
     private var header: some View {
@@ -140,6 +140,7 @@ struct ProviniView: View {
                     .foregroundStyle(Ink.sheet)
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .background(Ink.enamel)
+                    .reach(top: 9, bottom: 9, sides: 6)
             }
             .buttonStyle(.plain)
         }
@@ -332,6 +333,7 @@ private struct RollSheet: View {
             .background(filled ? Ink.orange : .clear)
             .overlay(Rectangle().strokeBorder(filled ? .clear : Ink.enamel.opacity(0.6), lineWidth: 1))
             .fixedSize()
+            .reach(10)
     }
 
     /// «oggi alle 18:30», «domani alle 9:00».

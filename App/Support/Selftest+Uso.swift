@@ -22,6 +22,13 @@ extension Selftest {
         UserDefaults.standard.removeObject(forKey: "suggerimento." + key)
         check(said == [true, true, false, false], "suggerimento detto \(said)")
         check(!silent, "un suggerimento detto durante le prove")
+
+        // i testi da leggere crescono col testo del telefono fino a un terzo in più, e non rimpiccioliscono mai
+        check(Reading.scale(for: 0.8) == 1, "testo piccolo: scala \(Reading.scale(for: 0.8))")
+        check(Reading.scale(for: 1.2) == 1.2, "testo grande: scala \(Reading.scale(for: 1.2))")
+        check(Reading.scale(for: 3.1) == Reading.most, "testo enorme: scala \(Reading.scale(for: 3.1))")
+        let sized = Reading.sized(13)
+        check(sized >= 13 && sized <= 13 * Reading.most + 0.5 && (sized * 2).rounded() == sized * 2, "corpo 13 portato a \(sized)")
     }
 }
 #endif
