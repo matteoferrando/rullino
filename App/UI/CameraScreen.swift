@@ -778,13 +778,14 @@ struct LensBarrel: View {
                  color: { $0 == state.lens.zoomStops.first || $0 == state.lens.zoomStops.last ? finish.warning : nil })
     }
 
-    /// La ghiera delle distanze: c'è quando il fuoco si mette a mano.
+    /// La ghiera delle distanze: c'è quando il fuoco si mette a mano. Scorre senza scatti, come un elicoide.
     private func focusRing(_ finish: BarrelFinish) -> some View {
-        let stops = state.focusStops
-        return RingDial(caption: "DISTANZA · M", values: stops,
-                        selection: Binding(get: { state.focusRing }, set: { state.focusDistance = $0 }), finish: finish,
-                        label: { ManualFocus.label($0) },
-                        color: { $0 == stops.first || $0 == stops.last ? finish.warning : nil })
+        let near = state.focusNear
+        let marks = ManualFocus.engravings(near: near, estimated: state.camera.focusing == .scale,
+                                           room: Double(FocusDial.room / FocusDial.travel))
+        return FocusDial(caption: "DISTANZA · M", near: near, marks: marks, stops: state.focusStops,
+                         diopters: Binding(get: { state.focusDiopters }, set: { state.focusDistance = ManualFocus.meters($0) }),
+                         depth: state.focusDepth, finish: finish)
     }
 
     /// Il bilanciere W/T delle compatte con lo zoom a motore.

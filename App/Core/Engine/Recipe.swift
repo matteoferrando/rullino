@@ -313,27 +313,28 @@ public enum RecipeBuilder {
         let side = Double(min(r.aspect.x, r.aspect.y))
         let miss = abs(s.focusError), sign: Double = s.focusError < 0 ? -1 : 1
         // sul vetro smerigliato si guarda a tutta apertura: il cerchio di confusione è quello dell'ottica spalancata.
-        // Un filo di morbidezza c'è anche a una sola tacca di distanza, altrimenti sul telefono non la si coglie.
+        // Lo scarto arriva continuo dalla ghiera, e tutto qui cresce da zero senza gradini: girando, l'immagine entra a fuoco.
         let circle = ManualFocus.circle(focal: s.lens.focal, aperture: s.lens.maxAperture, error: miss)
-        let glass = miss > 0 ? min(0.035, max(0.003, circle / s.format.diagonal * 1.5)) : 0
+        let glass = min(0.035, circle / s.format.diagonal * 1.5)
         switch s.focusAid {
         case .none:
             break
         case .glass:
-            r.viewBlur = Float(glass)
+            // senza altri aiuti si guarda il vetro con la lente d'ingrandimento del pozzetto: la sfocatura si vede prima
+            r.viewBlur = Float(min(0.04, circle / s.format.diagonal * 3.5))
         case .split:
             r.viewBlur = Float(glass)
             r.aidKind = 1
             r.aidSize = [Float(side * 0.13), Float(side * 0.26)]
-            // il cuneo sposta l'immagine in proporzione a quanto il fuoco cade lontano dal vetro:
-            // lo spostamento cresce meno che in proporzione, così anche l'ultima tacca prima del fuoco si vede
+            // il cuneo sposta l'immagine di quanto il fuoco cade lontano dal vetro (f² · scarto, in millimetri).
+            // Sul mirino piccolo del telefono lo spostamento vero non si vedrebbe: qui cresce in fretta e poi si ferma.
             let shift = s.lens.focal * s.lens.focal * miss / 1000
-            r.aidOffset = Float(sign * min(0.06, 0.0135 * pow(shift, 0.62)))
+            r.aidOffset = Float(sign * 0.06 * (1 - exp(-shift / 0.6)))
         case .patch:
             r.aidKind = 2
             r.aidSize = [Float(side * 0.17), Float(side * 0.11)]
             // il telemetro lavora con la sua base, non con la focale: è sensibile allo stesso modo con ogni ottica
-            r.aidOffset = Float(sign * min(0.085, 0.11 * pow(miss, 0.8)))
+            r.aidOffset = Float(sign * 0.085 * (1 - exp(-miss / 0.45)))
         }
     }
 

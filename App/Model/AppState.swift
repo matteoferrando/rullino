@@ -21,11 +21,20 @@ final class AppState: ObservableObject {
     @Published var modeByCamera: [String: String] { didSet { saved.modeByCamera = modeByCamera } }
     @Published var compensation: Double = 0
     /// Messa a fuoco a mano: la distanza scelta sulla ghiera, in metri (infinito compreso).
-    @Published var focusDistance: Double { didSet { saved.focusDiopters = ManualFocus.diopters(focusDistance) } }
-    /// La tacca che metterebbe a fuoco quello che il telefono vede adesso. Vuota finché il telefono non sa dirlo.
-    @Published var focusTarget: Double?
-    /// L'ultima distanza letta dal telefono, in diottrie.
+    @Published var focusDistance: Double {
+        didSet {
+            saved.focusDiopters = ManualFocus.diopters(focusDistance)
+            noteAlignment()
+        }
+    }
+    /// La distanza del soggetto che si tiene per buona, in diottrie: è quella su cui lavora l'aiuto nel mirino.
+    /// Vuota finché il telefono non sa dirla.
+    @Published var focusSubject: Double?
+    /// L'ultima distanza letta dal telefono, in diottrie, e di quanto può sbagliarla.
     var subjectDiopters: Double?
+    var focusTolerance = ManualFocus.tolerance(minimumFocus: 0.2)
+    /// L'ultima volta che la ghiera è stata a fuoco su quello che stava al centro, e dove stava.
+    var focusAligned: (at: Date, ring: Double)?
     @Published var filterIDs: [String]
     @Published var settings = Settings.load() {
         didSet {
@@ -50,7 +59,8 @@ final class AppState: ObservableObject {
                 watchLab()
             }
             if settings.cloudBackup != oldValue.cloudBackup { backup.set(enabled: settings.cloudBackup) }
-            if settings.lensBlur != oldValue.lensBlur || settings.measuredBlur != oldValue.measuredBlur { syncDepth() }
+            if settings.lensBlur != oldValue.lensBlur || settings.measuredBlur != oldValue.measuredBlur
+                || settings.manualFocus != oldValue.manualFocus { syncDepth() }
         }
     }
     /// Luminosità della scena, EV a ISO 100.
@@ -271,8 +281,8 @@ final class AppState: ObservableObject {
                 if abs(next - self.sceneEV) > 0.02 { self.sceneEV = next }
             }
         }
-        phone.onFocus = { [weak self] diopters in
-            DispatchQueue.main.async { self?.subject(at: diopters) }
+        phone.onFocus = { [weak self] diopters, tolerance in
+            DispatchQueue.main.async { self?.subject(at: diopters, tolerance: tolerance) }
         }
         // il Controllo fotocamera gira le ghiere, e le ghiere sul tasto seguono la macchina
         phone.onControl = { [weak self] kind, index, value in self?.turned(kind, index: index, value: value) }

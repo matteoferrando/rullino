@@ -286,6 +286,9 @@ extension AppState {
                 setup.sourceLift = photo.lift
                 var exposed = try await darkroom.expose(photo, focal: setup.lens.focal, format: setup.format, latitude: latitude)
                 if withFlash, demo { exposed.image = Darkroom.fakeFlash(exposed.image) }
+                if focus != nil, let seen = exposed.depth?.median(around: CGPoint(x: 0.5, y: 0.5), half: 0.06) {
+                    Diario.shared.note("fuoco a mano: al centro il sensore delle distanze misura \(ManualFocus.reading(ManualFocus.meters(Double(seen)))) m")
+                }
                 if blur || focus != nil {
                     exposed.image = await Defocus.apply(to: exposed.image, lens: setup.lens, format: setup.format,
                                                         aperture: reading.aperture, over: exposed.geometry.over,

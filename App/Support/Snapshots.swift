@@ -689,11 +689,19 @@ enum Snapshots {
             if let normal = cat.defaultLens(for: state.camera) { state.select(lens: normal) }
             state.aperture = state.apertures.first ?? state.aperture
             state.debugSet(subjectMeters: 1.5)
-            for (name, distance) in [("91-fuoco-reflex-a-fuoco", 1.5), ("92-fuoco-reflex-una-tacca", 2.0), ("93-fuoco-reflex-infinito", Double.infinity)] {
+            // la ghiera scorre senza scatti: a fuoco, appena fuori (fra due numeri), all'infinito
+            for (name, distance) in [("91-fuoco-reflex-a-fuoco", 1.5), ("92-fuoco-reflex-una-tacca", 1.72), ("93-fuoco-reflex-infinito", Double.infinity)] {
                 state.focusDistance = distance
                 await pause(0.7)
                 await shot(name)
             }
+            // chiuso il diaframma, sul punto di fede si allarga la scala della profondità di campo
+            if state.mode != .manual { state.select(mode: .manual) }
+            state.aperture = state.apertures.last ?? state.aperture
+            state.focusDistance = 3
+            await pause(0.7)
+            await shot("93-fuoco-reflex-profondita")
+            state.aperture = state.apertures.first ?? state.aperture
             if let zoom = cat.lenses(for: state.camera).first(where: \.isZoom) {
                 state.select(lens: zoom)
                 state.focusDistance = 3

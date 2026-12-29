@@ -790,6 +790,22 @@ enum Selftest {
                 check(off >= 0 && off < sharp * 0.4, "fuoco a mano: mezza diottria fuori a f/1,4 e la fotografia resta nitida (\(off) su \(sharp))")
                 check(offBehind >= 0 && offBehind < sharp * 0.5, "fuoco a mano: il fuoco caduto dietro non sfoca (\(offBehind) su \(sharp))")
                 check(offClosed > off * 1.5, "fuoco a mano: a f/11 lo stesso errore si vede quanto a f/1,4 (\(offClosed), \(off))")
+                // fuoco a mano, a fuoco su quello che sta al centro: è lui che resta nitido, e lo sfondo si sfoca
+                // (qui i due metri arrivano fino a sotto il centro, così al centro non ci sono dubbi)
+                var middle = [Float](repeating: 0.5, count: dw * dh)
+                for i in (dh * 3 / 5 * dw)..<(dh * dw) { middle[i] = 0.05 }
+                let centred = DepthMap(width: dw, height: dh, values: middle)
+                if let out = Defocus.measured(board, depth: centred, gain: gain(1.4), frameLong: Double(h), recognise: false, manual: true) {
+                    check(crisp(out, above) > sharp * 0.9 && crisp(out, below) < sharp * 0.4, "fuoco a mano con le distanze: non resta nitido quello che sta al centro")
+                } else {
+                    check(false, "fuoco a mano con le distanze: nessun risultato")
+                }
+                // la ghiera più in là di quasi mezza diottria, cioè sullo sfondo: nitido lo sfondo, sfocato il centro
+                if let out = Defocus.measured(board, depth: centred, gain: gain(1.4), frameLong: Double(h), recognise: false, shift: -0.45, manual: true) {
+                    check(crisp(out, below) > sharp * 0.9 && crisp(out, above) < sharp * 0.4, "fuoco a mano con le distanze: la ghiera sullo sfondo non lo rende nitido")
+                } else {
+                    check(false, "fuoco a mano con le distanze: nessun risultato con la ghiera sullo sfondo")
+                }
                 // fuoco fisso sullo sfondo: resta nitido quello che sta là, non quello che sta a due metri
                 let both = DepthMap(width: dw, height: dh, values: values)
                 if let out = Defocus.measured(board, depth: both, gain: gain(1.4), frameLong: Double(h), recognise: false, plane: 0.05) {
@@ -871,16 +887,18 @@ enum Selftest {
                 }
                 // il soggetto a un metro e mezzo (o alla distanza minima, se l'ottica non arriva così vicino), poi lontanissimo
                 for subject in [max(1.5, stops[0]), 400.0] {
-                    state.debugSet(subjectMeters: subject)
+                    state.debugSet(subjectMeters: subject, tolerance: 0.11)
                     if cam.focusing == .fixed {
                         check(state.focusShot?.plane != nil, "\(tag): fuoco fisso senza piano")
                         check(state.focusError.isFinite, "\(tag): fuoco fisso, errore non finito")
                         continue
                     }
-                    guard let target = state.focusTarget else { check(false, "\(tag): nessuna tacca giusta per \(subject) m"); continue }
-                    check(stops.contains(target), "\(tag): la tacca giusta non è sulla ghiera")
-                    state.focusDistance = target
-                    check(state.focusRing == target && state.focusError == 0, "\(tag): sulla tacca giusta c'è ancora un errore (\(state.focusError))")
+                    check(state.focusSubject != nil, "\(tag): nessuna distanza per il soggetto a \(subject) m")
+                    // la ghiera portata sul soggetto è a fuoco: nel mirino e sulla fotografia
+                    state.focusDistance = subject > 100 ? .infinity : subject
+                    check(state.focusError == 0 && state.focusShot?.error == 0,
+                          "\(tag): con la ghiera sul soggetto a \(subject) m c'è ancora un errore (\(state.focusError))")
+                    check(state.focusDiopters <= ManualFocus.diopters(stops[0]) + 1e-9, "\(tag): la ghiera va oltre la distanza minima")
                     // dall'altra parte della scala l'errore c'è, e ha il segno giusto
                     let far = subject > 100 ? stops[0] : .infinity
                     state.focusDistance = far
@@ -912,6 +930,69 @@ enum Selftest {
                 }
             }
             check(seen.count >= 3, "fuoco a mano: provati solo \(seen.count) tipi di mirino")
+            if let reflex = cat.camera("nikon-fm2") {
+                state.select(camera: reflex)
+                // la ghiera scorre senza scatti: girandola verso il soggetto lo scarto cala piano fino a zero
+                state.debugSet(subjectMeters: 2, tolerance: 0.11)
+                var last = Double.infinity, steady = true
+                for step in 0...20 {
+                    state.focusDistance = ManualFocus.meters(1.0 - 0.025 * Double(step))
+                    let e = state.focusError
+                    if e < -1e-9 || e > last + 1e-9 { steady = false }
+                    last = e
+                }
+                check(steady && abs(last) < 1e-6, "fuoco a mano: girando verso il soggetto lo scarto non cala fino a zero (\(last))")
+                // un filo fuori: il mirino lo fa vedere, ma sulla fotografia l'incertezza del telefono va a favore di chi fotografa
+                state.focusDistance = ManualFocus.meters(0.58)
+                check(state.focusError > 0.05 && state.focusShot?.error == 0, "fuoco a mano: un filo fuori, mirino \(state.focusError), fotografia \(state.focusShot?.error ?? -1)")
+                state.focusDistance = ManualFocus.meters(0.8)
+                check((state.focusShot?.error ?? 0) > 0.15, "fuoco a mano: fuori di parecchio e la fotografia resta nitida")
+                // lontano: quello che il telefono non distingue dall'infinito è a fuoco da lì all'infinito
+                state.debugSet(subjectMeters: 14, tolerance: 0.11)
+                state.focusDistance = .infinity
+                check(state.focusError == 0, "fuoco a mano: un soggetto a 14 m non è a fuoco con la ghiera all'infinito (\(state.focusError))")
+                state.focusDistance = 30
+                check(state.focusError == 0, "fuoco a mano: un soggetto a 14 m non è a fuoco con la ghiera a 30 m")
+                state.focusDistance = 3
+                check(state.focusError > 0.2, "fuoco a mano: un soggetto a 14 m risulta a fuoco con la ghiera a 3 m")
+                // un tele distingue meglio le distanze: lì quattordici metri non sono l'infinito
+                state.debugSet(subjectMeters: 14, tolerance: 0.04)
+                state.focusDistance = .infinity
+                check(state.focusError < 0, "fuoco a mano: con un obiettivo che distingue le distanze, 14 m valgono l'infinito")
+                // mettere a fuoco e ricomporre: il fuoco resta dov'era finché non si tocca la ghiera
+                state.debugSet(subjectMeters: 2, tolerance: 0.11)
+                state.focusDistance = 2
+                check(state.focusShot?.held == true && state.focusShot?.error == 0, "fuoco a mano: a fuoco, ma non se ne prende nota")
+                state.debugSet(subjectMeters: 30, tolerance: 0.11)
+                check(state.focusShot?.held == true && (state.focusShot?.error ?? 0) > 0, "fuoco a mano: ricomposta l'inquadratura, il fuoco di prima è dimenticato")
+                check(!state.focusHeld(now: Date().addingTimeInterval(20)), "fuoco a mano: il fuoco di prima vale ancora dopo venti secondi")
+                state.focusDistance = 1.2
+                check(state.focusShot?.held == false, "fuoco a mano: girata la ghiera, vale ancora il fuoco di prima")
+                // la lettura del telefono trema: finché somiglia a quella di prima si tiene quella
+                state.debugSet(subjectMeters: 2, tolerance: 0.11)
+                state.subject(at: 0.5 + 0.04, tolerance: 0.11)
+                check(state.focusSubject == 0.5, "fuoco a mano: una lettura appena diversa sposta il soggetto (\(state.focusSubject ?? -1))")
+                state.subject(at: 0.5 + 0.2, tolerance: 0.11)
+                check(state.focusSubject == 0.7, "fuoco a mano: il soggetto si è spostato davvero, ma la distanza resta quella di prima")
+                // la scala della profondità di campo: più si chiude, più si allarga
+                let wide = ManualFocus.depth(focal: 50, aperture: 2, format: Formats.get("135"))
+                let closed = ManualFocus.depth(focal: 50, aperture: 16, format: Formats.get("135"))
+                check(wide > 0 && abs(closed / wide - 8) < 0.01, "fuoco a mano: la profondità di campo non segue il diaframma (\(wide), \(closed))")
+                state.debugSet(subjectMeters: 1.5, tolerance: 0.11)
+            }
+            // le distanze incise sulla ghiera che scorre: dalla minima all'infinito, in ordine, con lo spazio per leggerle
+            for cam in cat.cameras where ManualFocus.hasRing(cam) {
+                let fmt = Formats.get(cam.formats[0])
+                for lens in cat.lenses(for: cam) {
+                    let near = ManualFocus.closest(lens: lens, camera: cam, format: fmt)
+                    let room = Double(FocusDial.room / FocusDial.travel)
+                    let marks = ManualFocus.engravings(near: near, estimated: cam.focusing == .scale, room: room)
+                    let places = marks.map { 1 - ManualFocus.diopters($0) / ManualFocus.diopters(near) }
+                    let apart = zip(places, places.dropFirst()).allSatisfy { $1 - $0 >= room - 1e-9 }
+                    check(marks.first == near && marks.last == .infinity && marks.count >= 4 && apart,
+                          "\(cam.id) · \(lens.id): distanze incise male sulla ghiera (\(marks.map(ManualFocus.label)))")
+                }
+            }
             // più vicino della distanza minima non si mette a fuoco, su nessuna tacca
             if let reflex = cat.camera("nikon-fm2") {
                 state.select(camera: reflex)

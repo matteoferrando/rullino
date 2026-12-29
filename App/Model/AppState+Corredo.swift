@@ -37,9 +37,11 @@ extension AppState {
         syncDepth()
     }
 
-    /// Le distanze si misurano solo se servono: sfocato acceso e un'ottica che, tutta aperta, sfocherebbe davvero.
+    /// Le distanze si misurano solo se servono: sfocato acceso e un'ottica che, tutta aperta, sfocherebbe davvero;
+    /// oppure il fuoco messo a mano, per il quale il sensore delle distanze fa da telemetro.
     func syncDepth() {
-        phone.measureDepth(settings.lensBlur && settings.measuredBlur && !depthResting && Defocus.worthMeasuring(lens: lens, format: format))
+        let blur = settings.lensBlur && Defocus.worthMeasuring(lens: lens, format: format)
+        phone.measureDepth(settings.measuredBlur && !depthResting && (blur || focusByHand))
     }
 
     // MARK: - Scelte

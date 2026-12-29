@@ -14,6 +14,9 @@ enum Defocus {
         var error: Double
         /// Macchine a fuoco fisso: il piano su cui sono regolate, in diottrie. Serve quando le distanze sono misurate.
         var plane: Double? = nil
+        /// Si era messo a fuoco su qualcosa un attimo prima, senza più toccare la ghiera: se adesso al centro c'è altro
+        /// è perché si è ricomposta l'inquadratura, e il soggetto è rimasto a fuoco.
+        var held = false
     }
 
     /// Diametro del cerchio di sfocatura dello sfondo lontano, in rapporto al lato lungo del fotogramma.
@@ -55,8 +58,10 @@ enum Defocus {
             // quello che il telefono sfoca già per conto suo, riportato al campo dell'ottica simulata
             let own = phoneTan > 0 ? 0.0027 * phoneTan / (format.w / (2 * lens.focal)) : 0
             let gain = max(0, wanted * wanted - own * own).squareRoot() / 2
+            let held = focus?.held ?? false
             let done = await Task.detached(priority: .userInitiated) {
-                measured(image, depth: depth, gain: gain, frameLong: frameLong, shift: Float(miss), plane: focus?.plane.map { Float($0) })
+                measured(image, depth: depth, gain: gain, frameLong: frameLong, shift: Float(miss), plane: focus?.plane.map { Float($0) },
+                         manual: focus != nil, held: held)
             }.value
             if let done { return done }
         }
@@ -74,8 +79,12 @@ enum Defocus {
         let subjectRadius = soft * frameLong / 2, backRadius = behind * frameLong / 2
         // sotto il mezzo punto non si vedrebbe niente
         guard max(subjectRadius, backRadius) >= 0.6 else { return image }
+        // chi ha ricomposto: lo scarto misura quanto è lontano quello che adesso sta al centro, cioè lo sfondo
+        let recomposed = focus?.held == true ? max(amount, soft) * frameLong / 2 : nil
         return await Task.detached(priority: .userInitiated) {
-            blur(image, radius: max(backRadius, 1.5), subject: subjectRadius) ?? uniform(image, radius: subjectRadius) ?? image
+            if let done = blur(image, radius: max(backRadius, 1.5), subject: subjectRadius, recomposed: recomposed) { return done }
+            // nessun soggetto da distinguere: chi ha sbagliato il fuoco ha la fotografia sfocata; a chi ha ricomposto resta il dubbio
+            return recomposed == nil ? (uniform(image, radius: subjectRadius) ?? image) : image
         }.value
     }
 
@@ -92,6 +101,8 @@ enum Defocus {
         var coverage: Double
         var bottom: Double
         var cut: Bool
+        /// Il soggetto sta al centro dell'inquadratura, dove guarda l'aiuto di messa a fuoco.
+        var centre: Bool
     }
 
     private static func measure(_ mask: CIImage) -> Subject? {
@@ -109,7 +120,10 @@ enum Defocus {
             }
         }
         guard count > 0 else { return nil }
-        return Subject(coverage: Double(count) / Double(n * n), bottom: Double(lowest + 1) / Double(n), cut: lowest >= n - 2)
+        // il centro: i quattro punti attorno al mezzo della griglia
+        let middle = [(n / 2 - 1, n / 2 - 1), (n / 2, n / 2 - 1), (n / 2 - 1, n / 2), (n / 2, n / 2)].filter { bytes[($0.1 * n + $0.0) * 4] > 127 }.count
+        return Subject(coverage: Double(count) / Double(n * n), bottom: Double(lowest + 1) / Double(n), cut: lowest >= n - 2,
+                       centre: middle >= 2)
     }
 
     /// La sagoma di quello che il telefono riconosce come soggetto, grande quanto l'immagine.
@@ -145,8 +159,10 @@ enum Defocus {
     /// - Parameter shift: fuoco messo a mano, di quanto il piano a fuoco è lontano dal soggetto (in 1/m; positivo = più vicino).
     /// - Parameter plane: fuoco fisso, dove sta il piano a fuoco (in 1/m), qualunque cosa ci sia nell'inquadratura.
     /// - Returns: nil se la mappa non basta per lavorare (e allora si ripiega sul riconoscimento del soggetto).
+    /// - Parameter manual: il fuoco è stato messo a mano: il piano a fuoco è quello della ghiera, non quello del soggetto.
+    /// - Parameter held: fuoco a mano tenuto da prima: se il soggetto riconosciuto sta vicino al piano della ghiera, è lui a fuoco.
     static func measured(_ cg: CGImage, depth: DepthMap, gain: Double, frameLong: Double, recognise: Bool = true,
-                         shift: Float = 0, plane: Float? = nil) -> CGImage? {
+                         shift: Float = 0, plane: Float? = nil, manual: Bool = false, held: Bool = false) -> CGImage? {
         guard depth.width >= 8, depth.height >= 8, depth.values.count == depth.width * depth.height else { return nil }
         // un'ottica che sfoca meno del telefono: non c'è niente da aggiungere
         guard gain > 0 else { return cg }
@@ -170,11 +186,22 @@ enum Defocus {
             // fuoco fisso: resta nitido solo quello che sta a quella distanza, soggetto o no
             focus = plane
             mask = nil
-        } else if shift != 0 {
-            // fuoco a mano, sbagliato: l'aiuto del mirino guardava il centro, ed è da lì che il piano si è spostato
+        } else if manual || shift != 0 {
+            // fuoco a mano: l'aiuto del mirino guardava il centro, ed è da lì che si conta dove sta il piano della ghiera
             guard let d = depth.median(around: CGPoint(x: 0.5, y: 0.5), half: 0.06) ?? subject else { return nil }
-            focus = max(0, d + shift)
-            mask = nil
+            let ring = max(0, d + shift)
+            let onSubject = mask != nil && cells[(depth.height / 2) * depth.width + depth.width / 2] > 127
+            if shift == 0, onSubject, let s = subject {
+                // a fuoco sul soggetto che sta al centro: resta nitido lui, tutto intero
+                focus = s
+            } else if held, mask != nil, !onSubject, let s = subject, abs(s - ring) < 0.3 {
+                // si era messo a fuoco sul soggetto e poi si è ricomposto: al centro adesso c'è lo sfondo, il soggetto resta nitido
+                focus = s
+            } else {
+                // a fuoco su altro, o fuori fuoco: nitido è quello che sta alla distanza della ghiera, soggetto o no
+                focus = ring
+                mask = nil
+            }
         } else if let p = depth.chosen, let d = depth.median(around: p, half: 0.04) {
             focus = d
             // il fuoco è stato messo altrove: il soggetto riconosciuto non ha diritto a restare nitido
@@ -284,12 +311,19 @@ enum Defocus {
     // MARK: - Riconoscendo il soggetto
 
     /// - Parameter subjectRadius: fuoco a mano, sbagliato: di quanto è sfocato anche il soggetto (0 = nitido).
-    private static func blur(_ cg: CGImage, radius: Double, subject subjectRadius: Double = 0) -> CGImage? {
+    /// - Parameter recomposed: fuoco a mano tenuto da prima: se al centro non c'è il soggetto, lui resta nitido
+    ///   e lo sfondo si sfoca di questo raggio.
+    private static func blur(_ cg: CGImage, radius wanted: Double, subject wantedSubject: Double = 0, recomposed: Double? = nil) -> CGImage? {
         let image = CIImage(cgImage: cg)
         let extent = image.extent
         guard let mask = subjectMask(cg, extent: extent) else { return nil }
         // niente soggetto, o un soggetto che riempie tutto: non c'è uno sfondo da staccare
         guard let subject = measure(mask), subject.coverage > 0.02, subject.coverage < 0.8 else { return nil }
+        var radius = wanted, subjectRadius = wantedSubject
+        if let recomposed, !subject.centre {
+            radius = max(recomposed, 1.5)
+            subjectRadius = 0
+        }
 
         // la sfocatura si calcola in piccolo: è morbida, non serve di più
         let scale = min(1, 1500 / max(extent.width, extent.height))

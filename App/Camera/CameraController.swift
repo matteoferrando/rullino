@@ -61,8 +61,8 @@ final class CameraController: NSObject, ObservableObject {
     /// Chiamata sulla coda video qualche volta al secondo con l'EV della scena riferito a ISO 100.
     var onMeter: ((Double) -> Void)?
     /// Chiamata sulla coda video qualche volta al secondo con la distanza a cui il telefono ha messo a fuoco,
-    /// in diottrie (1/m). Vuota se questo obiettivo non sa dirla.
-    var onFocus: ((Double?) -> Void)?
+    /// in diottrie (1/m), e con quanto può sbagliarla. Vuota se questo obiettivo non sa dirla.
+    var onFocus: ((Double?, Double) -> Void)?
     /// Chiamata sulla coda principale quando una ghiera viene girata dal Controllo fotocamera:
     /// quale, su che tacca, e il valore inciso su quella tacca.
     var onControl: ((ControlRing.Kind, Int, Double) -> Void)?
@@ -110,6 +110,28 @@ final class CameraController: NSObject, ObservableObject {
     /// Il fuoco si mette a mano sulla ghiera dell'app: il telefono resta in autofocus continuo al centro
     /// e fa da telemetro. Toccare il mirino sposta soltanto la lettura della luce.
     private var byHand = false
+    /// La scala delle distanze della lente di ciascun obiettivo: dove cade l'infinito si impara dall'uso. Sotto `focusLock`.
+    private var lensScales: [String: LensScale] = [:]
+    /// L'ultima lettura della lente, per il diario: obiettivo, posizione, infinito, distanza minima. Sotto `focusLock`.
+    private var lensSeen: (name: String, position: Double, infinity: Double, near: Double, count: Int, sensed: Double?)?
+    private let focusLock = NSLock()
+    /// Dove stava la lente alla lettura di prima, quante letture non sono ancora salvate, e l'infinito già scritto nel diario.
+    /// Solo sulla coda video.
+    private var lastLens = -1.0
+    private var unsavedLens = 0
+    private var notedInfinity: [String: Int] = [:]
+    /// Il sensore delle distanze in diretta: col fuoco a mano fa da telemetro vero, senza passare dalla lente.
+    private let depthOutput = AVCaptureDepthDataOutput()
+    private let depthQueue = DispatchQueue(label: "rullino.distanze", qos: .userInitiated)
+    /// Il sensore sta mandando le sue mappe in diretta. Solo sulla coda di sessione.
+    private var depthLive = false
+    /// Su questo telefono le mappe in diretta non si lasciano collegare: non si riprova. Solo sulla coda di sessione.
+    private var depthLiveRefused = false
+    /// L'ultima distanza che il sensore ha visto al centro, in diottrie, e quando. Sotto `focusLock`.
+    private var sensed: (diopters: Double, at: CFAbsoluteTime)?
+    /// Mappe arrivate dal sensore, e se se n'è già preso nota nel diario. Solo sulla coda delle distanze.
+    private var depthFrames = 0
+    private var depthNoted = false
     #if DEBUG
     /// Nelle prove: lo scatto successivo fotografa questa scena invece di quella dimostrativa (serve per la luce oltre il bianco).
     var debugScene: CGImage?
@@ -673,6 +695,8 @@ final class CameraController: NSObject, ObservableObject {
                 if d.isFocusModeSupported(.continuousAutoFocus) { d.focusMode = .continuousAutoFocus }
                 if d.isExposureModeSupported(.continuousAutoExposure) { d.exposureMode = .continuousAutoExposure }
                 d.isSubjectAreaChangeMonitoringEnabled = false
+                // cambiato obiettivo, il telemetro va puntato di nuovo
+                if byHand { aimRangefinder(d) }
                 d.unlockForConfiguration()
             }
             if let big = d.activeFormat.supportedMaxPhotoDimensions.max(by: { $0.width < $1.width }) {
@@ -721,13 +745,28 @@ final class CameraController: NSObject, ObservableObject {
         byHandWanted = on
         sessionQueue.async {
             self.byHand = on
-            guard on, let d = self.current, (try? d.lockForConfiguration()) != nil else { return }
-            // il telemetro guarda al centro, dove sta l'aiuto di messa a fuoco
-            self.focusPoint = nil
-            if d.isFocusPointOfInterestSupported { d.focusPointOfInterest = CGPoint(x: 0.5, y: 0.5) }
-            if d.isFocusModeSupported(.continuousAutoFocus) { d.focusMode = .continuousAutoFocus }
+            guard let d = self.current, (try? d.lockForConfiguration()) != nil else { return }
+            self.aimRangefinder(d)
             d.unlockForConfiguration()
         }
+    }
+
+    /// Col fuoco a mano il telefono fa da telemetro: deve guardare al centro, dove sta l'aiuto di messa a fuoco,
+    /// e non andare a cercarsi un volto altrove. Dalla coda di sessione, con la fotocamera già bloccata per configurarla.
+    private func aimRangefinder(_ d: AVCaptureDevice) {
+        let on = byHand
+        if #available(iOS 15.4, macCatalyst 15.4, *) {
+            _ = RLTentare {
+                d.automaticallyAdjustsFaceDrivenAutoFocusEnabled = !on
+                if on { d.isFaceDrivenAutoFocusEnabled = false }
+            }
+        }
+        if on {
+            focusPoint = nil
+            if d.isFocusPointOfInterestSupported { d.focusPointOfInterest = CGPoint(x: 0.5, y: 0.5) }
+        }
+        // la scelta sui volti vale dalla prossima volta che si dice al telefono come mettere a fuoco: glielo si ridice
+        if on || focusPoint == nil, d.isFocusModeSupported(.continuousAutoFocus) { d.focusMode = .continuousAutoFocus }
     }
 
     @objc private func subjectChanged() {
@@ -992,6 +1031,10 @@ final class CameraController: NSObject, ObservableObject {
         let failure = RLTentare {
             self.session.beginConfiguration()
             // la profondità si spegne prima di staccare la fotocamera che la dava
+            if self.depthLive {
+                self.session.removeOutput(self.depthOutput)
+                self.depthLive = false
+            }
             if self.photoOutput.isDepthDataDeliveryEnabled { self.photoOutput.isDepthDataDeliveryEnabled = false }
             if let old = self.input { self.session.removeInput(old) }
             self.input = nil
@@ -1002,6 +1045,22 @@ final class CameraController: NSObject, ObservableObject {
                 if depth, self.photoOutput.isDepthDataDeliverySupported {
                     self.photoOutput.isDepthDataDeliveryEnabled = true
                     depthReady = true
+                    // le stesse distanze, in diretta, per il telemetro: se non si può se ne fa a meno
+                    if !self.depthLiveRefused {
+                        let refused = RLTentare {
+                            guard self.session.canAddOutput(self.depthOutput) else { return }
+                            self.session.addOutput(self.depthOutput)
+                            self.depthOutput.isFilteringEnabled = false
+                            self.depthOutput.alwaysDiscardsLateDepthData = true
+                            self.depthOutput.setDelegate(self, callbackQueue: self.depthQueue)
+                            self.depthLive = true
+                        }
+                        if let refused {
+                            self.depthLiveRefused = true
+                            self.depthLive = false
+                            Diario.shared.note("le distanze in diretta non si collegano: \(refused)")
+                        }
+                    }
                 }
                 // ogni fotogramma porta con sé il proprio campo, dove il telefono lo sa dire
                 if let c = self.videoOutput.connection(with: .video), c.isCameraIntrinsicMatrixDeliverySupported {
@@ -1021,7 +1080,55 @@ final class CameraController: NSObject, ObservableObject {
         if ok, depth, !depthReady { ok = false }
         current = ok ? device : nil
         depthOn = ok && depthReady
+        if !depthOn { depthLive = false }
+        focusLock.lock()
+        sensed = nil
+        focusLock.unlock()
+        Diario.shared.fact("telemetro", depthLive ? "sensore delle distanze in diretta" : "posizione della lente")
         return ok
+    }
+}
+
+extension CameraController: AVCaptureDepthDataOutputDelegate {
+    /// Una mappa delle distanze in diretta: se ne legge soltanto il centro, dove guarda l'aiuto di messa a fuoco.
+    func depthDataOutput(_ output: AVCaptureDepthDataOutput, didOutput depthData: AVDepthData, timestamp: CMTime,
+                         connection: AVCaptureConnection) {
+        depthFrames += 1
+        // qualche volta al secondo basta
+        guard depthFrames % 3 == 0 else { return }
+        var seen: Double?
+        // servono metri veri: la profondità «relativa» delle fotocamere doppie non lo è
+        if depthData.depthDataAccuracy == .absolute {
+            let data = depthData.depthDataType == kCVPixelFormatType_DisparityFloat32
+                ? depthData : depthData.converting(toDepthDataType: kCVPixelFormatType_DisparityFloat32)
+            let map = data.depthDataMap
+            if CVPixelBufferGetPixelFormatType(map) == kCVPixelFormatType_DisparityFloat32 {
+                CVPixelBufferLockBaseAddress(map, .readOnly)
+                let w = CVPixelBufferGetWidth(map), h = CVPixelBufferGetHeight(map)
+                if w >= 16, h >= 16, let base = CVPixelBufferGetBaseAddress(map) {
+                    let stride = CVPixelBufferGetBytesPerRow(map)
+                    // il centro è il centro comunque sia girato il telefono
+                    let half = max(2, Int(Double(min(w, h)) * 0.06))
+                    var window: [Float] = []
+                    window.reserveCapacity((2 * half + 1) * (2 * half + 1))
+                    for y in (h / 2 - half)...(h / 2 + half) {
+                        let row = base.advanced(by: y * stride).assumingMemoryBound(to: Float32.self)
+                        for x in (w / 2 - half)...(w / 2 + half) { window.append(row[x]) }
+                    }
+                    seen = ManualFocus.sensed(window)
+                }
+                CVPixelBufferUnlockBaseAddress(map, .readOnly)
+            }
+        }
+        focusLock.lock()
+        sensed = seen.map { ($0, CFAbsoluteTimeGetCurrent()) }
+        focusLock.unlock()
+        if !depthNoted {
+            depthNoted = true
+            let map = depthData.depthDataMap
+            Diario.shared.fact("distanze in diretta", "mappa \(CVPixelBufferGetWidth(map))×\(CVPixelBufferGetHeight(map)), "
+                               + (depthData.depthDataAccuracy == .absolute ? "metri veri" : "solo relative: non servono"))
+        }
     }
 }
 
@@ -1042,16 +1149,86 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
                 let offset = Double(d.exposureTargetOffset)
                 onMeter?(log2(n * n / t) - log2(iso / 100) + (offset.isFinite ? offset : 0))
             }
-            if let onFocus {
-                // mentre la lente si muove la distanza non è ancora quella: si aspetta che si fermi
-                let near = Double(d.minimumFocusDistance) / 1000
-                if near <= 0 {
-                    onFocus(nil)
-                } else if !d.isAdjustingFocus {
-                    onFocus(ManualFocus.subjectDiopters(lensPosition: Double(d.lensPosition), minimumFocus: near))
-                }
-            }
         }
+        if frameCount % 3 == 0, let d = current { readFocus(d) }
+    }
+
+    /// Legge dove si è fermata la lente del telefono. Serve sempre a imparare dove cade l'infinito sulla sua corsa;
+    /// col fuoco a mano serve anche da telemetro. Dalla coda video.
+    private func readFocus(_ d: AVCaptureDevice) {
+        // il sensore delle distanze, quando c'è, misura quello che sta al centro senza passare dalla lente
+        focusLock.lock()
+        let fresh = sensed.flatMap { CFAbsoluteTimeGetCurrent() - $0.at < 0.7 ? $0.diopters : nil }
+        focusLock.unlock()
+        if let fresh { onFocus?(fresh, ManualFocus.sensorTolerance(fresh)) }
+        let near = Double(d.minimumFocusDistance) / 1000
+        // un obiettivo a fuoco fisso, o che non dichiara la sua distanza minima, non sa dire niente
+        guard near > 0, d.isFocusModeSupported(.continuousAutoFocus) else {
+            if fresh == nil { onFocus?(nil, ManualFocus.tolerance(minimumFocus: 0)) }
+            return
+        }
+        // mentre la lente si muove la distanza non è ancora quella: si aspetta che si fermi
+        guard !d.isAdjustingFocus else {
+            lastLens = -1
+            return
+        }
+        let p = Double(d.lensPosition)
+        let still = abs(p - lastLens) < 0.004
+        lastLens = p
+        // al buio l'autofocus si ferma dove capita: quelle letture non insegnano niente
+        let lit = d.exposureTargetOffset > -1.5
+        let key = Self.scaleKey(d)
+        focusLock.lock()
+        var scale = lensScales[key] ?? Self.storedScale(key)
+        if still, lit {
+            scale.observe(p)
+            unsavedLens += 1
+        }
+        lensScales[key] = scale
+        let infinity = scale.infinity
+        let count = Int(scale.total)
+        lensSeen = (key, p, infinity, near, count, fresh)
+        focusLock.unlock()
+        if unsavedLens >= 300 {
+            unsavedLens = 0
+            Self.store(scale, key)
+        }
+        let rounded = Int((infinity * 100).rounded())
+        if notedInfinity[key] != rounded, count >= 120 || notedInfinity[key] == nil {
+            notedInfinity[key] = rounded
+            Diario.shared.fact("scala del fuoco · \(key)", String(format: "infinito a %.2f della corsa della lente (%d letture) · distanza minima %.2f m",
+                                                                  infinity, count, near))
+        }
+        if fresh == nil {
+            onFocus?(LensScale.diopters(position: p, minimumFocus: near, infinity: infinity), ManualFocus.tolerance(minimumFocus: near))
+        }
+    }
+
+    /// La gemella con il LiDAR è lo stesso obiettivo principale: la lente è una sola.
+    private static func scaleKey(_ d: AVCaptureDevice) -> String {
+        d.deviceType == .builtInLiDARDepthCamera ? "principale" : name(d)
+    }
+
+    private static func storedScale(_ key: String) -> LensScale {
+        guard let data = UserDefaults.standard.data(forKey: "fuoco.scala." + key),
+              let scale = try? JSONDecoder().decode(LensScale.self, from: data) else { return LensScale() }
+        return scale
+    }
+
+    private static func store(_ scale: LensScale, _ key: String) {
+        if let data = try? JSONEncoder().encode(scale) { UserDefaults.standard.set(data, forKey: "fuoco.scala." + key) }
+    }
+
+    /// Quello che il telefono sa del suo fuoco in questo momento, per il diario.
+    var focusReport: String? {
+        focusLock.lock()
+        defer { focusLock.unlock() }
+        guard let s = lensSeen else { return nil }
+        let lens = LensScale.diopters(position: s.position, minimumFocus: s.near, infinity: s.infinity)
+        var text = String(format: "%@, lente a %.3f (%@ m), infinito a %.2f (%d letture), minima %.2f m", s.name, s.position,
+                          ManualFocus.reading(ManualFocus.meters(lens)), s.infinity, s.count, s.near)
+        if let d = s.sensed { text += ", sensore " + ManualFocus.reading(ManualFocus.meters(d)) + " m" }
+        return text
     }
 }
 
