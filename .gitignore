@@ -20,3 +20,6 @@ Anteprime/
 
 # Il team con cui firma chi compila (vedi Support/Locale.xcconfig.esempio)
 Support/Locale.xcconfig
+
+# stato locale di Wrangler (pubblicazione del sito)
+Sito/.wrangler/
