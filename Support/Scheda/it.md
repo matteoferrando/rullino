@@ -6,9 +6,9 @@ Lingua principale dell'app. I limiti tra parentesi sono quelli di Apple; il cont
 | --- | --- | --- |
 | Nome | da 2 a 30 caratteri | 19 |
 | Sottotitolo | 30 caratteri | 28 |
-| Testo promozionale | 170 caratteri | 161 |
+| Testo promozionale | 170 caratteri | 166 |
 | Parole chiave | 100 byte | 95 |
-| Descrizione | 4000 caratteri | 2701 |
+| Descrizione | 4000 caratteri | 3309 |
 | Novità | 4000 caratteri | non richiesto alla prima versione |
 
 ## Nome
@@ -30,7 +30,7 @@ Fotocamera analogica vintage
 Si può cambiare quando si vuole, senza una nuova revisione. Sta sopra la descrizione.
 
 ```
-Più di 150 macchine, 300 ottiche e quasi 100 pellicole esistite davvero. Scatti, carichi, sviluppi, ristampi. Niente acquisti, niente pubblicità, niente account.
+Più di 150 macchine, 300 ottiche e quasi 100 pellicole esistite davvero. Scatti, carichi, sviluppi, ristampi. Senza account, senza pubblicità, senza raccolta di dati.
 ```
 
 ## Parole chiave
@@ -43,18 +43,18 @@ pellicola,reflex,telemetro,istantanea,35mm,grana,retro,filtri,sviluppo,provini,b
 
 ## Descrizione
 
-È quella di `Support/AppStore.md` con tre paragrafi in più: «Le ottiche», che dice la cosa su cui si è lavorato di più dalla build 5, «A telefono bloccato», e «Chi l'ha fatta», con le tue parole. La frase sullo sfocato è passata da «Lo scatto» a «Le ottiche».
+Aggiornata alla build 18. Rispetto a `Support/AppStore.md`: «Per tutti» al posto di «Gratis, per sempre» (lo stesso tono del sito: che non costa niente lo dice già il prezzo), i paragrafi «Le ottiche», «Come una volta, se vuoi» (fuoco a mano, tempi veri, latitudine di posa), «A telefono bloccato» e «Chi l'ha fatta», con le tue parole; e le cose arrivate dopo: zoom, filtri, mascherature e ritaglio in camera oscura, matita rossa sui provini, telefono in orizzontale, widget del contapose.
 
 ```
 Non è un filtro: è un corredo.
 
 Scegli il corpo macchina, monta l'ottica, carica la pellicola, avvita un filtro davanti alla lente. Poi scatta, carica, e a rullino finito decidi come svilupparlo.
 
-GRATIS, PER SEMPRE
-Nessun acquisto, nessun abbonamento, nessuna pubblicità, nessun account.
+PER TUTTI
+Non ti chiede un account, non ti mostra pubblicità, non raccoglie niente di te. C'è tutta: dentro non c'è niente da sbloccare.
 
 IL CORREDO
-Più di 150 macchine tra reflex, telemetro, compatte, mezzo formato, biottiche, medio e grande formato, istantanee e usa e getta. Più di 300 ottiche, quasi 100 pellicole a colori, in bianco e nero e per diapositive.
+Più di 150 macchine tra reflex, telemetro, compatte, mezzo formato, biottiche, medio e grande formato, istantanee e usa e getta. Più di 300 ottiche, zoom compresi, quasi 100 pellicole a colori, in bianco e nero e per diapositive, e i filtri da avvitare.
 
 LE OTTICHE
 Ogni ottica inquadra quanto inquadrava sul suo formato: l'app sceglie l'obiettivo del telefono più adatto e gli chiede lo zoom che serve. Lo sfondo si sfoca quanto lo sfocherebbe quell'ottica a quel diaframma.
@@ -62,26 +62,29 @@ Ogni ottica inquadra quanto inquadrava sul suo formato: l'app sceglie l'obiettiv
 L'ESPOSIZIONE
 Ogni macchina ha i modi che aveva davvero: tutta manuale, priorità di diaframma, priorità di tempi, programma. Esposimetro ad ago, a LED o a cristalli liquidi.
 
+COME UNA VOLTA, SE VUOI
+Per chi vuole di più ci sono interruttori che restano spenti finché non li accendi. Il fuoco a mano, con la ghiera delle distanze, lo stigmometro delle reflex e la doppia immagine del telemetro. I tempi veri: a 1/15 chi si muove viene mosso. La latitudine di posa della pellicola.
+
 I CORREDI
 Otto corredi già pronti per cominciare, dal reportage in bianco e nero all'istantanea, e quelli che ti salvi tu.
 
 IL NEGATIVO E LA CAMERA OSCURA
-Ogni posa resta in archivio come negativo. Sviluppi il rullino tutto insieme alla fine: rivelatori diversi, sviluppo tirato o trattenuto, sviluppo incrociato. Poi ristampi quando vuoi, con un'altra carta, un altro viraggio, più chiaro o più scuro.
+Ogni posa resta in archivio come negativo. Sviluppi il rullino tutto insieme alla fine: rivelatori diversi, sviluppo tirato o trattenuto, sviluppo incrociato. Poi ristampi quando vuoi: un'altra carta, un altro viraggio, mascherature e bruciature, il ritaglio sotto l'ingranditore.
 
 IL LABORATORIO
 Se vuoi l'attesa vera, il rullino torna dopo dieci minuti, un'ora o la mattina dopo. Se non la vuoi, la spegni e le fotografie le hai subito.
 
 LO SCATTO
-Flash, autoscatto, doppia esposizione, posa B.
+Flash, autoscatto, doppia esposizione, posa B. Con il telefono in piedi o in orizzontale.
 
 LA MECCANICA
-Leva di carica, contapose, rumore dell'otturatore e del motore, vibrazioni sotto le dita.
+Leva di carica, contapose, rumore dell'otturatore e del motore, vibrazioni sotto le dita. E, se vuoi, i gesti: riavvolgere, caricare, sviluppare.
 
 A TELEFONO BLOCCATO
-Da iOS 18 la macchina si apre dalla schermata di blocco, dal Centro di Controllo, dal tasto Azione e dal Controllo fotocamera.
+Da iOS 18 la macchina si apre dalla schermata di blocco, dal Centro di Controllo, dal tasto Azione e dal Controllo fotocamera, che porta anche le ghiere. Il contapose sta in un widget.
 
 I PROVINI
-Ogni rullino resta in archivio come foglio di provini a contatto, da condividere intero o una fotografia alla volta, anche con i dati di scatto.
+Ogni rullino resta in archivio come foglio di provini a contatto, da segnare a matita rossa e da condividere intero o una fotografia alla volta, anche con i dati di scatto.
 
 Le fotografie restano sul telefono e, se lo vuoi, in copia sul tuo iCloud.
 

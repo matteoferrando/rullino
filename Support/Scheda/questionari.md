@@ -50,7 +50,7 @@ Nell'app:
 
 - fotografie, negativi, preferenze e diario tecnico restano sul telefono;
 - la copia su iCloud va nel contenitore privato dell'utente, col suo account: chi ha fatto l'app non la può leggere, quindi non è un dato che «noi o i nostri partner» possiamo raggiungere;
-- le distanze del LiDAR e il riconoscimento del soggetto si usano allo scatto e non si conservano;
+- le distanze del LiDAR (allo scatto per lo sfocato; in diretta, col fuoco a mano acceso, per l'aiuto nel mirino) e il riconoscimento del soggetto si usano sul telefono e non si conservano;
 - non ci sono server, account, pubblicità, strumenti di analisi né librerie di terzi;
 - il rapporto di diagnostica lo manda, se vuole, l'utente, con il foglio di condivisione, a chi decide lui.
 

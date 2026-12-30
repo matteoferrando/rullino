@@ -6,9 +6,9 @@ Seconda lingua: «English (U.S.)». L'ortografia è quella americana, come nell'
 | --- | --- | --- |
 | Name | da 2 a 30 caratteri | 19 |
 | Subtitle | 30 caratteri | 28 |
-| Promotional Text | 170 caratteri | 138 |
+| Promotional Text | 170 caratteri | 143 |
 | Keywords | 100 byte | 99 |
-| Description | 4000 caratteri | 2478 |
+| Description | 4000 caratteri | 3112 |
 | What's New | 4000 caratteri | non richiesto alla prima versione |
 
 ## Name
@@ -28,7 +28,7 @@ Analog film camera simulator
 ## Promotional Text
 
 ```
-Over 150 cameras, 300 lenses and nearly 100 films that really existed. Shoot, wind on, develop, reprint. No purchases, no ads, no account.
+Over 150 cameras, 300 lenses and nearly 100 films that really existed. Shoot, wind on, develop, reprint. No account, no ads, no data collected.
 ```
 
 ## Keywords
@@ -41,18 +41,18 @@ Nessuna marca; nessuna parola che sta già nel nome o nel sottotitolo (analog, f
 
 ## Description
 
-Quella di `Support/AppStore.md`, portata alle stesse sezioni dell'italiana: in più «The lenses», «Exposure», «Kits», «Mechanics», «With the phone locked» e «Who made it».
+La stessa dell'italiana, sezione per sezione, aggiornata alla build 18.
 
 ```
 Not a filter: a camera bag.
 
 Pick a camera body, mount a lens, load a roll, screw a filter on the front. Shoot, wind on, and when the roll is finished decide how to develop it.
 
-FREE, FOREVER
-No purchases, no subscriptions, no ads, no account.
+FOR EVERYONE
+It asks for no account, shows you no ads, and collects nothing about you. It is all there: nothing inside is waiting to be unlocked.
 
 THE GEAR
-More than 150 cameras: SLRs, rangefinders, compacts, half-frame, twin-lens, medium and large format, instant and disposable. More than 300 lenses, and almost 100 color, black-and-white and slide films.
+More than 150 cameras: SLRs, rangefinders, compacts, half-frame, twin-lens, medium and large format, instant and disposable. More than 300 lenses, zooms included, almost 100 color, black-and-white and slide films, and screw-on filters.
 
 THE LENSES
 Each lens frames what it framed on its own format: the app picks the best-suited camera on the phone and asks it for the zoom it needs. The background blurs as much as that lens would blur it at that aperture.
@@ -60,26 +60,29 @@ Each lens frames what it framed on its own format: the app picks the best-suited
 EXPOSURE
 Each camera has the modes it really had: fully manual, aperture priority, shutter priority, program. Needle, LED or LCD light meter.
 
+THE OLD WAY, IF YOU LIKE
+For those who want more there are switches that stay off until you turn them on. Manual focus, with the distance ring, the split image of an SLR and the double image of a rangefinder. True shutter speeds: at 1/15 whatever moves is blurred. The exposure latitude of the film.
+
 KITS
 Eight ready-made kits to start from, from black-and-white reportage to instant, and the ones you save yourself.
 
 THE NEGATIVE AND THE DARKROOM
-Every frame is kept as a negative. Develop the whole roll at the end: different developers, push and pull, cross-processing. Then reprint whenever you like, on another paper grade, with another toning, lighter or darker.
+Every frame is kept as a negative. Develop the whole roll at the end: different developers, push and pull, cross-processing. Then reprint whenever you like: another paper grade, another toning, dodging and burning, cropping under the enlarger.
 
 THE LAB
 If you want the real wait, the roll comes back after ten minutes, an hour or the next morning. If you don't, switch it off and get your photographs right away.
 
 THE SHOT
-Flash, self-timer, double exposure, bulb.
+Flash, self-timer, double exposure, bulb. With the phone upright or on its side.
 
 MECHANICS
-Wind lever, frame counter, shutter and motor sounds, vibration under your fingers.
+Wind lever, frame counter, shutter and motor sounds, vibration under your fingers. And, if you like, the rituals: rewinding, loading, developing.
 
 WITH THE PHONE LOCKED
-From iOS 18 the camera opens from the Lock Screen, Control Center, the Action button and Camera Control.
+From iOS 18 the camera opens from the Lock Screen, Control Center, the Action button and Camera Control, which also carries the rings. The frame counter lives in a widget.
 
 CONTACT SHEETS
-Every roll is kept as a contact sheet you can share, whole or one photograph at a time, with its shooting data.
+Every roll is kept as a contact sheet you can mark with a red pencil and share, whole or one photograph at a time, with its shooting data.
 
 Your photographs stay on your phone and, if you like, in a copy on your own iCloud.
 

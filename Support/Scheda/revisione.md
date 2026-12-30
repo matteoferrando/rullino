@@ -1,6 +1,6 @@
 # Note per la revisione
 
-Vanno nel campo «Note» delle informazioni per la revisione, in inglese. Il campo tiene 4000 byte; queste ne usano 2817. Sono le note di `Support/AppStore.md` messe in ordine, con tre ritocchi: come provare l'app viene per primo, dice che di fabbrica le fotografie sono pronte subito (è così dalla build 3), e la pagina delle impostazioni si chiama «Development», come nell'app, non «Develop».
+Vanno nel campo «Note» delle informazioni per la revisione, in inglese. Il campo tiene 4000 byte; queste ne usano 3386. Sono le note di `Support/AppStore.md` messe in ordine, con tre ritocchi: come provare l'app viene per primo, dice che di fabbrica le fotografie sono pronte subito (è così dalla build 3), e la pagina delle impostazioni si chiama «Development», come nell'app, non «Develop».
 
 Accesso di prova: nessuno, l'app non ha account. Allegati: nessuno.
 
@@ -17,7 +17,13 @@ LOCK SCREEN
 The app includes a Locked Camera Capture extension and a control (iOS 18 and later). Add the "Rullino" control to the Lock Screen, to Control Center or to the Action button, or choose Rullino in the Camera Control settings: it opens the same camera screen with the kit last used in the app. On the Lock Screen only the camera is available; the photographs stay undeveloped in the session folder and the app collects and develops them the next time it is opened. Nothing of the user's library is shown while the phone is locked.
 
 DEPTH
-On iPhones with LiDAR the app reads the depth map delivered with the photo, only to compute background blur on the device; it is not stored.
+On iPhones with LiDAR the app reads the depth map delivered with the photo, only to compute background blur on the device. With the optional "Manual focus" switch on, it also reads the live depth at the center of the frame, as a rangefinder for the focusing aid in the viewfinder. Depth is never stored or sent anywhere.
+
+WIDGET AND LIVE ACTIVITY
+A widget shows the frame counter of the loaded roll. If "Lab wait" is on, a Live Activity shows when the roll will be ready. Both only receive names, numbers and colors from the app.
+
+OPTIONAL SWITCHES
+Gear > Notes > "The old way" holds switches that are off by default: manual focus, true shutter speeds, exposure latitude. The app is fully usable without them.
 
 NAMES OF EQUIPMENT
 The app lists historical cameras, lenses and films by their real names. The names are plain text, used only to identify which equipment each simulation refers to. The app contains no manufacturer logos, artwork, packaging colors or product photographs: every camera is drawn with generic controls, and film labels use the app's own palette by film type. A trademark notice is always available in the app under Gear > Notes > Trademarks and is repeated in the description. The app is not affiliated with, endorsed or sponsored by any of those manufacturers, and no brand name is used in the app name, subtitle, keywords or screenshots.
