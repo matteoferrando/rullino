@@ -884,10 +884,28 @@ struct FilterGlass: View {
             Circle()
                 .fill(glass)
                 .padding(size * 0.14)
-            if filters.contains(where: { $0.star > 0 }) {
+            // un diffusore è un vetro lattiginoso; la vaselina sta solo sul bordo
+            if haze > 0 {
+                Circle()
+                    .fill(RadialGradient(colors: [.white.opacity(0.75 * haze), .white.opacity(0.25 * haze)],
+                                         center: .center, startRadius: 0, endRadius: size * 0.36))
+                    .padding(size * 0.14)
+            }
+            if filters.contains(where: { $0.corner > 0 }) {
+                Circle()
+                    .fill(RadialGradient(colors: [.clear, .clear, .white.opacity(0.8)],
+                                         center: .center, startRadius: 0, endRadius: size * 0.36))
+                    .padding(size * 0.14)
+            }
+            // le incisioni del cross screen: una per ogni coppia di raggi
+            if let rays = filters.map(\.star).max(), rays >= 2 {
                 Path { p in
-                    p.move(to: CGPoint(x: size * 0.3, y: size * 0.5)); p.addLine(to: CGPoint(x: size * 0.7, y: size * 0.5))
-                    p.move(to: CGPoint(x: size * 0.5, y: size * 0.3)); p.addLine(to: CGPoint(x: size * 0.5, y: size * 0.7))
+                    let c = CGPoint(x: size * 0.5, y: size * 0.5), r = size * 0.21
+                    for i in 0..<(rays / 2) {
+                        let a = CGFloat(i) * .pi / CGFloat(rays / 2) + (rays == 6 ? .pi / 2 : 0)
+                        p.move(to: CGPoint(x: c.x - cos(a) * r, y: c.y - sin(a) * r))
+                        p.addLine(to: CGPoint(x: c.x + cos(a) * r, y: c.y + sin(a) * r))
+                    }
                 }
                 .stroke(.white.opacity(0.85), lineWidth: 0.9)
             }
@@ -900,6 +918,12 @@ struct FilterGlass: View {
         .frame(width: size, height: size)
     }
 
+    /// Quanto il vetro è lattiginoso: diffusori e nebbie.
+    private var haze: Double {
+        let mist = filters.filter { $0.corner == 0 }.map { Double($0.mist) * 0.55 + Double($0.veil) * 0.5 }.max() ?? 0
+        return min(1, mist)
+    }
+
     private var glass: AnyShapeStyle {
         guard !filters.isEmpty else { return AnyShapeStyle(Color(white: 0.16)) }
         var rgb = SIMD3<Float>(1, 1, 1)
@@ -910,9 +934,9 @@ struct FilterGlass: View {
             if let g = f.grad { grad = g }
             if f.rgb == SIMD3<Float>(1, 1, 1) { dark += Float(f.stops) * 0.1 + f.mist * 0.1 + f.polar * 0.25 }
         }
+        // il colore è quello che il vetro lascia passare davvero: un seppia è bruno, un R72 quasi nero, un digradante grigio è scuro in alto
         func color(_ v: SIMD3<Float>, _ dim: Float) -> Color {
-            let m = max(v.x, max(v.y, v.z), 0.001)
-            let k = (0.92 - min(dim, 0.6)) / m
+            let k = 0.92 - min(dim, 0.6)
             return Color(red: Double(v.x * k), green: Double(v.y * k), blue: Double(v.z * k)).opacity(0.9)
         }
         if let grad {

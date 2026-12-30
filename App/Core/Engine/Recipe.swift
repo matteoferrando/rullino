@@ -113,7 +113,7 @@ public struct Recipe: Sendable {
     public var starStrength: Float = 1
     public var starLength: Float = 0.11
     public var starAngle: Float = 0
-    public var starThreshold: Float = 2.6
+    public var starThreshold: Float = 2.85
     /// Resa finale (pellicola + sviluppo + ottica) da cui si genera la LUT.
     public var look = FilmLook()
     /// L'ottica scelta è più grandangolare di quanto il telefono riesca a inquadrare.
@@ -418,6 +418,8 @@ public enum RecipeBuilder {
         if s.filters.count >= 2, fmt.equivFocal(lens.focal) < 35 {
             r.vignette += 0.25 * Float(s.filters.count - 1)
         }
+        // quanto i filtri tagliano il blu e il verde (0 nessuno, 1 un rosso cupo): è quello che decide l'effetto dell'infrarosso
+        let redCut = 1 - min(1, (filterRGB.y + filterRGB.z) / (2 * max(filterRGB.x, 1e-3)))
         // l'esposimetro legge attraverso il filtro: la luminosità resta, cambia solo il colore
         let meterW: SIMD3<Float> = L.kind == .bw ? L.bwMix : [0.2126, 0.7152, 0.0722]
         let through = simd_dot(filterRGB, meterW) / simd_dot(SIMD3<Float>(1, 1, 1), meterW)
@@ -430,8 +432,15 @@ public enum RecipeBuilder {
         let speed = developer?.family == .bw ? (developer?.speed ?? 0) : 0
         // luce ricevuta rispetto a quella che la pellicola vorrebbe alla sua sensibilità reale
         let real = s.exposureDelta - s.eiStops - s.expired * 0.8 + speed
+        // un filtro infrarosso lascia passare solo luce che una pellicola normale quasi non vede: l'esposimetro, che
+        // l'infrarosso lo sente, dice che va bene, e sul negativo arriva poco o niente. La stampa non lo recupera:
+        // chi stampa regola sull'esposizione dichiarata, e il fotogramma resta quasi nero
+        let irLoss: Double = irFilter && L.infrared <= 0.3 ? 3 : 0
         let developed = real + 0.8 * Double(s.development.n)
-        r.gain = filterRGB * warmth * Float(pow(2, real))
+        r.gain = filterRGB * warmth * Float(pow(2, real - irLoss))
+        // i raggi di un cross screen nascono dalle luci vere, comunque sia esposto il fotogramma e qualunque filtro ci sia insieme:
+        // la soglia segue la luce che arriva alla pellicola
+        r.starThreshold *= max(r.gain.x, max(r.gain.y, r.gain.z))
         r.sourceGain = Float(pow(2, min(max(s.sourceLift, 0), 3)))
         r.norm = Float(real - (1 - Double(L.norm)) * developed - s.printStops)
 
@@ -448,8 +457,9 @@ public enum RecipeBuilder {
         if L.kind == .bw {
             var mix = L.bwMix
             if L.infrared > 0 {
-                // effetto Wood: fogliame chiarissimo, cielo e acqua neri
-                let k = irFilter ? L.infrared : L.infrared * 0.3
+                // effetto Wood: fogliame chiarissimo, cielo e acqua neri. Senza filtro una pellicola infrarossa è quasi
+                // una pancromatica qualsiasi; un giallo, un arancio, un rosso lo fanno uscire via via; l'R72 lo dà intero
+                let k = irFilter ? L.infrared : L.infrared * (0.12 + 0.6 * redCut)
                 mix += (SIMD3<Float>(0.75, 0.85, -0.60) - mix) * k
             }
             r.preMix = [mix, mix, mix]

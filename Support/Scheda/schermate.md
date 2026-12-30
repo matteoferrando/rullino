@@ -103,7 +103,7 @@ Lo strumento usa WebKit e i caratteri del Mac (Futura, American Typewriter, DIN)
 
 ### Lo stato di oggi
 
-Le quattro serie sono state rifatte il 30 dicembre 2026 dalla versione 1.1 (19) e stanno in `Support/Scheda/schermate/uscita/` sul Mac: 40 immagini, 10 per lingua e per misura, guardate una per una (nessuna marca, nessun prezzo, nessuna scritta tagliata, nessuna trasparenza, nessun telefono nero). Sono pronte da caricare. Un'anteprima a bassa definizione di tutte e dieci, per lingua, sta in `Support/Scheda/anteprima/`.
+Le quattro serie sono state rifatte il 30 dicembre 2026 dalla versione 1.1 (20), dopo la revisione dei campioni di resa (le tavole 3, 4 e 8 li mostrano), e stanno in `Support/Scheda/schermate/uscita/` sul Mac: 40 immagini, 10 per lingua e per misura, guardate una per una (nessuna marca, nessun prezzo, nessuna scritta tagliata, nessuna trasparenza, nessun telefono nero). Sono pronte da caricare. Un'anteprima a bassa definizione di tutte e dieci, per lingua, sta in `Support/Scheda/anteprima/`.
 
 | Cartella | Dove si caricano in App Store Connect |
 | --- | --- |

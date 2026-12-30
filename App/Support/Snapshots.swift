@@ -142,6 +142,186 @@ enum Snapshots {
             exit(0)
         }
 
+        // la rassegna dei campioni: ogni riquadro che il catalogo mette accanto a una scelta, su fogli con la didascalia
+        if only == "rassegna" {
+            typealias Cell = (label: String, image: CGImage?)
+            func make(_ setup: ShotSetup) async -> CGImage? { try? await state.darkroom.sample(SampleSpec(setup: setup, long: 360)) }
+            func write(_ name: String, _ cells: [Cell], columns: Int = 6, rows perPage: Int = 5) {
+                var page = 0
+                for start in stride(from: 0, to: cells.count, by: columns * perPage) {
+                    page += 1
+                    let list = Array(cells[start..<min(start + columns * perPage, cells.count)])
+                    let rows = (list.count + columns - 1) / columns
+                    let sheet = VStack(alignment: .leading, spacing: 6) {
+                        ForEach(0..<rows, id: \.self) { r in
+                            HStack(alignment: .top, spacing: 4) {
+                                ForEach(0..<columns, id: \.self) { c in
+                                    let i = r * columns + c
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        if i < list.count {
+                                            if let cg = list[i].image {
+                                                Image(decorative: cg, scale: 1).resizable().aspectRatio(contentMode: .fit)
+                                            } else {
+                                                Color.red.frame(height: 40)
+                                            }
+                                            Text(verbatim: list[i].label).font(.system(size: 9, weight: .medium)).foregroundStyle(Ink.print)
+                                                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                                        }
+                                    }
+                                    .frame(width: 180, alignment: .topLeading)
+                                }
+                            }
+                        }
+                    }
+                    .padding(8)
+                    .background(Ink.paper)
+                    let renderer = ImageRenderer(content: sheet)
+                    renderer.scale = 2
+                    try? renderer.uiImage?.jpegData(compressionQuality: 0.9)?.write(to: folder.appendingPathComponent("\(name)-\(page).jpg"))
+                    print("scritta \(name)-\(page)")
+                }
+            }
+            let color = Films.get("portra400") ?? state.film
+            let mono = Films.get("trix400") ?? state.film
+            let wanted = env["RULLINO_RASSEGNA"].map { Set($0.split(separator: ",").map(String.init)) }
+            func part(_ key: String) -> Bool { wanted?.contains(key) ?? true }
+
+            // 1 · i filtri: ognuno su una pellicola a colori e su una in bianco e nero
+            if part("filtri") {
+                var cells: [Cell] = []
+                cells.append(("SENZA FILTRO · colore", await make(state.sampleSetup(film: color))))
+                cells.append(("SENZA FILTRO · B/N", await make(state.sampleSetup(film: mono))))
+                for f in Filters.all {
+                    cells.append(("\(f.id) · \(f.name) · colore", await make(state.sampleSetup(film: color, filters: [f]))))
+                    cells.append(("\(f.id) · B/N", await make(state.sampleSetup(film: mono, filters: [f]))))
+                }
+                if let ir = Films.all.first(where: { $0.look.infrared >= 1 }) {
+                    cells.append(("\(ir.id) · SENZA FILTRO", await make(state.sampleSetup(film: ir))))
+                    for id in ["y8", "o21", "r25", "r72"] {
+                        if let f = Filters.get(id) { cells.append(("\(ir.id) · \(id)", await make(state.sampleSetup(film: ir, filters: [f])))) }
+                    }
+                }
+                if let slide = Films.get("provia100f") {
+                    cells.append(("provia100f · SENZA FILTRO", await make(state.sampleSetup(film: slide))))
+                    for id in ["81c", "80a", "pl", "sepia", "gsun"] {
+                        if let f = Filters.get(id) { cells.append(("provia100f · \(id)", await make(state.sampleSetup(film: slide, filters: [f])))) }
+                    }
+                }
+                write("r1-filtri", cells, rows: 4)
+            }
+
+            // 1b · i vetri: il disegno di ogni filtro accanto al suo nome, e qualcuno impilato
+            if part("vetri") {
+                let stacks: [[String]] = [["y8", "pl"], ["81a", "nd4"], ["o21", "gnd"], ["star4", "mist14"], ["r25", "nd8", "pl"]]
+                let sheet = VStack(alignment: .leading, spacing: 10) {
+                    ForEach(0..<((Filters.all.count + 5) / 6), id: \.self) { r in
+                        HStack(alignment: .top, spacing: 8) {
+                            ForEach(Filters.all.dropFirst(r * 6).prefix(6)) { f in
+                                VStack(spacing: 4) {
+                                    FilterGlass(filters: [f], size: 42)
+                                    Text(verbatim: f.name).font(.system(size: 9, weight: .medium)).foregroundStyle(Ink.print)
+                                        .multilineTextAlignment(.center).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                                }
+                                .frame(width: 96)
+                            }
+                        }
+                    }
+                    HStack(alignment: .top, spacing: 8) {
+                        ForEach(stacks, id: \.self) { ids in
+                            VStack(spacing: 4) {
+                                FilterGlass(filters: ids.compactMap { Filters.get($0) }, size: 42)
+                                Text(verbatim: ids.joined(separator: " + ")).font(.system(size: 9, weight: .medium)).foregroundStyle(Ink.print)
+                            }
+                            .frame(width: 96)
+                        }
+                    }
+                }
+                .padding(12)
+                .background(Ink.paper)
+                let renderer = ImageRenderer(content: sheet)
+                renderer.scale = 3
+                try? renderer.uiImage?.jpegData(compressionQuality: 0.92)?.write(to: folder.appendingPathComponent("r1b-vetri.jpg"))
+            }
+
+            // 2 · lo sviluppo: ogni scelta della scheda, una alla volta, per le tre famiglie
+            if part("sviluppo") {
+                for id in ["portra400", "provia100f", "trix400"] {
+                    guard let film = Films.get(id) else { continue }
+                    var cells: [Cell] = []
+                    func add(_ label: String, ei: Int? = nil, expired: Double = 0, _ change: (inout Development) -> Void = { _ in }) async {
+                        var d = Development()
+                        change(&d)
+                        cells.append((label, await make(state.sampleSetup(film: film, development: d, ei: ei, expired: expired))))
+                    }
+                    await add("\(id) · DI NORMA")
+                    for n in [-2, -1, 1, 2, 3] {
+                        let ei = Int((Double(film.iso) * pow(2, Double(n))).rounded())
+                        await add("EI \(ei) · \(Developers.label(n: n))", ei: ei) { $0.n = n }
+                    }
+                    for n in [-2, 2] { await add("EI nominale · \(Developers.label(n: n))") { $0.n = n } }
+                    for stops in [-2.0, 2.0] {
+                        let ei = Int((Double(film.iso) * pow(2, stops)).rounded())
+                        await add("EI \(ei) · N (sviluppo normale)", ei: ei)
+                    }
+                    for dev in Developers.options(for: film).dropFirst() { await add("bagno \(dev.id)") { $0.developerID = dev.id } }
+                    for a in Agitation.allCases where a != .normal { await add("agitazione \(a.rawValue)") { $0.agitation = a } }
+                    await add("senza sbianca") { $0.bleachBypass = true }
+                    for g in [0, 1, 3, 4, 5] { await add("carta grado \(g)") { $0.paperGrade = g } }
+                    for t in Toning.allCases where t != .none { await add("viraggio \(t.rawValue)") { $0.toning = t } }
+                    for e in [0.5, 1.0] { await add("scaduta \(e)", expired: e) }
+                    if film.look.kind != .bw {
+                        // una pellicola a colori in un rivelatore B/N si stampa come un bianco e nero: carta e viraggi devono valere
+                        await add("d76 + carta 5") { $0.developerID = "d76"; $0.paperGrade = 5 }
+                        await add("d76 + carta 0") { $0.developerID = "d76"; $0.paperGrade = 0 }
+                        await add("d76 + seppia") { $0.developerID = "d76"; $0.toning = .sepia }
+                        await add("d76 + stand") { $0.developerID = "d76"; $0.agitation = .stand }
+                    }
+                    write("r2-sviluppo-\(id)", cells)
+                }
+            }
+
+            // 3 · tutte le pellicole, accanto alla tavola com'è
+            if part("pellicole") {
+                var cells: [Cell] = [("LA TAVOLA", TestCard.image(aspect: state.format.w / state.format.h, height: 240))]
+                for f in Films.all { cells.append(("\(f.id) · \(f.iso) · \(f.category.rawValue)", await make(state.sampleSetup(film: f)))) }
+                write("r3-pellicole", cells)
+            }
+
+            // 4 · le ottiche: quelle della macchina in mano e, del catalogo, le più estreme per ogni difetto
+            if part("ottiche") {
+                let all = state.catalog.lenses
+                var picked: [(String, Lens)] = state.lensOptions.prefix(6).map { ("in mano", $0) }
+                func top(_ what: String, _ n: Int = 4, _ key: (Lens) -> Double) {
+                    for l in all.sorted(by: { key($0) > key($1) }).prefix(n) where !picked.contains(where: { $0.1.id == l.id }) {
+                        picked.append((what + String(format: " %.2f", abs(key(l))), l))
+                    }
+                }
+                top("vignetta") { $0.vignette }
+                top("morbida aperta") { $0.softOpen }
+                top("angoli molli") { $0.cornerSoft }
+                top("barile") { $0.distortion }
+                top("cuscinetto") { -$0.distortion }
+                top("aberr. cromatica") { $0.ca }
+                top("riflessi") { $0.flare }
+                top("vortice") { $0.swirl }
+                top("poco contrasto") { -$0.contrast }
+                top("calda") { $0.warmth }
+                top("fredda") { -$0.warmth }
+                top("poco nitida") { -$0.sharpness }
+                top("nitidissima", 2) { $0.sharpness }
+                var cells: [Cell] = []
+                for (why, l) in picked {
+                    cells.append(("\(l.id) f/\(Exposure.ring(aperture: l.maxAperture)) · \(why)", await make(state.sampleSetup(film: color, lens: l, aperture: l.maxAperture))))
+                    let stop = AppState.workingAperture(l)
+                    if stop >= l.maxAperture * 1.4 {
+                        cells.append(("\(l.id) chiusa a f/\(Exposure.ring(aperture: stop))", await make(state.sampleSetup(film: color, lens: l, aperture: stop))))
+                    }
+                }
+                write("r4-ottiche", cells)
+            }
+            exit(0)
+        }
+
         // i riti: tutte le figure a quattro momenti del gesto, poi sopra la macchina, nel corredo e fra i provini
         if only == "riti" {
             func used(_ film: String, _ format: String, _ exposed: Int) -> Roll {
@@ -391,6 +571,15 @@ enum Snapshots {
             await page(.film, "42-campioni-pellicole")
             await page(.lens, "43-campioni-ottiche")
             await page(.filters, "44-campioni-filtri")
+            // la lista dei filtri è lunga: la si guarda anche più giù, un gruppo alla volta
+            for (n, id) in ["85b", "o21", "r72", "gtob", "mist1", "star6", "sepia"].enumerated() {
+                state.debugNoteAnchor = id
+                await page(.filters, "44\(Character(UnicodeScalar(UInt8(98 + n))))-campioni-filtri-\(id)")
+            }
+            state.debugNoteAnchor = nil
+            if let sepia = Filters.get("sepia") {
+                await page(.filters, "48c-foglio-filtro-seppia", sample: state.sample(filter: sepia))
+            }
             await page(.film, "46-foglio-pellicola", sample: state.sample(film: state.film))
             await page(.lens, "47-foglio-ottica", sample: state.sample(lens: state.lens))
             if let star = Filters.get("star6") {
@@ -450,6 +639,12 @@ enum Snapshots {
             await shot("09-bianco-e-nero")
             await expose(2)
             await bag(.darkroom, "10-sviluppo-bn")
+            // i filtri visti con un bianco e nero in macchina: quelli da colore, e il seppia
+            for (n, id) in ["81a", "y15", "sepia"].enumerated() {
+                state.debugNoteAnchor = id
+                await bag(.filters, "10\(Character(UnicodeScalar(UInt8(98 + n))))-filtri-bn-\(id)")
+            }
+            state.debugNoteAnchor = nil
         } else {
             await expose(1)
         }

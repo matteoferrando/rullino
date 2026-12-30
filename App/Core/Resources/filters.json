@@ -52,7 +52,7 @@
     "blurb": "Cielo quasi nero, contrasto fortissimo."
   },
   {
-    "id": "r29", "name": "Rosso scuro (F · n° 29)", "group": "Bianco e nero", "stops": 4, "rgb": [1, 0.06, 0],
+    "id": "r29", "name": "Rosso scuro (F · n° 29)", "group": "Bianco e nero", "stops": 4, "rgb": [0.78, 0.047, 0],
     "blurb": "Ancora più del 25: cieli d'inchiostro, effetto notte in pieno giorno."
   },
   {
@@ -68,7 +68,7 @@
     "blurb": "Resa da lastra antica: cieli bianchi, pelle scura e segnata, foschia in evidenza."
   },
   {
-    "id": "r72", "name": "Infrarosso R72", "group": "Bianco e nero", "stops": 5, "rgb": [1, 0.03, 0], "infrared": true,
+    "id": "r72", "name": "Infrarosso R72", "group": "Bianco e nero", "stops": 5, "rgb": [0.2, 0.006, 0], "infrared": true,
     "blurb": "Quasi nero a occhio nudo: con una pellicola infrarossa dà fogliame bianco e cieli neri. Sulle altre, poco o niente."
   },
   {
@@ -140,7 +140,7 @@
     "blurb": "Un velo di vaselina spalmato sui bordi di un filtro UV: centro nitido, contorno che si scioglie."
   },
   {
-    "id": "sepia", "name": "Seppia", "group": "Effetti", "stops": 0.67, "rgb": [1, 0.8, 0.56],
-    "blurb": "Tinta bruna su tutto: l'idea anni '70 della foto d'epoca."
+    "id": "sepia", "name": "Seppia", "group": "Effetti", "stops": 1, "rgb": [0.8, 0.53, 0.29],
+    "blurb": "Vetro bruno: tinge tutto di caldo, l'idea anni '70 della foto d'epoca. Sul bianco e nero non colora: lì il seppia è un viraggio."
   }
 ]

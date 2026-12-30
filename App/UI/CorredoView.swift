@@ -636,14 +636,21 @@ private struct FiltersPage: View {
     @EnvironmentObject private var state: AppState
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                 mounted
                 ForEach(Filters.groups, id: \.self) { group in
                     let list = Filters.all.filter { $0.group == group }
                     Section {
+                        if let note = mismatch(group) {
+                            Text(verbatim: note)
+                                .font(.reading(12)).foregroundStyle(Ink.printSoft)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.horizontal, 18).padding(.top, 10)
+                        }
                         ForEach(list) { f in
-                            row(f)
+                            row(f).id(f.id)
                             Hairline()
                         }
                     } header: {
@@ -653,6 +660,18 @@ private struct FiltersPage: View {
             }
             .padding(.bottom, 30)
         }
+        #if DEBUG
+        .onAppear { if let a = state.debugNoteAnchor { proxy.scrollTo(a, anchor: .center) } }
+        #endif
+        }
+    }
+
+    /// I filtri di un gruppo nati per l'altro tipo di pellicola: i campioni sono giusti, ma va detto perché sono così.
+    private func mismatch(_ group: String) -> String? {
+        let mono = state.film.look.kind == .bw
+        if group == "Bianco e nero", !mono { return tr("Nati per il bianco e nero: sulla pellicola a colori che hai in macchina danno una dominante.") }
+        if group == "Conversione colore", mono { return tr("Nati per il colore: sul bianco e nero che hai in macchina cambiano poco o niente.") }
+        return nil
     }
 
     private var mounted: some View {

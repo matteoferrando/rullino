@@ -5,6 +5,8 @@ import Foundation
 /// È disegnata qui, non è una fotografia di nessuno: la stessa per ogni campione, così una resa si confronta con l'altra.
 /// Dentro c'è quello che serve a giudicare una pellicola o un'ottica: cielo e nuvole, verdi, un rosso, un giallo,
 /// ombre chiuse, un sole che brucia e i suoi riflessi sull'acqua, righe fini fino agli angoli.
+/// Le sole luci vere sono il sole e le scintille sul lago: nuvole, neve, vela e muri sono bianchi che la luce la rimandano,
+/// e stanno un gradino sotto. È lì che un cross screen deve fare i raggi, e un alone deve fiorire.
 enum TestCard {
     /// Quanta parte dell'altezza occupa la striscia di controllo.
     static let strip: CGFloat = 0.13
@@ -170,7 +172,7 @@ private struct Painter {
         ctx.saveGState()
         ctx.clip(to: CGRect(x: x - 0.3 * k, y: y - 0.2 * k, width: 0.6 * k, height: 0.2 * k + 0.050 * k))
         for (dx, dy, r) in puffs { oval(x + dx * k, y + (dy + 0.020) * k, r * k * 1.03, r * k * 0.86, color(0.70, 0.77, 0.88)) }
-        for (dx, dy, r) in puffs { oval(x + dx * k, y + dy * k, r * k, r * k * 0.84, color(0.99, 0.99, 0.98)) }
+        for (dx, dy, r) in puffs { oval(x + dx * k, y + dy * k, r * k, r * k * 0.84, color(0.94, 0.945, 0.95)) }
         ctx.restoreGState()
     }
 
@@ -187,7 +189,7 @@ private struct Painter {
             func along(_ q: CGPoint, _ t: CGFloat) -> CGPoint { CGPoint(x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t) }
             let pl = along(l, 0.34), pr = along(r, 0.34)
             func between(_ t: CGFloat, _ dy: CGFloat) -> (CGFloat, CGFloat) { (pl.x + (pr.x - pl.x) * t, pl.y + (pr.y - pl.y) * t + dy) }
-            poly([(p.x, p.y), (pl.x, pl.y), between(0.28, -0.014), between(0.5, 0.008), between(0.74, -0.012), (pr.x, pr.y)], color(0.97, 0.98, 1))
+            poly([(p.x, p.y), (pl.x, pl.y), between(0.28, -0.014), between(0.5, 0.008), between(0.74, -0.012), (pr.x, pr.y)], color(0.92, 0.94, 0.97))
         }
         let near: [(CGFloat, CGFloat)] = [(0, 0.455), (0.12, 0.425), (0.26, 0.45), (0.40, 0.415), (0.55, 0.445), (0.70, 0.42), (0.85, 0.45), (1, 0.425)]
         shade(ridge(near, down: 0.6), [color(0.25, 0.39, 0.53), color(0.36, 0.50, 0.60)], from: 0.41, to: 0.50)
@@ -211,7 +213,7 @@ private struct Painter {
         }
         // una vela, col suo riflesso
         let bx = 0.60 * a
-        poly([(bx, 0.512), (bx, 0.548), (bx + 0.022, 0.548)], color(0.99, 0.98, 0.95))
+        poly([(bx, 0.512), (bx, 0.548), (bx + 0.022, 0.548)], color(0.95, 0.94, 0.91))
         poly([(bx - 0.003, 0.520), (bx - 0.003, 0.548), (bx - 0.016, 0.548)], color(0.90, 0.88, 0.84))
         poly([(bx - 0.020, 0.549), (bx + 0.026, 0.549), (bx + 0.020, 0.556), (bx - 0.015, 0.556)], color(0.55, 0.16, 0.12))
         poly([(bx, 0.558), (bx, 0.576), (bx + 0.016, 0.558)], color(0.99, 0.98, 0.95, 0.35))
@@ -233,7 +235,7 @@ private struct Painter {
             oval(x + dx, 0.472 - tall / 2, 0.0115, tall / 2, color(0.06, 0.19, 0.12))
             oval(x + dx + 0.0042, 0.472 - tall / 2, 0.0045, tall / 2 * 0.84, color(0.15, 0.33, 0.19))
         }
-        fill(rect(x - 0.030, 0.432, 0.046, 0.038), color(0.97, 0.94, 0.86))
+        fill(rect(x - 0.030, 0.432, 0.046, 0.038), color(0.94, 0.91, 0.83))
         fill(rect(x + 0.016, 0.432, 0.024, 0.038), color(0.72, 0.69, 0.66))
         poly([(x - 0.036, 0.434), (x - 0.012, 0.408), (x + 0.028, 0.408), (x + 0.044, 0.434)], color(0.74, 0.20, 0.13))
         fill(rect(x - 0.011, 0.449, 0.010, 0.021), color(0.20, 0.13, 0.09))
@@ -245,11 +247,11 @@ private struct Painter {
         // il grano, coi solchi che corrono verso un punto lontano
         let wheat: [(CGFloat, CGFloat)] = [(0, 0.70), (0.20, 0.665), (0.40, 0.68), (0.62, 0.712), (0.80, 0.69), (1, 0.665)]
         let field = ridge(wheat)
-        shade(field, [color(0.93, 0.79, 0.32), color(0.86, 0.68, 0.22)], from: 0.66, to: 0.87)
+        shade(field, [color(0.88, 0.72, 0.28), color(0.81, 0.62, 0.20)], from: 0.66, to: 0.87)
         ctx.saveGState()
         ctx.addPath(field)
         ctx.clip()
-        ctx.setStrokeColor(color(0.72, 0.55, 0.16))
+        ctx.setStrokeColor(color(0.67, 0.50, 0.14))
         ctx.setLineWidth(0.0024)
         let vanish = CGPoint(x: 0.56 * a, y: 0.50)
         for i in 0..<34 {
@@ -271,7 +273,7 @@ private struct Painter {
 
     private func oak() {
         let x = min(0.93 * a, a - 0.13)
-        oval(x - 0.075, 0.722, 0.115, 0.013, color(0.60, 0.46, 0.16))                 // l'ombra sul grano
+        oval(x - 0.075, 0.722, 0.115, 0.013, color(0.55, 0.41, 0.13))                 // l'ombra sul grano
         fill(rect(x - 0.008, 0.635, 0.016, 0.086), color(0.27, 0.17, 0.10))
         for (dx, dy, rx, ry) in [(0, -0.075, 0.078, 0.064), (-0.056, -0.050, 0.050, 0.044), (0.058, -0.052, 0.050, 0.044)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
             oval(x + dx, 0.655 + dy, rx, ry, color(0.10, 0.27, 0.13))
@@ -338,7 +340,7 @@ private struct Painter {
         fill(rect(0, top, a, 0.004), color(0.06, 0.06, 0.06))
         let margin: CGFloat = 0.022, gap: CGFloat = 0.006
         let y = top + 0.005 + margin * 0.8, h = 1 - y - margin * 0.8
-        let greys: [CGFloat] = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0.02]
+        let greys: [CGFloat] = [0.95, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0.02]
         let colours: [(CGFloat, CGFloat, CGFloat)] = [
             (0.80, 0.12, 0.12), (0.16, 0.56, 0.24), (0.12, 0.22, 0.62), (0.10, 0.62, 0.74),
             (0.76, 0.18, 0.52), (0.94, 0.82, 0.14), (0.90, 0.71, 0.60), (0.50, 0.33, 0.24),

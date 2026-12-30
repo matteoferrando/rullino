@@ -6,6 +6,8 @@
 #   Tools/prova autotest [profondita] l'autotest; con «profondita» usa una mappa di distanze finta
 #   Tools/prova giro NOME [K=V ...]   fotografa le schermate in .build/giri/NOME/img
 #                                     (LANG=en SIZE=375x667 ONLY=nuovi NEUTRAL=1 DEPTH=1 LOCKED=1 TEXT=xxl ORIENT=sinistra ...)
+#   Tools/prova giro NOME ONLY=rassegna [RASSEGNA=filtri,vetri,sviluppo,pellicole,ottiche]
+#                                     i fogli di controllo: ogni campione di resa e ogni disegno di vetro, con l'etichetta sotto
 #   Tools/prova foglio USCITA.jpg SCALA FILE...   affianca più schermate in un foglio solo
 #   Tools/prova pacchetto             swift build e swift test del motore
 #
