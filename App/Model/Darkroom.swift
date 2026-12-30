@@ -400,7 +400,7 @@ actor Darkroom {
         stamp.dateFormat = "yyyy:MM:dd HH:mm:ss"
         var notes = [Names.film(s.film), "EI \(job.ei)"]
         if let dev = Developers.resolve(s.development, film: s.film) {
-            notes.append("\(Names.developer(dev)) \(dev.dilution) \(Developers.label(n: s.development.n))")
+            notes.append("\(Names.developer(dev)) \(Lingua.translate(dev.dilution)) \(Developers.label(n: s.development.n))")
         }
         if !s.filters.isEmpty { notes.append(s.filters.map(\.name).joined(separator: " + ")) }
         var exif: [CFString: Any] = [

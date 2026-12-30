@@ -769,7 +769,7 @@ private struct DarkroomPage: View {
                         .font(.reading(13)).foregroundStyle(Ink.print).lineSpacing(2)
                         .padding(18)
                 } else {
-                    SectionBar(title: "2 · Bagno", note: developer.map { "\(Names.developer($0)) \($0.dilution)" } ?? "")
+                    SectionBar(title: "2 · Bagno", note: developer.map { "\(Names.developer($0)) \(Lingua.translate($0.dilution))" } ?? "")
                     ForEach(options) { d in
                         developerRow(d, film: film, selected: d.id == developer?.id)
                         Hairline()

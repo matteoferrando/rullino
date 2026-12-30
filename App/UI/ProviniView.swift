@@ -270,7 +270,7 @@ private struct RollSheet: View {
         let count = shots.count + latent.count
         var notes = [count == 1 ? tr("1 posa") : tr("%@ pose", "\(count)"), "EI \(roll.ei)"]
         if let film, let dev = Developers.resolve(roll.development, film: film) {
-            notes.append("\(Names.developer(dev)) \(dev.dilution) \(Developers.label(n: roll.development.n))")
+            notes.append("\(Names.developer(dev)) \(Lingua.translate(dev.dilution)) \(Developers.label(n: roll.development.n))")
         }
         return HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 1) {

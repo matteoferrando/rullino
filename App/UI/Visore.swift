@@ -153,7 +153,7 @@ struct PhotoViewer: View {
         if let ei = shot.ei ?? roll?.ei { line2 += "  EI \(ei)" }
         var line3: [String] = []
         if let development, let film, let dev = Developers.resolve(development, film: film) {
-            line3.append("\(Names.developer(dev)) \(dev.dilution) \(Developers.label(n: development.n))")
+            line3.append("\(Names.developer(dev)) \(Lingua.translate(dev.dilution)) \(Developers.label(n: development.n))")
         }
         if shot.flash == true { line3.append(tr("flash")) }
         if shot.double == true { line3.append(tr("doppia esposizione")) }

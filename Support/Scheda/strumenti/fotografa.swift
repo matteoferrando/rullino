@@ -166,8 +166,15 @@ final class Fotografo: NSObject, WKNavigationDelegate {
     func tavola(_ i: Int, di n: Int) {
         guard i < n else { exit(0) }
         let l = lavoro
-        web.evaluateJavaScript("window.scrollTo(0, \(Double(i) * l.height))") { _, _ in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+        // Con molte tavole WebKit butta via le immagini già decodificate di quelle fuori vista: arrivati su una tavola
+        // la sua immagine si decodifica di nuovo e si aspetta che sia disegnata, altrimenti il telefono esce nero.
+        let script = """
+        window.scrollTo(0, y);
+        const img = document.querySelectorAll('.tavola')[i].querySelector('img');
+        if (img) { img.decoding = 'sync'; await img.decode().catch(() => 0); }
+        """
+        web.callAsyncJavaScript(script, arguments: ["y": Double(i) * l.height, "i": i], in: nil, in: .page) { _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
                 let config = WKSnapshotConfiguration()
                 config.rect = CGRect(x: 0, y: 0, width: l.width, height: l.height)
                 config.afterScreenUpdates = true
@@ -297,5 +304,5 @@ if args.count >= 4, args[1] == "giro" {
 let app = NSApplication.shared
 app.setActivationPolicy(.prohibited)
 let fotografo = Fotografo(lavori)
-DispatchQueue.main.asyncAfter(deadline: .now() + 30.0 + 12.0 * Double(lavori.count)) { print("tempo scaduto"); exit(1) }
+DispatchQueue.main.asyncAfter(deadline: .now() + 60.0 + 30.0 * Double(lavori.count)) { print("tempo scaduto"); exit(1) }
 app.run()

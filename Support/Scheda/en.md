@@ -96,7 +96,7 @@ Camera, lens, film and chemistry names are trademarks of their respective owners
 
 ## What's New in This Version
 
-Solo dagli aggiornamenti in poi. Per la 1.0, se il campo compare:
+Solo dagli aggiornamenti in poi. Per la prima versione sullo Store (la 1.1), se il campo compare:
 
 ```
 First release.

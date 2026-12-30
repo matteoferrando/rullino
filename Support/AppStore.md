@@ -13,8 +13,8 @@ Testi pronti da incollare in App Store Connect. Regola fissa: **nessun nome di m
 | Prezzo | Gratis, in tutti i paesi. Nessun acquisto in-app, nessun abbonamento, nessuna pubblicità: per sempre |
 | Categoria | Foto e video |
 | Nome sotto l'icona | Rullino |
-| URL dell'informativa sulla privacy | https://github.com/matteoferrando/rullino/blob/main/PRIVACY.md |
-| URL di supporto | https://github.com/matteoferrando/rullino/issues |
+| URL dell'informativa sulla privacy | https://rullino.matteoferrando.com/privacy (in inglese `/en/privacy`) |
+| URL di supporto | https://rullino.matteoferrando.com/assistenza (in inglese `/en/support`) |
 
 ## Risposte ai questionari
 
@@ -26,7 +26,7 @@ Testi pronti da incollare in App Store Connect. Regola fissa: **nessun nome di m
 
 ## Da fare a mano
 
-- Schermate per lo Store (iPhone 6,9"), in italiano e in inglese: **senza marche**. Prima di farle accendi Corredo › Note › Nomi › «Nomi descrittivi», poi rispegnilo.
+- Schermate per lo Store: pronte, dieci per lingua in due misure, **senza marche**. Vedi `Support/Scheda/schermate.md`.
 - Prezzo e disponibilità: Gratis, tutti i paesi.
 - iCloud: il contenitore `iCloud.app.rullino.pellicola` lo crea Xcode da solo alla prima archiviazione con firma automatica.
 - Dati di contatto per la revisione (nome, telefono, email): sono tuoi, non stanno in questo file.
@@ -152,3 +152,4 @@ Il numero di build si passa al comando di archivio (`CURRENT_PROJECT_VERSION=N`)
 | 1.0 (16) | Usabilità: nelle Note ogni interruttore ha due righe e un «come funziona» a richiesta, un indice porta alle sezioni, «Fuori dall'app» spiega a voci comando, widget e tagliando; gli avvisi restano il tempo di leggerli; sul banco di ristampa gli attrezzi si chiamano «schiarisci», «scurisci», «gomma»; il visore dice le prime volte del lentino; l'equivalente 35mm scritto per esteso; scelte più chiare a rullino finito. Autotest: 57.160 controlli, 0 difetti |
 | 1.0 (17) | Accessibilità: zone di tocco di almeno 44 punti sui pulsanti piccoli, più contrasto sulle scritte chiare, testi da leggere che seguono «Testo più grande» fino a un terzo in più |
 | 1.0 (18) | Fuoco a mano rifatto: ghiera delle distanze continua con la scala della profondità di campo, telemetro vero col sensore delle distanze (LiDAR) dove c'è, scala della lente che si tara da sé (l'infinito non sta a fine corsa), scarto continuo con la sua incertezza, fuoco che resta a chi ricompone, autofocus del telefono al centro e non sui volti, stigmometro e telemetro più leggibili |
+| 1.1 (19) | Il numero di versione passa a 1.1: è quello con cui l'app va sullo Store (le 1.0 restano prove su TestFlight). Sui provini, nel visore e nelle schede da condividere la diluizione dello sviluppo ora è tradotta anche in inglese |

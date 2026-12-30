@@ -98,7 +98,7 @@ I nomi di fotocamere, ottiche, pellicole e prodotti chimici sono marchi dei risp
 
 ## Novità di questa versione
 
-Apple lo chiede solo dagli aggiornamenti in poi. Per la 1.0, se il campo compare:
+Apple lo chiede solo dagli aggiornamenti in poi. Per la prima versione sullo Store (la 1.1), se il campo compare:
 
 ```
 Prima versione.
