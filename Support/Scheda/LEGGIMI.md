@@ -2,7 +2,7 @@
 
 Tutto quello che serve per compilare la scheda di Rullino Fotografico su App Store Connect e mandarla in revisione. Qui si prepara soltanto: **su App Store Connect non è stato cambiato niente**.
 
-**Stato al 30 dicembre 2026:** testi, questionari, note per la revisione e schermate sono pronti per la versione **1.1**, in italiano e in inglese; la build da scegliere è la **1.1 (19)**, già su TestFlight.
+**Stato al 30 dicembre 2026:** testi, questionari, note per la revisione e schermate sono pronti per la versione **1.1**, in italiano e in inglese; la build da scegliere è la **1.1 (20)**, già su TestFlight.
 
 La base di quanto già deciso resta `Support/AppStore.md` (nome, sottotitoli, parole chiave, descrizioni, elenco delle build). Questi file la completano; dove ritoccano un testo lo dicono.
 
@@ -34,7 +34,7 @@ La base di quanto già deciso resta `Support/AppStore.md` (nome, sottotitoli, pa
 5. **Prezzo e disponibilità**: gratis, tutti i paesi.
 6. **Versione 1.1** (la prima sullo Store si chiama così: le 1.0 sono rimaste prove su TestFlight; se App Store Connect ha già una «1.0» in preparazione, il numero si cambia nella pagina della versione): schermate, testo promozionale, descrizione, parole chiave, indirizzi, copyright, per ognuna delle due lingue.
 7. **Informazioni per la revisione**: i tuoi recapiti e le note di `revisione.md`. Nessun accesso di prova: l'app non ha account.
-8. **Scegliere la build 1.1 (19)**, poi «Aggiungi per la revisione» e «Invia per la revisione».
+8. **Scegliere la build 1.1 (20)** (le precedenti compaiono in grigio: erano caricate per i soli test interni), poi «Aggiungi per la revisione» e «Invia per la revisione».
 
 Che cosa resta tuo e non sta in questi file: i recapiti per la revisione (nome, telefono, email), il nome del titolare nella riga del copyright, la dichiarazione sullo stato di commerciante.
 
