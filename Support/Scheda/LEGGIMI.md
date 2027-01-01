@@ -4,6 +4,8 @@ Tutto quello che serve per compilare la scheda di Rullino Fotografico su App Sto
 
 **Stato al 30 dicembre 2026:** testi, questionari, note per la revisione e schermate sono pronti per la versione **1.1**, in italiano e in inglese; la build da scegliere è la **1.1 (20)**, già su TestFlight.
 
+**Approvata.** La versione 1.1 (20) è stata mandata in revisione il 30 dicembre 2026 ed è sull'App Store: <https://apps.apple.com/app/rullino-fotografico/id6853329496> (ID Apple 6853329496). Il sito e il README ora portano lì.
+
 La base di quanto già deciso resta `Support/AppStore.md` (nome, sottotitoli, parole chiave, descrizioni, elenco delle build). Questi file la completano; dove ritoccano un testo lo dicono.
 
 | File | Che cosa contiene |

@@ -287,6 +287,23 @@ h1, h2, h3 { margin: 0; text-wrap: balance; }
   transform: rotate(-2.2deg);
   margin: 4px 6px;
 }
+a.timbro {
+  padding: 12px 18px 11px;
+  font-size: 15px;
+  text-decoration: none;
+}
+a.timbro:hover, a.timbro:focus-visible {
+  background: var(--rosso);
+  color: var(--carta);
+}
+/* sui telefoni stretti il timbro resta su una riga sola */
+@media (max-width: 430px) {
+  a.timbro {
+    padding: 11px 13px 10px;
+    font-size: 13px;
+    letter-spacing: 0.13em;
+  }
+}
 .stato p {
   flex: 1 1 15em;
   max-width: 24em;
